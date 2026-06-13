@@ -1,0 +1,151 @@
+{
+  "dashboard": {
+    "uid": "bus-domain-hcmc",
+    "title": "HCMC Bus GPS — Domain Analysis",
+    "tags": ["datn", "bus", "domain"],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 0,
+    "refresh": "",
+    "panels": [
+      {
+        "id": 1,
+        "type": "geomap",
+        "title": "Top-K busiest H3 cells (GPS density heatmap) over bus routes",
+        "gridPos": {"h": 14, "w": 12, "x": 0, "y": 0},
+        "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"},
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"},
+            "format": "table",
+            "rawSql": "SELECT lat AS latitude, lon AS longitude, total_cnt FROM hot_cells ORDER BY total_cnt DESC"
+          }
+        ],
+        "options": {
+          "view": {"id": "coords", "lat": 10.78, "lon": 106.68, "zoom": 11},
+          "basemap": {"type": "default", "name": "Layer 0"},
+          "controls": {"showZoom": true, "showAttribution": true, "showScale": true},
+          "layers": [
+            {
+              "type": "heatmap",
+              "name": "GPS density",
+              "location": {"mode": "coords", "latitude": "latitude", "longitude": "longitude"},
+              "config": {"weight": {"field": "total_cnt", "fixed": 1}, "radius": 12, "blur": 18},
+              "tooltip": true
+            }
+          ]
+        },
+        "fieldConfig": {"defaults": {}, "overrides": []}
+      },
+      {
+        "id": 2,
+        "type": "geomap",
+        "title": "Detected bus-stop / dwell hotspots (speed ≤ 1 km/h)",
+        "gridPos": {"h": 14, "w": 12, "x": 12, "y": 0},
+        "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"},
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"},
+            "format": "table",
+            "rawSql": "SELECT lat AS latitude, lon AS longitude, stationary_pts FROM bus_stops ORDER BY stationary_pts DESC"
+          }
+        ],
+        "options": {
+          "view": {"id": "coords", "lat": 10.78, "lon": 106.68, "zoom": 11},
+          "basemap": {"type": "default", "name": "Layer 0"},
+          "controls": {"showZoom": true, "showAttribution": true, "showScale": true},
+          "layers": [
+            {
+              "type": "markers",
+              "name": "Bus stops",
+              "location": {"mode": "coords", "latitude": "latitude", "longitude": "longitude"},
+              "config": {
+                "size": {"field": "stationary_pts", "fixed": 5, "min": 4, "max": 18},
+                "color": {"field": "stationary_pts", "fixed": "dark-green"},
+                "fillOpacity": 0.5,
+                "shape": "circle",
+                "showLegend": true
+              },
+              "tooltip": true
+            }
+          ]
+        },
+        "fieldConfig": {
+          "defaults": {"color": {"mode": "continuous-GrYlRd"}},
+          "overrides": []
+        }
+      },
+      {
+        "id": 3,
+        "type": "table",
+        "title": "Busiest bus routes (by hot-cell traffic)",
+        "gridPos": {"h": 12, "w": 12, "x": 0, "y": 14},
+        "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"},
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"},
+            "format": "table",
+            "rawSql": "SELECT ref AS `Route`, name AS `Name`, busy_score AS `Traffic score`, hot_cells AS `Hot cells` FROM route_traffic ORDER BY busy_score DESC LIMIT 20"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {"custom": {"align": "auto", "filterable": true}},
+          "overrides": [
+            {
+              "matcher": {"id": "byName", "options": "Traffic score"},
+              "properties": [
+                {"id": "custom.cellOptions", "value": {"type": "gauge", "mode": "gradient"}},
+                {"id": "color", "value": {"mode": "continuous-YlRd"}}
+              ]
+            }
+          ]
+        },
+        "options": {"showHeader": true, "sortBy": [{"displayName": "Traffic score", "desc": true}]}
+      },
+      {
+        "id": 4,
+        "type": "geomap",
+        "title": "Bus route network centroids + hot cells overlay",
+        "gridPos": {"h": 12, "w": 12, "x": 12, "y": 14},
+        "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"},
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"},
+            "format": "table",
+            "rawSql": "SELECT clat AS latitude, clon AS longitude, busy_score FROM bus_routes r JOIN route_traffic t USING(route_id) ORDER BY busy_score DESC LIMIT 60"
+          }
+        ],
+        "options": {
+          "view": {"id": "coords", "lat": 10.78, "lon": 106.68, "zoom": 11},
+          "basemap": {"type": "default", "name": "Layer 0"},
+          "controls": {"showZoom": true, "showAttribution": true, "showScale": true},
+          "layers": [
+            {
+              "type": "markers",
+              "name": "Route centroids",
+              "location": {"mode": "coords", "latitude": "latitude", "longitude": "longitude"},
+              "config": {
+                "size": {"field": "busy_score", "fixed": 6, "min": 4, "max": 20},
+                "color": {"field": "busy_score"},
+                "fillOpacity": 0.6,
+                "shape": "circle",
+                "showLegend": true
+              },
+              "tooltip": true
+            }
+          ]
+        },
+        "fieldConfig": {
+          "defaults": {"color": {"mode": "continuous-BlPu"}},
+          "overrides": []
+        }
+      }
+    ]
+  },
+  "overwrite": true,
+  "message": "DATN bus-domain geomap dashboard"
+}

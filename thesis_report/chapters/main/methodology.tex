@@ -1,0 +1,120 @@
+\chapter{Background}
+\label{ch:background}
+
+\section{Stream Processing Fundamentals}
+
+A \emph{data stream} is an unbounded sequence of records arriving over time.
+Unlike batch processing, stream processing systems must produce results continuously
+and under latency constraints~\cite{StonebrakerEtAl2005}.
+Stonebraker~et~al.\ identify eight requirements for real-time stream processing,
+including the ability to handle imperfect data, process out-of-order events, and
+provide a guaranteed quality of service~\cite{StonebrakerEtAl2005}.
+
+\subsection{Event Time and Processing Time}
+
+Two notions of time are fundamental in stream processing~\cite{AkidauEtAl2015}:
+
+\begin{itemize}
+  \item \textbf{Event time} ($t_e$): the timestamp embedded in the event itself,
+        recording when the measurement occurred. In UFMS, $t_e$ is the
+        epoch-second timestamp from the vehicle's GPS receiver.
+  \item \textbf{Processing time} ($t_p$): the wall-clock time at which the event
+        arrives at the processing engine. The difference $t_p - t_e$ is the
+        \emph{ingestion lag}.
+\end{itemize}
+
+Using event time for windowing is essential for correctness: a GPS ping delayed
+by 30 seconds in the network should count toward the window it belongs to
+chronologically, not the window it arrives in.
+
+\subsection{Watermarks}
+
+A \emph{watermark} $W(t)$ is a heuristic lower bound on event timestamps that
+may still arrive~\cite{AkidauEtAl2015}. When the watermark advances past a
+window's close time $t_\mathrm{end}$, the engine declares the window
+\emph{complete} and emits results. The watermark lag $\Delta W$ controls the
+accuracy--latency trade-off: a larger $\Delta W$ tolerates more late events
+but delays results. This thesis uses $\Delta W = 30\,\text{s}$.
+
+\subsection{Sliding Windows}
+
+A \emph{sliding window} with size $W$ and slide $S$ partitions the event-time
+axis into overlapping intervals:
+\[
+  \mathcal{W}_k = [k \cdot S,\; k \cdot S + W), \quad k \in \mathbb{Z}.
+\]
+An event at time $t$ belongs to all windows $k$ such that
+$\lfloor(t{-}W)/S\rfloor < k \leq \lfloor t/S\rfloor$.
+With $W{=}300\,\text{s}$ and $S{=}10\,\text{s}$, each event belongs to
+$W/S = 30$ overlapping windows simultaneously. This is the primary scaling
+challenge for stateful stream operators.
+
+\section{The Top-$K$ Heavy-Hitter Problem}
+
+\subsection{Formal Definition}
+
+Let $\sigma = (a_1, a_2, \ldots, a_N)$ be a stream of items from universe $[n]$.
+Let $f_i = |\{j : a_j = i\}|$ denote the true frequency of item $i$.
+The \emph{top-$K$} problem asks to return a set $\hat{T}_K$ of $K$ items
+together with estimated frequencies $\hat{f}_i$ such that:
+\begin{equation}
+  f_i \leq \hat{f}_i \leq f_i + \varepsilon N \quad \forall i \in \hat{T}_K,
+  \label{eq:topk-bound}
+\end{equation}
+where $\varepsilon \in (0,1)$ is an approximation parameter and $N = |\sigma|$
+is the stream length.
+
+\subsection{Accuracy Metrics}
+
+We evaluate top-$K$ accuracy across three complementary dimensions:
+
+\begin{itemize}
+  \item \textbf{Precision@$K$} (P@$K$):
+        $|\hat{T}_K \cap T_K| / K$,
+        where $T_K$ is the oracle's exact top-$K$ set.
+        Measures set membership accuracy.
+
+  \item \textbf{Average Relative Error} (ARE):
+        \[
+          \mathrm{ARE} = \frac{1}{|\hat{T}_K \cap T_K|}
+          \sum_{i \in \hat{T}_K \cap T_K}
+          \frac{|\hat{f}_i - f_i|}{f_i},
+        \]
+        measuring count estimation accuracy for correctly identified cells.
+
+  \item \textbf{Kendall's $\tau$}: rank correlation between predicted ranks
+        and oracle ranks over matched items, measuring ordering fidelity.
+        $\tau = 1$ denotes perfect rank agreement; $\tau = -1$ perfect reversal.
+\end{itemize}
+
+\section{H3 Hexagonal Spatial Indexing}
+
+H3 is Uber's hierarchical hexagonal geospatial indexing system~\cite{H3Uber2019}.
+The globe is recursively subdivided into hexagonal cells at 16 resolution
+levels. Resolution 8 (used in this thesis) produces cells of
+$\approx 0.74\,\text{km}^2$ average area; the HCMC metropolitan area contains
+approximately 5{,}000 relevant resolution-8 cells.
+
+Hexagonal grids offer advantages over square grids for mobility data: all six
+neighbors are equidistant from the center, reducing directional bias in spatial
+aggregation~\cite{H3Uber2019}. Given UFMS coordinates where $x=\text{longitude}$
+and $y=\text{latitude}$ (non-standard order), the H3 cell is computed as:
+\begin{verbatim}
+cell = h3.latlng_to_cell(lat=row.y, lng=row.x, resolution=8)
+\end{verbatim}
+
+\section{HCMC Bus GPS Data}
+
+The UFMS dataset covers January--June 2025, comprising 1.002 billion GPS events
+from 3{,}077 vehicles. Key characteristics relevant to the streaming benchmark:
+
+\begin{itemize}
+  \item \textbf{Report rate}: nominally 1 Hz per vehicle; 0.8--1.2 Hz in practice.
+  \item \textbf{Spatial distribution}: $\approx 73\%$ of events originate from
+        the HCMC urban core (Districts 1--12).
+  \item \textbf{Temporal skew}: daily peaks at 07:00--09:00 and 17:00--19:00
+        local time (UTC+7), with $\approx 2\times$ the off-peak rate.
+  \item \textbf{Frequency skew}: the top-10 H3 cells account for $\approx
+        15$--$20\%$ of all events, providing a heavy-tailed distribution that
+        benefits sketch accuracy.
+\end{itemize}

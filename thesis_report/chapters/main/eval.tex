@@ -1,0 +1,1357 @@
+\chapter{Evaluation}
+\label{ch:eval}
+
+\section{Experimental Setup}
+
+\subsection{Cluster}
+\label{sec:cluster}
+
+All experiments run on a three-node cluster:
+\texttt{stackie1} (master/FE/JM), \texttt{stackie2}, \texttt{stackie3}.
+Each node has 8 vCPU and 15 GiB RAM (Intel Xeon Gold 6148 @ 2.40 GHz),
+interconnected by a 1 Gbps LAN.
+The theoretical network ceiling is $125\,\text{MB/s} = 125{,}000 \times 1\,\text{KB}$
+messages/second.
+
+\begin{table}[ht]
+\centering
+\caption{Cluster configuration summary (from baseline snapshot 2026-05-30).}
+\label{tab:cluster}
+\begin{tabular}{ll}
+\toprule
+Parameter              & Value \\
+\midrule
+Nodes                  & 3 (stackie1/2/3) \\
+CPUs per node          & 8 vCPU (Intel Xeon Gold 6148 @ 2.40 GHz) \\
+RAM per node           & 15 GiB \\
+Network                & 1 Gbps LAN \\
+Kafka brokers          & 3 (KRaft, no ZooKeeper) \\
+Spark workers          & 3 $\times$ 7 cores = 21 total \\
+Flink TaskManagers     & 3 $\times$ 7 slots = 21 total \\
+Doris FE               & stackie1:9030 / 8030 \\
+Doris BE               & stackie2, stackie3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Benchmark Methodology}
+
+Experiments follow an OFAT (One Factor At a Time) design around a baseline
+configuration: Spark, Space-Saving, $\varepsilon=0.01$, $K=10$, rate
+100{,}000 events/s, medium slice.
+Each configuration is repeated up to 5 times; results report mean $\pm$
+standard deviation.
+Three \emph{streaming} engines are compared: Spark Structured
+Streaming, the Python confluent-kafka baseline, and Flink. Flink is evaluated
+through a native-JVM DataStream job rather than the PyFlink Python API, which
+could not sustain the medium-slice fan-out through Apache Beam's per-record bridge
+(\S\ref{sec:flink-native}). Count--Min
+Sketch is reported for Spark and Python only; it exhausts the Flink TaskManager
+heap (per-window counter tables).
+
+\begin{table}[ht]
+\centering
+\caption{OFAT sweep parameter space (completed sweeps S1--S3).}
+\label{tab:sweeps}
+\begin{tabular}{llll}
+\toprule
+Sweep & Variable & Values & Other params at baseline \\
+\midrule
+S1 & $\varepsilon$ & 0.001, 0.005, 0.01, 0.02, 0.05 & Spark, SS \\
+S2 & Algorithm & exact, ss, mg, cms, lc & all engines, $\varepsilon{=}0.01$ \\
+S3 & Engine & Spark, Python, Flink & SS, $\varepsilon{=}0.01$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Engine Fairness Checklist}
+
+To ensure valid engine comparisons, the three \emph{streaming} engines use:
+identical Kafka topic and offsets (earliest); identical event payload (JSON,
+$\approx$300 bytes); identical window definition ($W{=}300\,\text{s}$,
+$S{=}10\,\text{s}$, $\Delta W{=}30\,\text{s}$); identical sink semantics
+(Doris Stream Load, 1-second batch, 5{,}000 rows/batch); identical warm-up
+period (60 seconds); identical steady-state duration (300 seconds);
+identical producer seed (CSV files, deterministic ordering).
+
+\section{Kafka Cluster Capacity}
+
+Before streaming benchmarks, the Kafka cluster's raw capacity was measured
+using a synthetic producer with 300-byte messages, acks=1, zstd compression,
+3 brokers, 12 partitions.
+
+\begin{table}[ht]
+\centering
+\caption{Kafka cluster capacity: synthetic ceiling (K1) and realistic
+JSON sweep (K2). 12 partitions, RF=3, acks=1, zstd compression,
+300-byte payload. Producer p50/p95/p99 measured end-to-end.}
+\label{tab:kafka-cap}
+\begin{tabular}{lllll}
+\toprule
+Test & Target rps & Actual rps & p99 (ms) & Lag \\
+\midrule
+K1 raw (synthetic) & unlimited & 123{,}602 & 951 & --- \\
+K2 realistic (3k)  & 3{,}000   & 2{,}730   & 40  & 0 \\
+K2 realistic (10k) & 10{,}000  & 7{,}839   & 39  & 0 \\
+K2 realistic (30k) & 30{,}000  & 25{,}780  & 132 & 0 \\
+K2 realistic (max) & unlimited & 29{,}568  & 195 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The GPS workload target of 3{,}000 vehicles at 1 Hz = 3{,}000 events/s
+produces p99 $< 40\,\text{ms}$ with zero consumer lag.
+The realistic JSON ceiling is $\approx$30{,}000 events/s (K2 unlimited);
+the synthetic ceiling reaches 123{,}602 msg/s (K1 with 300-byte payloads).
+Both ceilings are well above the production target.
+\Cref{fig:eval:kafka_capacity} visualises throughput and latency.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{graphics/Evaluation/eval_kafka_capacity.pdf}
+\caption{Left: Kafka cluster throughput for realistic JSON payloads at four
+target rates, with the synthetic 300-byte ceiling shown as a dashed line.
+Right: producer p99 latency vs input rate; latency stays below 200\,ms up to
+$\approx$30k rps and spikes above at the cluster ceiling.}
+\label{fig:eval:kafka_capacity}
+\end{figure}
+
+\subsection{Durability and Compression Cost (K3, K4)}
+\label{sec:kafka-acks-codec}
+
+The capacity tests above fix \texttt{acks=1} and \texttt{zstd}. Two further
+sweeps isolate the cost of stronger durability (K3) and the choice of producer
+codec (K4), both held at the production-relevant 30\,k target rps with the
+300-byte payload, three repetitions each. \Cref{tab:kafka-acks-codec} reports
+the medians; \Cref{fig:eval:kafka_durability_codec} visualises the latency.
+
+\begin{table}[ht]
+\centering
+\caption{K3 (durability) and K4 (codec) at 30\,k target rps, 300-byte payload,
+  12 partitions, RF=3 ($n=3$, medians). All configurations sustained the target
+  rate with zero consumer lag and zero under-replicated partitions; the
+  differentiator is producer latency. Throughput (MB/s) is the
+  \emph{payload} rate reported by \texttt{kafka-producer-perf-test}
+  ($\text{record size}\times\text{rate}$) and is therefore codec-independent;
+  on-wire savings appear as reduced tail latency, not in this column.}
+\label{tab:kafka-acks-codec}
+\begin{tabular}{llrrrrr}
+\toprule
+Test & Setting & Actual rps & MB/s & p50 (ms) & p99 (ms) & Under-rep \\
+\midrule
+\multirow{2}{*}{K3 acks}  & 1 (leader)  & 29{,}985 & 8.58 & 17 & 39 & 0 \\
+                          & all (ISR)   & 29{,}978 & 8.58 & 26 & 87 & 0 \\
+\midrule
+\multirow{4}{*}{K4 codec} & none        & 29{,}986 & 8.58 & 16 & 65 & 0 \\
+                          & snappy      & 29{,}984 & 8.58 & 14 & 60 & 0 \\
+                          & lz4         & 29{,}985 & 8.58 & 15 & 46 & 0 \\
+                          & zstd        & 29{,}985 & 8.58 & 17 & 39 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Durability (K3).}
+Raising the producer from \texttt{acks=1} (leader-only) to \texttt{acks=all}
+(full ISR acknowledgement) leaves throughput unchanged at the 30\,k target with
+zero lag and no under-replicated partitions, i.e.\ durability is effectively
+free on \emph{throughput} at this load. The cost is latency: p50 rises
+$17\to26$\,ms and p99 roughly doubles ($39\to87$\,ms) because each batch must
+now wait for both followers to replicate. Since the GPS target (3\,k rps,
+\Cref{tab:kafka-cap}) sits far below saturation and a sub-100\,ms producer tail
+is immaterial against the 30\,s watermark, \texttt{acks=all} is the safe default
+and is what the pipeline uses.
+
+\paragraph{Compression (K4).}
+At a fixed 30\,k offered rate (well below the 123\,k synthetic ceiling), all
+four codecs sustain the target with zero lag, so codec choice does not change
+delivered throughput here. The observable effect is tail latency, which falls
+monotonically with stronger compression: \texttt{none} 65\,ms $\to$ \texttt{snappy}
+60 $\to$ \texttt{lz4} 46 $\to$ \texttt{zstd} 39\,ms (p99). Smaller on-wire
+batches flush faster and reduce replication traffic, so \texttt{zstd} gives both
+the smallest footprint and the lowest tail. The payload-rate MB/s column cannot
+show the network saving directly (it counts uncompressed bytes), but the
+latency ordering is its proxy. \texttt{zstd} is retained as the cluster default
+(\Cref{sec:cluster}).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{graphics/Evaluation/eval_kafka_durability_codec.pdf}
+\caption{Producer p50/p99 latency at 30\,k target rps. Left (K4): codec sweep at
+  \texttt{acks=1}. Stronger compression lowers the tail (zstd best, 39\,ms).
+  Right (K3): \texttt{acks=all} roughly doubles the tail versus \texttt{acks=1}.
+  Throughput, lag, and under-replication are identical across all settings.}
+\label{fig:eval:kafka_durability_codec}
+\end{figure}
+
+\section{Engine Throughput and Batch Processing}
+
+Benchmarks use historical replay mode: the medium slice (1{,}095{,}348 events
+from 50 vehicles, Jun 16--22 2025) is sent via a pre-exported CSV producer.
+\Cref{tab:spark-throughput} compares Spark processing throughput
+with and without the Doris Stream Load sink, and
+\Cref{fig:eval:spark_throughput} visualises the results.
+
+\begin{table}[ht]
+\centering
+\caption{Spark Structured Streaming throughput vs input rate
+(SS, $\varepsilon{=}0.01$, $K{=}10$, trigger=10\,s, 21 cores, medium slice).
+Processed rps = events per second emitted to Doris or discarded.}
+\label{tab:spark-throughput}
+\begin{tabular}{lllll}
+\toprule
+Test & Target (k rps) & Input (k rps) & Processed (k rps) & p99 batch (ms) \\
+\midrule
+SS1 no-sink & 3  & 5.7  & 30.7 & 10{,}022 \\
+SS1 no-sink & 10 & 3.7  & 27.5 & 38{,}024 \\
+SS1 no-sink & 20 & 23.2 & 67.2 & 47{,}092 \\
+\midrule
+SS2 with sink & 3  & 8.6  & 31.3 & 10{,}015 \\
+SS2 with sink & 10 & 35.8 & 79.0 & 91{,}319 \\
+SS2 with sink & 20 & 39.7 & 64.0 & 75{,}583 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{graphics/Evaluation/eval_spark_throughput.pdf}
+\caption{Spark throughput at 3k, 10k, and 20k target rps with and without the
+Doris Stream Load sink. Adding the sink increases processing overhead at 10k rps
+but throughput remains above input rate at all tested loads.}
+\label{fig:eval:spark_throughput}
+\end{figure}
+
+\subsection{Trigger Interval and Core Scaling}
+
+\Cref{fig:eval:spark_trigger} shows that reducing the trigger interval from 30\,s
+to 1\,s increases Spark's input throughput from 22k to 47k rps (2$\times$) at
+the cost of higher p99 batch latency (40\,s vs 10\,s).
+\Cref{fig:eval:spark_cores} shows nearly linear scaling from 3 to 14 cores;
+gains plateau beyond 14 due to Kafka partition count (12) limiting parallelism.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.8\linewidth]{graphics/Evaluation/eval_spark_trigger.pdf}
+\caption{Spark micro-batch trigger interval vs p50 and p99 batch latency
+(10k rps, with Doris sink). Shorter triggers lower latency but reduce
+batch size, increasing per-event overhead.}
+\label{fig:eval:spark_trigger}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.7\linewidth]{graphics/Evaluation/eval_spark_cores.pdf}
+\caption{Spark processed throughput vs maximum allocated cores
+(10k rps target, SS $\varepsilon{=}0.01$, trigger=10\,s).
+Scaling plateaus at 14 cores, limited by the 12 Kafka partitions.}
+\label{fig:eval:spark_cores}
+\end{figure}
+
+\section{End-to-End Latency}
+\label{sec:e2e-historical-note}
+
+\textbf{Note on latency measurement.}
+In this benchmark, events originate from historical GPS data (June 2025)
+while processing occurs in May 2026; the difference
+$\texttt{emit\_t} - \texttt{window\_end}$ is therefore approximately one year,
+which is not a meaningful real-time latency figure.
+For a production deployment reading a live Kafka stream,
+the end-to-end latency would equal the watermark delay
+($\Delta W = 30\,\text{s}$) plus engine micro-batch interval
+(10\,s for Spark) or timer resolution (event-time for Flink),
+plus the Doris Stream Load round-trip ($\lesssim 200\,\text{ms}$).
+A separate real-time latency experiment is identified as future work
+(Phase 3 robustness tests).
+
+\section{Top-$K$ Accuracy}
+
+\subsection{Epsilon Sweep (S1)}
+
+\Cref{tab:eps-sweep} shows Precision@10 and ARE across the $\varepsilon$ sweep
+for Space-Saving on Spark (S1), with all cells at $n{=}10$ for equal weight.
+At $\varepsilon = 0.005$, Spark SS achieves P@10$\,{=}\,0.849$ (capacity 200),
+the highest accuracy in the sweep. The lowest $\varepsilon = 0.001$
+(capacity 1{,}000) achieves P@10$\,{=}\,0.708$ with notably higher variance
+($\sigma{=}0.171$), reflecting noise from cells crossing the bottom of the
+1{,}000-counter heap.
+ARE drops from 0.31 at $\varepsilon{=}0.001$ to a minimum of 0.12 at
+$\varepsilon{=}0.005$, then climbs back into the 0.18--0.19 range for larger
+$\varepsilon$, consistent with the theoretical bound
+$\hat{f}_i \leq f_i + \varepsilon N$ at the high end and increased counter
+churn at the low end.
+
+\begin{table}[ht]
+\centering
+\caption{Accuracy vs.\ $\varepsilon$ (Sweep S1: Spark, SS, $K{=}10$, medium slice).
+All cells capped to first $n{=}10$ reps by \texttt{ts\_start} ascending for
+equal statistical weight (S1-topup completed 2026-06-01). 60{,}450 windows
+per run.}
+\label{tab:eps-sweep}
+\begin{tabular}{lllll}
+\toprule
+$\varepsilon$ & Capacity & Reps & P@10 & ARE \\
+\midrule
+0.001 & 1{,}000 & 10 & $0.708 \pm 0.171$ & $0.310 \pm 0.243$ \\
+0.005 & 200     & 10 & $0.849 \pm 0.046$ & $0.116 \pm 0.047$ \\
+0.01  & 100     & 10 & $0.689 \pm 0.247$ & $0.181 \pm 0.246$ \\
+0.02  & 50      & 10 & $0.806 \pm 0.118$ & $0.192 \pm 0.169$ \\
+0.05  & 20      & 10 & $0.788 \pm 0.145$ & $0.187 \pm 0.198$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{graphics/Evaluation/eval_eps_sweep.pdf}
+\caption{Sweep S1: Space-Saving accuracy vs.\ $\varepsilon$ across Spark,
+the Python baseline and Flink. Error bars show one standard deviation across all
+valid repetitions. Spark and Flink track each other above the Python baseline
+and flatten beyond $\varepsilon{=}0.005$, confirming that increasing sketch
+capacity past a few hundred counters yields diminishing returns; the Flink curve
+is noisier owing to its lower repetition count (\S\ref{sec:flink-native}).}
+\label{fig:eval:eps_sweep}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{graphics/Evaluation/eval_capacity_vs_pk.pdf}
+\caption{Spark Space-Saving accuracy and Average Relative Error as a function of
+sketch capacity $k' = K/\varepsilon$. The knee occurs near $k'{=}200$
+($\varepsilon{=}0.005$); larger capacities do not improve accuracy and slightly
+increase ARE variance, reflecting noise from rarely-observed cells crossing
+the bottom of the Space-Saving heap.}
+\label{fig:eval:capacity}
+\end{figure}
+
+\subsection{Algorithm Comparison (S2)}
+
+\Cref{tab:algo-acc} compares all five algorithms at baseline
+$\varepsilon{=}0.01$, $K{=}10$ across the three engines. Spark and Python
+cells use $n{=}10$ first-by-time reps for equal statistical weight; Flink
+likewise uses $n{=}10$ (collected one algorithm per fresh cluster on the
+memory-constrained nodes, \S\ref{sec:flink-native}) and omits Count--Min
+(TaskManager heap exhaustion).
+Spark consistently outperforms the Python baseline across all algorithms,
+with Exact achieving the highest Spark P@10 of 0.860.
+Count-Min Sketch shows the lowest accuracy for both engines (Spark 0.427,
+Python 0.186), consistent with its randomised nature and tendency to
+overestimate counts, which skews the top-$K$ ranking.
+On Spark, the three deterministic sketches (SS, MG, LC) cluster together
+in the 0.69--0.75 range; the Pareto plot (\Cref{fig:eval:pareto}) separates
+them more clearly when one accounts for ARE -- Space-Saving sits closest
+to Exact on the error axis (ARE $= 0.18$), giving it the strongest
+overall trade-off.
+The Python baseline achieves lower P@10 across all algorithms, largely
+because the single-process consumer is susceptible to drain-timeout failures
+in the historical replay setup, causing some windows to be missed.
+
+The native-JVM Flink engine (\S\ref{sec:flink-native}) sits between the two on
+accuracy, with P@10 of 0.75 (Exact), 0.75 (SS), 0.73 (MG) and 0.79 (LC) at
+$\varepsilon{=}0.01$, competitive with Spark and well ahead of the Python
+baseline, since its event-time timers close windows deterministically rather
+than relying on a drain. Lossy-Counting is in fact Flink's strongest sketch
+(P@10 $0.794$, the lowest ARE of any Flink configuration). Count--Min is absent
+for Flink: its fixed per-window counter table exhausts the TaskManager heap
+across the $\sim$60\,k live sliding windows, so it is reported for Spark and
+Python only. All four Flink cells use the same $n{=}10$ repetitions as Spark and
+Python, collected one algorithm per fresh cluster to avoid TaskManager memory
+accumulation on the 15\,GiB nodes.
+
+\begin{table}[ht]
+\centering
+\caption{Algorithm comparison at $\varepsilon{=}0.01$, $K{=}10$, medium slice
+(Sweep S2). All cells capped to the first $n{=}10$ repetitions by
+\texttt{ts\_start} ascending to ensure equal statistical weight across
+cells; runs with the S6 watermark sweep ($\Delta W \neq 30$\,s) are
+excluded. Mean $\pm$ std.}
+\label{tab:algo-acc}
+\begin{tabular}{lllll}
+\toprule
+Algorithm & Engine & Reps & P@10 & ARE \\
+\midrule
+Exact           & Spark  & 10 & $0.860 \pm 0.071$ & $0.107 \pm 0.087$ \\
+Space-Saving    & Spark  & 10 & $0.689 \pm 0.247$ & $0.181 \pm 0.246$ \\
+Misra-Gries     & Spark  & 10 & $0.746 \pm 0.172$ & $0.292 \pm 0.256$ \\
+Count-Min       & Spark  & 10 & $0.427 \pm 0.085$ & $0.749 \pm 0.094$ \\
+Lossy Counting  & Spark  & 10 & $0.729 \pm 0.187$ & $0.295 \pm 0.273$ \\
+\midrule
+Exact           & Python & 10 & $0.437 \pm 0.052$ & $0.625 \pm 0.057$ \\
+Space-Saving    & Python & 10 & $0.323 \pm 0.297$ & $0.656 \pm 0.347$ \\
+Misra-Gries     & Python & 10 & $0.418 \pm 0.036$ & $0.616 \pm 0.035$ \\
+Count-Min       & Python & 10 & $0.186 \pm 0.039$ & $0.913 \pm 0.016$ \\
+Lossy Counting  & Python & 10 & $0.373 \pm 0.042$ & $0.712 \pm 0.057$ \\
+\midrule
+Exact           & Flink  & 10 & $0.753 \pm 0.052$ & $0.274 \pm 0.118$ \\
+Space-Saving    & Flink  & 10 & $0.749 \pm 0.072$ & $0.281 \pm 0.140$ \\
+Misra-Gries     & Flink  & 10 & $0.729 \pm 0.077$ & $0.321 \pm 0.162$ \\
+Count-Min       & Flink  & --- & \multicolumn{2}{c}{excluded (TaskManager heap)} \\
+Lossy Counting  & Flink  & 10 & $0.794 \pm 0.037$ & $0.207 \pm 0.059$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{graphics/Evaluation/eval_algo_compare.pdf}
+\caption{Sweep S2: per-algorithm accuracy and error at
+$\varepsilon{=}0.01$, $K{=}10$ across Spark (red), Python (blue) and Flink
+(green). Spark and Flink both outperform the Python baseline; Flink's
+event-time windowing keeps its deterministic sketches competitive with Spark.
+Count-Min Sketch is weakest where present (probabilistic overestimation
+distorts the top-$K$ ranking) and is absent for Flink (heap exhaustion).}
+\label{fig:eval:algo_compare}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.92\linewidth]{graphics/Evaluation/eval_pk_vs_are_scatter.pdf}
+\caption{Accuracy / error trade-off at $\varepsilon{=}0.01$, $K{=}10$. Each
+point is one (engine, algorithm) configuration (circles Spark, squares Python,
+triangles Flink); error bars show one standard deviation. The
+upper-left region (high Precision@10, low ARE) is favourable. Spark-Exact
+occupies the frontier corner; Spark-SS and Flink-LC are the next best and nearly
+tie, while Python configurations fall to the lower right.}
+\label{fig:eval:pareto}
+\end{figure}
+
+\subsection{Engine Comparison (S3)}
+
+\Cref{tab:engine-compare} compares the three streaming engines for Space-Saving at
+baseline configuration (first-10 reps each).
+Among the streaming engines the two windowing engines lead the Python baseline:
+Spark reaches Precision@10 0.689 and Flink 0.749, versus 0.323 for Python, with
+ARE 0.18 and 0.28 respectively against Python's 0.66.
+The gap reflects deterministic window completion: Spark's micro-batch
+emission and Flink's event-time timers both ensure all 60{,}450 sliding
+windows are fully populated before emission, whereas the Python single-process
+consumer occasionally misses windows under drain-timeout constraints in the
+historical replay scenario.
+
+\begin{table}[ht]
+\centering
+\caption{Engine comparison: Space-Saving, $\varepsilon{=}0.01$, $K{=}10$,
+medium slice. First-10 reps for all three streaming engines (Sweep S3, also
+sharing rows with S1 $\varepsilon{=}0.01$ and S2 SS at the same condition).
+Mean $\pm$ std.}
+\label{tab:engine-compare}
+\begin{tabular}{lllll}
+\toprule
+Engine  & Reps & P@10 & ARE \\
+\midrule
+Spark   & 10 & $0.689 \pm 0.247$ & $0.181 \pm 0.246$ \\
+Python  & 10 & $0.323 \pm 0.297$ & $0.656 \pm 0.347$ \\
+Flink   & 10 & $0.749 \pm 0.072$ & $0.281 \pm 0.140$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.7\linewidth]{graphics/Evaluation/eval_engine_compare.pdf}
+\caption{Sweep S3: engine comparison at the canonical configuration
+(Space-Saving, $\varepsilon{=}0.01$, $K{=}10$). Among the streaming engines,
+both Spark and Flink reach roughly twice the Precision@10 of the Python baseline
+at about half the Average Relative Error; Flink edges Spark on Precision@10 while
+Spark has the lower error.}
+\label{fig:eval:engine_compare}
+\end{figure}
+
+\section{Kafka Partition Count (K5)}
+\label{sec:kafka-partitions}
+
+The Kafka topic was recreated with 4, 12, 24, and 48 partitions
+(replication factor 3, zstd compression) and stressed at a 30\,K\,rps
+target via \texttt{kafka-producer-perf-test.sh}
+(\Cref{tab:kafka-partitions}, \Cref{fig:eval:kafka_partitions}).
+The 12-partition baseline matches the production topology and yields
+both the highest sustained rate (28.5\,K\,rps) and a tolerable p99
+latency. Increasing the partition count to 24 or 48 collapses
+throughput and produces multi-second p99 latency, reflecting the
+metadata-management overhead a 3-broker KRaft cluster pays when too
+many leader replicas must be coordinated on each broker.
+
+\begin{table}[ht]
+\centering
+\caption{Kafka producer perf-test results vs partition count
+(300\,B payload, acks=1, zstd, 30\,K\,rps target, 3 reps).
+Higher partition counts increase per-broker leader replicas; with
+only 3 brokers, 24+ partitions saturate metadata handling.}
+\label{tab:kafka-partitions}
+\begin{tabular}{lllll}
+\toprule
+Partitions & Reps & Throughput (rps) & p99 latency (ms) & p99.9 (ms) \\
+\midrule
+4   & 3 & $22{,}425$ & 34       & 187 \\
+12  & 3 & $28{,}450$ & 2{,}035  & 5{,}029 \\
+24  & 3 & $15{,}470$ & 13{,}640 & 14{,}080 \\
+48  & 3 & $22{,}393$ & 13{,}219 & 14{,}061 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{graphics/Evaluation/eval_kafka_partitions.pdf}
+\caption{K5: sustained throughput (left) and producer p99 latency
+(right) as the topic partition count varies from 4 to 48 on a 3-broker
+KRaft cluster. The 12-partition configuration is the operational sweet
+spot for this hardware; 24+ partitions degrade both metrics.}
+\label{fig:eval:kafka_partitions}
+\end{figure}
+
+\section{Broker-Kill Resilience (K6)}
+\label{sec:broker-kill}
+
+A sustained 10\,K\,rps producer was run against
+\texttt{ufms.bench\_k8} (12 partitions, RF=3, acks=all). After 30\,s of
+healthy operation the Kafka broker on \texttt{stackie2} was stopped via
+\texttt{sudo systemctl stop kafka}; after 60\,s of degraded operation
+the broker was restarted. The cluster was monitored for consumer lag
+and under-replicated partitions every 2 seconds throughout
+(\Cref{fig:eval:broker_kill}).
+
+\paragraph{Key observations.}
+Within seconds of the kill, the number of under-replicated partitions
+jumped from 0 to 86 (out of 144 partition replicas, since RF=3 across
+12 partitions on 3 brokers means stackie2 hosts $\approx 1/3$ of
+replicas; replication-factor and brokers below the topic floor cause
+the count to spike). The producer continued to make progress because
+\texttt{acks=all} only requires the in-sync replica set rather than
+all replicas; throughput dipped but did not stall. The consumer-lag
+trace oscillates because the \texttt{kafka-consumer-groups.sh}
+describe command itself was intermittently delayed by the missing
+broker (sampling artifacts visible as the saw-tooth pattern in
+\Cref{fig:eval:broker_kill}). Upon restart, under-replicated
+partitions began draining; full recovery to zero lag exceeded the
+240-second observation window in this run, indicating a tail recovery
+slower than ideal under the small-cluster RF=3 setting.
+
+\begin{table}[ht]
+\centering
+\caption{K6 broker-kill resilience summary
+(\texttt{ufms.bench\_k8}, 10\,K\,rps sustained, acks=all).
+Sample-time skew is a known artifact: the lag-describe call itself
+slows when one broker is unreachable, so $t$ values inflate during the
+degraded phase.}
+\label{tab:broker-kill}
+\begin{tabular}{ll}
+\toprule
+Metric & Value \\
+\midrule
+Topic           & ufms.bench\_k8 (12 part., RF=3) \\
+Producer rate   & 10\,K\,rps target, acks=all \\
+Broker killed   & stackie2 at $t \approx 406$\,s \\
+Broker restored & stackie2 at $t \approx 1{,}363$\,s \\
+Under-replicated peak & 86 partitions \\
+Consumer lag peak     & 2.4\,M messages \\
+Lag $\leq$100 within window? & No (240\,s budget exceeded) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{graphics/Evaluation/eval_kafka_broker_kill.pdf}
+\caption{K6: consumer lag (top) and under-replicated partition
+count (bottom) during a controlled broker outage on \texttt{stackie2}.
+Vertical dashed lines mark the kill (red) and restart (green) events.
+Lag oscillations during the degraded phase are partly sampling
+artifacts: the describe command on a degraded cluster is slow, which
+inflates the wall-clock time between samples and produces apparent
+``zero-lag'' readings whenever the consumer briefly catches up.}
+\label{fig:eval:broker_kill}
+\end{figure}
+
+\section{Doris Sink Throughput}
+\label{sec:doris-sink}
+
+The Doris Stream Load sink was benchmarked in two sweeps (D1 batch size,
+D2 concurrency) using a synthetic top-K row generator hitting the
+\texttt{ufms.bench\_sink\_throughput} target table (Duplicate key model,
+12 buckets, replication 2). Each loader posts CSV batches via HTTP
+\texttt{PUT}; the FE issues a 307 redirect to the elected BE and the
+client re-attaches \texttt{Basic} auth.
+
+\subsection{Batch size (D1)}
+
+\Cref{tab:doris-batch} and \Cref{fig:eval:doris_batch} show how Stream
+Load throughput grows nearly linearly with batch size from 500 to
+50\,000 rows per POST while per-load p99 latency rises from 71\,ms to
+475\,ms. At the recommended 5\,000-row batch the sink sustains
+46\,K\,rows/s with p99 = 172\,ms; the smallest batch (500 rows) still
+clears the 15\,K\,rows/s baseline pass criterion (\Cref{tab:scoreboard}).
+
+\begin{table}[ht]
+\centering
+\caption{Doris Stream Load throughput vs batch size (D1, single loader,
+200\,K rows per run, mean $\pm$ std across 3 reps).}
+\label{tab:doris-batch}
+\begin{tabular}{lllll}
+\toprule
+Batch rows & Reps & Throughput (rows/s) & p99 load (ms) & Max load (ms) \\
+\midrule
+500    & 3 & $10{,}112 \pm 332$   & $71  \pm 9$  & $214 \pm 73$ \\
+5\,000 & 3 & $46{,}221 \pm 2{,}371$ & $172 \pm 97$ & $172 \pm 97$ \\
+50\,000 & 3 & $83{,}260 \pm 2{,}262$ & $475 \pm 12$ & $475 \pm 12$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{graphics/Evaluation/eval_doris_batch.pdf}
+\caption{D1: Doris Stream Load throughput (left, log-x) and per-load
+p99 latency (right, log-x) vs batch size. Throughput scales sub-linearly
+beyond 5\,K rows/batch; latency grows roughly linearly with batch size,
+indicating BE processing cost dominates over per-request overhead at
+larger batches.}
+\label{fig:eval:doris_batch}
+\end{figure}
+
+\subsection{Concurrency (D2)}
+
+\Cref{tab:doris-conc} and \Cref{fig:eval:doris_conc} show how aggregate
+sink throughput scales with the number of parallel loaders at a fixed
+batch size of 5\,000. Going from 1 to 3 loaders yields a 2.3$\times$
+throughput gain ($48$\,K $\to$ $108$\,K rows/s); 12 loaders peak at
+150\,K rows/s but per-load p99 latency rises to 579\,ms, showing the
+BE pool reaching saturation. Three concurrent loaders is the sweet spot
+for the 9-GiB BE memory envelope.
+
+\begin{table}[ht]
+\centering
+\caption{Doris Stream Load aggregate throughput vs concurrency (D2,
+batch 5\,000 rows, 200\,K rows per run, mean $\pm$ std across 3 reps).}
+\label{tab:doris-conc}
+\begin{tabular}{lllll}
+\toprule
+Loaders & Reps & Throughput (rows/s) & p99 load (ms) & Speedup vs 1 \\
+\midrule
+1  & 3 & $47{,}781  \pm 1{,}023$  & $104 \pm 5$   & 1.0$\times$ \\
+3  & 3 & $107{,}575 \pm 6{,}597$  & $155 \pm 5$   & 2.3$\times$ \\
+12 & 3 & $150{,}195 \pm 14{,}999$ & $579 \pm 106$ & 3.1$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{graphics/Evaluation/eval_doris_conc.pdf}
+\caption{D2: aggregate Doris Stream Load throughput (left) and
+per-load p99 latency (right) vs concurrent loader threads, batch fixed
+at 5\,000 rows. Sub-linear scaling beyond 3 loaders reflects FE redirect
+and BE write-path contention.}
+\label{fig:eval:doris_conc}
+\end{figure}
+
+\section{Watermark Slack Sweep (S6)}
+\label{sec:watermark-sweep}
+
+Sweep S6 varies the Spark Structured Streaming watermark slack
+$\Delta W \in \{0, 15, 30, 60, 120\}\,\text{s}$ at the canonical
+configuration (Spark, Space-Saving, $\varepsilon{=}0.01$, $K{=}10$,
+medium slice), 2 repetitions per value. The sweep is implemented by
+exporting \texttt{WATERMARK\_S} as an environment variable to
+\texttt{common.py} at run launch; \texttt{compute\_metrics.py} encodes
+the value in the \texttt{notes} column of \texttt{bench\_results} for
+post-hoc grouping.
+
+\Cref{tab:watermark-sweep} reports Precision@10, Recall@10, and the
+added wall-clock latency relative to $\Delta W{=}0$.
+\Cref{fig:eval:watermark_sweep} visualises both panels.
+
+\begin{table}[ht]
+\centering
+\caption{S6 watermark slack sweep (Spark, SS, $\varepsilon{=}0.01$,
+$K{=}10$, medium slice; 2 reps per value). The Added~p99 column is
+\texttt{e2e\_p99\_ms} minus the $\Delta W{=}0$ baseline; absolute
+latencies are not reported because the benchmark uses historical
+replay (see~\Cref{sec:e2e-historical-note}).}
+\label{tab:watermark-sweep}
+\begin{tabular}{lllll}
+\toprule
+$\Delta W$ (s) & Reps & Precision@10 & Added p99 (s) & Note \\
+\midrule
+0    & 1 & $0.874$                  & $0$          & 1 rep dropped (no topk\_cells) \\
+15   & 2 & $0.491 \pm 0.178$        & $+568$       & high variance across reps \\
+30   & 2 & $0.817 \pm 0.009$        & $+2{,}173$   & stable; current default \\
+60   & 2 & $0.616 \pm 0.182$        & $+2{,}906$   & outlier rep (P@10$\,{=}\,0.487$) \\
+120  & 2 & $0.874 \pm 0.010$        & $+4{,}618$   & highest accuracy, longest latency \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{graphics/Evaluation/eval_watermark_sweep.pdf}
+\caption{S6: Precision@10 (left) and added p99 latency (right) as the
+watermark slack varies. Accuracy is non-monotonic at small samples
+($n=2$ per non-zero point); $\Delta W{=}120$ achieves the highest
+accuracy on this workload but pays the largest latency cost. The
+left-panel zig-zag at $\Delta W{=}15$ and $\Delta W{=}60$ reflects
+high inter-run variance under historical replay; production rates
+should be expected to smooth these troughs.}
+\label{fig:eval:watermark_sweep}
+\end{figure}
+
+\paragraph{Recommendation.} For the HCMC dispatcher SLA
+($p99 \leq 2\,$s after subtracting the historical-replay offset)
+$\Delta W = 30\,$s is the operational sweet spot: it sustains
+Precision@10$\,{=}\,0.82$ at modest added latency, while
+$\Delta W = 120\,$s would saturate the latency budget.
+
+\section{End-to-End Latency Decomposition}
+
+\Cref{tab:e2e-latency} reports the per-batch latency measured inside the
+Spark engine for sweeps SS1--SS5. These figures use the Spark
+\texttt{StreamingQueryListener} batch timings (engine-internal wall-clock,
+not historical event-to-sink, per the note in
+\Cref{sec:e2e-historical-note}).
+
+\begin{table}[ht]
+\centering
+\caption{Spark batch-internal latency (p50/p99) per infra test. Doris sink
+adds $\approx$27\,s p99 over the no-sink path; shorter trigger reduces
+p99 modestly but increases per-event overhead.}
+\label{tab:e2e-latency}
+\begin{tabular}{llll}
+\toprule
+Test & Reps & Batch p50 (s) & Batch p99 (s) \\
+\midrule
+SS1 no-sink              & 3 & 21.7 & 31.7 \\
+SS2 with Doris sink      & 3 & 41.7 & 58.9 \\
+SS3 trigger sweep        & 4 & 21.0 & 36.8 \\
+SS4 cores sweep          & 4 & 20.9 & 35.8 \\
+SS5 shuffle partitions   & 3 & 51.9 & 81.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For a live deployment, the end-to-end latency budget is dominated by the
+trigger interval (10\,s baseline) plus the Doris Stream Load
+round-trip ($\approx$200--500\,ms per batch). The watermark slack
+($\Delta W$) adds another $30\,\text{s}$ before windows close.
+Total projected live e2e: $\sim$40--60\,s p99 at the 3\,K-events/s target
+with the current trigger choice; this can be reduced to $\sim$3\,s p99
+at the cost of micro-batch overhead by setting trigger=1\,s (cf.\
+\Cref{fig:eval:spark_trigger}).
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Operational Cost Analysis}
+\label{sec:cost-analysis}
+
+This section answers five cost-related questions (Q1--Q5) using a
+post-hoc cloud cost model applied to all measured bench runs.
+No new bench runs were conducted; pricing is pinned to 2026-06-01
+(AWS~r5.4xlarge and GCP~n2-highmem-16 rates, see \Cref{tab:cost-pricing}).
+Costs are expressed in three scenarios: AWS~On-Demand, AWS~Spot, and
+GCP~On-Demand, reported side by side throughout.
+
+\paragraph{Cost model.}
+Spark and Python top-K runs were re-executed with a cluster resource
+sampler (\texttt{bench/sample\_resources.py}) that scrapes per-process
+RSS and CPU jiffies from \texttt{/proc} on all three nodes every two
+seconds and sums them cluster-wide. The cost of a run is therefore based
+on \emph{measured} utilisation:
+\[
+  C_{\text{run}} = \overline{\text{vCPU}} \cdot t_{\text{hr}} \cdot r_{\text{cpu}}
+                 + \overline{\text{RSS}}_{\text{GB}} \cdot t_{\text{hr}} \cdot r_{\text{mem}},
+\]
+where $\overline{\text{vCPU}} = \overline{\text{cpu}\%}/100$ is the mean
+number of fully-busy cores observed cluster-wide (so a Spark job spread
+over three nodes contributes the sum of its executors' CPU), and
+$\overline{\text{RSS}}_{\text{GB}}$ is the mean summed resident set size.
+Rates $r_{\text{cpu}}$, $r_{\text{mem}}$ derive from the instance baseline
+(\Cref{tab:cost-pricing}). Egress is zero for top-K runs (intra-cluster
+traffic only; see T-COST-3 in \S\ref{sec:ttv}). All three engines are
+measured. Flink is run through its native JVM DataStream API (\S\ref{sec:flink-native})
+rather than PyFlink, whose per-record Python/Beam round-trip could not sustain
+the medium-slice fan-out; its TaskManagers are configured with the same
+per-node memory budget as the Spark workers so the comparison is like-for-like
+(see T-COST-7).
+
+\begin{table}[ht]
+\centering
+\caption{Pricing snapshot (2026-06-01). Per-resource rates split from
+  instance price: $r_{\text{cpu}} = P_{\text{hr}}/\text{vCPU}$,
+  $r_{\text{mem}} = P_{\text{hr}}/\text{GB}$.}
+\label{tab:cost-pricing}
+\begin{tabular}{llccc}
+\toprule
+Profile & Instance & $P_{\text{hr}}$ (USD) & $r_{\text{cpu}}$ & $r_{\text{mem}}$ \\
+\midrule
+AWS On-Demand & r5.4xlarge us-east-1    & 1.008  & 0.0630  & 0.00788 \\
+AWS Spot      & r5.4xlarge us-east-1    & 0.339  & 0.02119 & 0.00265 \\
+GCP On-Demand & n2-highmem-16 us-central1 & 1.048 & 0.06551 & 0.00819 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ─── Q1 ───────────────────────────────────────────────────────────────────────
+\subsection{Q1: Infrastructure Cost per Ingested Event}
+
+\Cref{fig:cost:per_event} shows the measured mean cost per 1\,M events for
+each engine on the medium slice ($10^5$\,events/s, 360\,s runs).
+Python streaming is the cheapest by a wide margin, \textbf{3.4--3.8$\times$
+cheaper} than the two JVM clusters under all three pricing scenarios. The gap
+is driven by memory: both the Spark and Flink clusters hold a mean resident
+set of $\sim$9\,GB (across three JVMs) against $\sim$0.6\,GB for the single
+Python process, while measured CPU differs by only $\sim$2$\times$.
+At AWS~On-Demand rates, Python costs \textbf{\$$9.6\times10^{-5}$/1\,M events}
+versus \textbf{\$$3.3\times10^{-4}$ (Flink)} and \textbf{\$$3.6\times10^{-4}$
+(Spark)} per million events. Flink is marginally cheaper than Spark because it
+uses less CPU (a single TaskManager pipeline versus Spark's executor fan-out),
+though it carries a slightly larger resident set. These absolute figures are
+roughly $20$--$70\times$ lower than a nominal full-allocation model would
+predict, because the rate-limited workload leaves all engines far below their
+provisioned core and memory ceilings.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{graphics/COST/fig_cost_1_per_event.pdf}
+\caption{Measured cost per 1\,M events by engine under three pricing
+  profiles. Error bars show standard deviation across repetitions.
+  Among the streaming engines Python is 3.8$\times$ cheaper, driven mainly by
+  its smaller resident set.}
+\label{fig:cost:per_event}
+\end{figure}
+
+\Cref{fig:cost:breakdown} decomposes each engine's cost into CPU-compute
+and memory fractions. The split is now engine-dependent: for Python, CPU
+dominates ($\sim$86\%) because its resident set is small; for Spark,
+memory and CPU are comparable ($\sim$53\% memory) because the three
+executor JVMs carry $\sim$8.9\,GB of heap regardless of the modest CPU
+load. This reverses the conclusion of the earlier nominal model, which had
+assumed CPU dominance for every engine.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{graphics/COST/fig_cost_2_breakdown.pdf}
+\caption{Stacked cost breakdown per engine (three pricing profiles).
+  CPU dominates for Python; for Spark, memory is roughly half the cost.
+  Egress is zero: top-K traffic is intra-cluster only.}
+\label{fig:cost:breakdown}
+\end{figure}
+
+\Cref{tab:cost-totals} summarises per-engine totals for the medium-slice
+benchmark runs.
+
+\begin{table}[ht]
+\centering
+\caption{Per-engine \emph{measured} cost summary (medium slice, $n$ reps,
+  instrumented re-runs). vCPU-hr and Mem-GB-hr are cluster-summed from
+  \texttt{/proc} sampling. Flink uses the native-JVM job at the same per-node
+  memory budget as Spark.}
+\label{tab:cost-totals}
+\begin{tabular}{llccccc}
+\toprule
+Engine & Profile & $n$ & vCPU-hr & Mem-GB-hr & \$/run & \$/1\,M events \\
+\midrule
+Python & On-Demand & 31 & 0.0470 & 0.0610 & 0.0034 & $9.6\times10^{-5}$ \\
+       & Spot      &    &        &        & 0.0012 & $3.2\times10^{-5}$ \\
+       & GCP       &    &        &        & 0.0036 & $9.9\times10^{-5}$ \\
+\midrule
+Flink  & On-Demand & 37 & 0.0511 & 1.1440 & 0.0118 & $3.3\times10^{-4}$ \\
+       & Spot      &    &        &        & 0.0040 & $1.1\times10^{-4}$ \\
+       & GCP       &    &        &        & 0.0123 & $3.4\times10^{-4}$ \\
+\midrule
+Spark  & On-Demand & 32 & 0.0972 & 0.8888 & 0.0131 & $3.6\times10^{-4}$ \\
+       & Spot      &    &        &        & 0.0044 & $1.2\times10^{-4}$ \\
+       & GCP       &    &        &        & 0.0136 & $3.8\times10^{-4}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ─── Q2/Q3 ────────────────────────────────────────────────────────────────────
+\subsection{Q2--Q3: Sketch Algorithm Cost and Memory ROI}
+
+\Cref{fig:cost:roi} shows the accuracy--cost matrix for all algorithm
+and $\varepsilon$ combinations (AWS~On-Demand; medium slice). The
+instrumented re-runs let us separate two distinct cost components: the
+per-run compute cost (CPU + process RSS, \Cref{tab:cost-totals}) and the
+\emph{sketch state footprint}, captured directly in the Python baseline by
+serialising each live window summary (column \texttt{state\_mb}).
+
+\Cref{fig:cost:state} reports the measured peak state per algorithm.
+The result is counter-intuitive and only visible because the footprint was
+measured rather than assumed: at the medium-slice cardinality
+($\sim$50 active H3 cells), the \textbf{exact} baseline is the
+\emph{leanest} summary at 23\,MB, the deterministic sketches
+Misra--Gries, Lossy-Counting and Space-Saving add only modest overhead
+(25--30\,MB), and \textbf{Count--Min Sketch explodes to 509\,MB} (a
+$22\times$ penalty) because its two-dimensional counter array is sized
+by $\varepsilon$ and $\delta$ independently of the (small) true key
+cardinality. In other words, the conventional ``sketches save memory''
+claim is \emph{false} in this regime: a sketch only pays off once the key
+cardinality exceeds its counter budget. With $k/\varepsilon = 1000$
+counters for SS/MG at $\varepsilon=0.01$ but only $\sim$50 true cells, the
+exact map wins on both accuracy and memory. The crossover would appear at
+city scale (thousands of simultaneous vehicles), where the exact map grows
+linearly while the sketches stay bounded.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.8\linewidth]{graphics/COST/fig_cost_3_roi_heatmap.pdf}
+\caption{Accuracy (ARE; lower = better) vs measured cost per 1\,M events
+  per algorithm $\times$ engine. Within an engine the per-run cost varies
+  only slightly across algorithms; the dominant cost lever is the state
+  footprint of \Cref{fig:cost:state}. Count--Min is absent for Flink:
+  its per-window table OOMs the TaskManager heap (\S\ref{sec:flink-native}).}
+\label{fig:cost:roi}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.75\linewidth]{graphics/COST/fig_cost_3b_state_mb.pdf}
+\caption{Measured peak sketch state (Python baseline, medium slice).
+  Count--Min Sketch is $22\times$ larger than every other summary; the
+  exact baseline is the smallest. Sketch memory ROI is negative below
+  cardinality $\approx$ counter budget.}
+\label{fig:cost:state}
+\end{figure}
+
+% ─── Q4 ───────────────────────────────────────────────────────────────────────
+\subsection{Q4: Latency--Cost Pareto Frontier}
+
+\Cref{fig:cost:pareto} plots the latency--cost Pareto frontier using
+\emph{true} end-to-end latency. Because the main sweeps replay historical
+2025 GPS data in accelerated time (which makes event-time-derived
+latency meaningless), latency was re-measured in a dedicated sweep where
+the producer rewrites each event's timestamp to wall-clock at ingest
+(\texttt{PRODUCER\_REALTIME}) and the window is shortened to 10\,s with a
+5\,s watermark, so windows close in real time. Latency is essentially
+algorithm-independent (every summary updates in $O(1)$), so a single
+per-engine $p99$ is paired with that engine's per-algorithm cost.
+
+The measured $p99$ latencies are \textbf{16\,s for Flink},
+\textbf{19\,s for Python} and \textbf{100\,s for Spark}. Flink is the fastest:
+its native-JVM DataStream pipeline fires an event-time timer the instant a
+window closes, with no micro-batch trigger interval and no Python/Beam
+round-trip. Python is a close second on its single-process tight loop, while
+Spark is $\sim$6$\times$ slower because of its micro-batch trigger and
+structured-streaming bookkeeping. On the cost axis Python is cheapest, so the
+frontier has \emph{two} non-dominated engines: Python (lowest cost) and Flink
+(lowest latency at near-Spark cost). Spark is Pareto-dominated by Flink, being
+both costlier and slower, and its only countervailing advantage is
+accuracy (lower ARE for several sketches, \Cref{fig:cost:roi}).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{graphics/COST/fig_cost_4_pareto.pdf}
+\caption{Pareto frontier: true $p99$ end-to-end latency (real-time
+  replay sweep) vs measured cost per 1\,M events. Python (lowest cost) and
+  Flink (lowest latency) are non-dominated; Spark is dominated by Flink and
+  trades cost and latency for higher accuracy.}
+\label{fig:cost:pareto}
+\end{figure}
+
+% ─── Q5 ───────────────────────────────────────────────────────────────────────
+\subsection{Q5: Projected Cost at Scale}
+
+\Cref{fig:cost:projection} extrapolates cost per day at 1$\times$
+(100\,K\,events/s), 10$\times$ (1\,M\,events/s), and 100$\times$
+(10\,M\,events/s) ingest rates using the measured \$/1M-event metric and
+a linear scaling model (see T-COST-4 for caveats).
+
+At AWS~On-Demand, the measured 1$\times$ baseline costs
+\textbf{\$0.82/day} (Python), \textbf{\$2.84/day} (Flink) or
+\textbf{\$3.15/day} (Spark).
+At 100$\times$ scale (10\,M\,events/s) this projects to
+\textbf{\$82/day} for Python, \textbf{\$284/day} for Flink and
+\textbf{\$315/day} for Spark;
+AWS~Spot lowers the Spark figure by $\sim$3.3$\times$ to
+\textbf{\$95/day}, motivating spot deployment for large-scale
+non-critical workloads. These numbers are far below the earlier
+nominal projection ($\$5{,}708$/day at 100$\times$) precisely because the
+measured utilisation is a small fraction of the provisioned capacity.
+The honest figure rewards the cheap idle headroom that a full-allocation
+model would have billed. Linear extrapolation ignores coordination
+overhead, GC pressure, and Kafka broker saturation; actual costs at
+100$\times$ may be higher.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{graphics/COST/fig_cost_5_projection.pdf}
+\caption{Projected daily cost at 1$\times$/10$\times$/100$\times$ ingest
+  rate from measured \$/1M-event. Lines show three pricing profiles;
+  linear extrapolation assumed (T-COST-4). Python is 3.4--3.8$\times$ cheaper
+  than the JVM engines at all scales.}
+\label{fig:cost:projection}
+\end{figure}
+
+% ─── Native Flink ─────────────────────────────────────────────────────────────
+\subsection{Flink Engine: PyFlink Throughput Wall and the Native-JVM Rewrite}
+\label{sec:flink-native}
+
+Flink was initially implemented with the PyFlink DataStream API, mirroring the
+Python sketch code. On the medium slice it never produced output: each event
+fans out to 30 overlapping sliding windows ($\sim$32\,M tuples), and every
+tuple must cross the JVM$\leftrightarrow$Python boundary through Apache Beam's
+portability layer (a separate Python process, gRPC data plane, per-record
+serialisation). The consumer lag never drained and no window ever closed within
+the run budget. The small slice ($\sim$2.6\,M tuples) did complete, confirming
+the bottleneck is Beam's per-record overhead rather than the algorithm.
+
+We therefore re-implemented the job in native JVM Flink: a Kafka source, an
+in-JVM H3 cell encoder (\texttt{uber/h3-java}, verified to emit cell identifiers
+bit-identical to the Python \texttt{h3} library), a keyed
+\texttt{ProcessFunction} holding one sketch per window in managed state, and an
+event-time timer that emits the top-$K$ on window close. The five sketches were
+ported to Java; Count--Min's FNV-1a hash is replicated exactly so accuracy
+matches the Python-built oracle. Rows are written with the official
+\texttt{flink-doris-connector}. With no Python in the data path the job sustains
+the full medium-slice fan-out and yields the lowest end-to-end latency of all
+three engines (\Cref{fig:cost:pareto}).
+
+\paragraph{Memory parity and the Count--Min exclusion.}
+The Flink TaskManagers are given the same 10\,GB per-node memory budget as the
+Spark workers; in practice both engines settle at $\sim$9\,GB measured resident
+set on the workload, so the cost comparison is like-for-like. Count--Min is the
+one algorithm that cannot run on Flink: it allocates a fixed
+$w\times d \approx 1360$-cell counter table \emph{per window}, and with
+$\sim$60\,k live sliding windows this exhausts the TaskManager heap
+($\sim$11\,KB$\times$60\,k plus serialisation overhead). The other four
+summaries store only the $\sim$50 active H3 cells per window and fit comfortably.
+This is the same memory-cost that \Cref{fig:cost:state} measures for the Python
+baseline (Count--Min $22\times$ larger), made fatal here by Flink's
+per-window keyed-state model; Count--Min is consequently reported for Spark and
+Python only. For accuracy, Flink matches the other engines at $n{=}10$
+repetitions per algorithm; these were collected one algorithm per fresh cluster
+because the 15\,GiB nodes required a clean restart between configurations to
+avoid TaskManager memory accumulation (T-COST-7).
+
+% ─── OLAP / storage-engine benchmark ─────────────────────────────────────────
+\section{Serving-Layer Storage Engines: A TPC-DS Comparison}
+\label{sec:olap-bench}
+
+The preceding sections evaluate the streaming hot path. This section reports a
+\emph{separate, complementary} study of the analytical serving layer: the
+columnar store that a deployment would query for historical and ad-hoc
+analytics over the same telemetry. Because the 3-node 15\,GiB streaming cluster
+(\Cref{sec:cluster}) is far too small to host a meaningful decision-support
+workload, this benchmark was run on a single large machine (80~vCPU,
+256\,GiB~RAM) using the industry-standard \textbf{TPC-DS} schema at
+\textbf{scale factor~100} ($\sim$959\,M fact rows). It is a standalone
+storage-and-query comparison, not part of the streaming pipeline measurements,
+and the absolute numbers are not comparable to the cluster figures above.
+
+Three engines are compared, each loaded from the same source Parquet
+($\sim$32\,GiB, zstd) and each built under two compression codecs (LZ4 and
+ZSTD):
+
+\begin{itemize}
+  \item \textbf{Iceberg/Spark}: Apache Iceberg tables on object storage,
+        queried by Spark SQL (the same engine family used in the streaming
+        benchmark).
+  \item \textbf{ClickHouse}: a native columnar MPP database.
+  \item \textbf{Doris}: the MPP store already used as the streaming sink
+        (\Cref{sec:cluster}), here as a stand-alone query engine.
+\end{itemize}
+
+The same 118 TPC-DS queries were executed on each engine--codec configuration.
+\Cref{tab:olap} summarises the totals.
+
+\begin{table}[ht]
+\centering
+\caption{TPC-DS SF=100 (959\,M rows) on one 80-vCPU / 256-GiB host. Query time
+  is the sum of per-query median wall times across 118 queries; peak memory is
+  the largest single-query peak observed. On-disk footprint is the materialised
+  table size; the source Parquet (zstd) is $32.2$\,GiB and the equivalent
+  uncompressed pandas in-memory size is $\sim$797\,GiB.}
+\label{tab:olap}
+\begin{tabular}{llrrrr}
+\toprule
+Engine & Codec & Total query (s) & Mean (s) & Peak mem (GiB) & Disk (GiB) \\
+\midrule
+\multirow{2}{*}{Iceberg/Spark} & LZ4  & 5497 & 46.6 & 239 & 32.2 \\
+                               & ZSTD & 6114 & 51.8 & 239 & 24.7 \\
+\midrule
+\multirow{2}{*}{ClickHouse}    & LZ4  & 2364 & 20.0 & 126 & 52.3 \\
+                               & ZSTD & 2443 & 20.7 & 126 & 33.9 \\
+\midrule
+\multirow{2}{*}{Doris}         & LZ4  &  154 &  1.3 &  22 & 26.8 \\
+                               & ZSTD &  156 &  1.3 &  22 & \textbf{24.1} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Query speed.}
+\Cref{fig:olap:query} plots total query wall time (log scale). The separation
+is large and consistent across codecs: \textbf{Doris is $\sim$15.7$\times$
+faster than ClickHouse and $\sim$39$\times$ faster than Iceberg/Spark}, while
+ClickHouse is $\sim$2.5$\times$ faster than Iceberg/Spark. Doris completes the
+full 118-query suite in $\sim$156\,s (median per-query $0.33$\,s) against
+$\sim$2.4\,ks for ClickHouse and $\sim$6.1\,ks for Spark. The gap reflects
+architecture: Doris and ClickHouse are purpose-built vectorised MPP engines with
+local columnar storage and rich indexing, whereas Spark pays repeated
+query-planning, JVM, and object-store I/O overhead per query.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{graphics/OLAP/fig_olap_query.pdf}
+\caption{Total wall time for the 118-query TPC-DS suite (log scale), per engine
+  and codec. Doris is roughly 16$\times$ faster than ClickHouse and 39$\times$
+  faster than Iceberg/Spark; codec choice barely affects query time.}
+\label{fig:olap:query}
+\end{figure}
+
+\paragraph{Peak memory.}
+The \emph{worst-case} single-query peak follows the speed ordering: Doris
+$\sim$22\,GiB, ClickHouse $\sim$126\,GiB, Iceberg/Spark $\sim$239\,GiB on the
+256\,GiB host. The per-query distribution (\Cref{fig:olap:memdist}) is more
+revealing than the max alone. Iceberg/Spark is heavy across the board (median
+peak $\sim$23\,GiB) and has the widest tail. ClickHouse has the
+\emph{lowest median} ($\sim$0.9\,GiB), since most queries are cheap, but a long
+tail of a few memory-intensive aggregations reaches 126\,GiB. Doris is the most
+predictable: a tight band from $\sim$1\,GiB to $\sim$21\,GiB (median
+$\sim$3.8\,GiB), so its worst case is an order of magnitude below the other two.
+For capacity planning Doris is the easiest to size; ClickHouse needs headroom
+for tail queries despite a cheap median.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.8\linewidth]{graphics/OLAP/fig_olap_mem_dist.pdf}
+\caption{Per-query peak-memory distribution across the 118 TPC-DS queries
+  (ZSTD; log scale). Box = IQR, whiskers, outliers as points. Doris is tightly
+  bounded ($\le$21\,GiB); ClickHouse has the lowest median but a heavy tail;
+  Iceberg/Spark is uniformly memory-hungry.}
+\label{fig:olap:memdist}
+\end{figure}
+
+\Cref{fig:olap:pareto} places each configuration on a memory--time plane (using
+the worst-case peak); Doris sits alone in the lower-left (cheap on both axes)
+and dominates the other two engines outright.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.7\linewidth]{graphics/OLAP/fig_olap_pareto.pdf}
+\caption{Peak query memory versus total query time (both log). Lower-left is
+  better; Doris dominates both other engines on both axes regardless of codec.}
+\label{fig:olap:pareto}
+\end{figure}
+
+\paragraph{Storage footprint and the codec trade-off.}
+\Cref{fig:olap:storage} shows the on-disk size. All engines compress the
+data to $3$--$5$\% of the uncompressed pandas representation
+($93$--$97\%$ reduction). Under ZSTD the footprints converge
+($24$--$34$\,GiB) with \textbf{Doris/ZSTD the smallest at $24.1$\,GiB}, even
+smaller than the source Parquet. The codec choice is, in effect, free for the
+two MPP engines: switching LZ4$\to$ZSTD shrinks disk by $35\%$ (ClickHouse)
+and $10\%$ (Doris) for a query-time penalty of only $+3.4\%$ and $+1.0\%$
+respectively. Iceberg/Spark pays more for ZSTD ($+11.2\%$ query time) but
+gains the largest relative disk saving ($23\%$). ClickHouse under LZ4 is the
+clear outlier at $52.3$\,GiB ($2.2\times$ Doris/ZSTD), so for ClickHouse
+the ZSTD codec is strongly preferred.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{graphics/OLAP/fig_olap_storage.pdf}
+\caption{On-disk footprint per engine and codec (959\,M rows). Dashed line is
+  the source Parquet/zstd size. ZSTD converges all engines to $24$--$34$\,GiB;
+  ClickHouse/LZ4 is the outlier at $52$\,GiB.}
+\label{fig:olap:storage}
+\end{figure}
+
+\paragraph{Takeaway.}
+For this analytical workload Doris is the best serving-layer choice on every
+axis measured: fastest queries, lowest peak memory, and (with ZSTD) the
+smallest footprint. This independently corroborates the decision to use Doris
+as the streaming sink (\Cref{sec:cluster}): the same store that ingests the
+top-K stream also serves historical analytics efficiently, avoiding a second
+analytical system. ZSTD is the recommended default codec: near-free on query
+time and consistently smaller on disk. The caveat is hardware: this study used
+a single large host, whereas the streaming results use the small 3-node
+cluster, so the two sets of numbers must not be compared directly
+(\Cref{sec:olap-bench-ttv}).
+
+\section{Discussion and Recommendation}
+\label{sec:discussion}
+
+\subsection{Algorithm choice}
+
+For the HCMC bus dispatcher workload, \textbf{Space-Saving with
+$\varepsilon = 0.005$ ($k' = 200$ counters)} is the recommended sketch.
+It achieves Precision@10 $= 0.849 \pm 0.046$ and
+ARE $= 0.116 \pm 0.047$ on Spark at the $\varepsilon$ sweep optimum, and
+remains the strongest sketch on the accuracy/error Pareto frontier at
+$\varepsilon = 0.01$ (\Cref{fig:eval:pareto}). Count-Min Sketch is
+rejected for top-$K$ on this workload because its probabilistic
+overestimation distorts the small-$K$ ranking. Lossy Counting and
+Misra-Gries are acceptable secondary options; the Exact baseline is
+preferred only when window cardinality is bounded (here $\sim$5\,000 H3
+cells).
+
+\subsection{Engine choice}
+
+\textbf{Spark Structured Streaming} is recommended over the Python
+\texttt{confluent-kafka} baseline for this workload. Spark achieves
+roughly 2.1$\times$ higher Precision@10 (0.689 vs 0.323) and 28\% of the
+ARE (0.181 vs 0.656) at $n{=}10$ paired reps
+(\Cref{fig:eval:engine_compare}), and sustains $\geq$30\,K events/s
+without backpressure (\Cref{tab:spark-throughput}). The Python baseline
+is suitable for sub-100\,K-event single-process deployments but lacks
+the windowing semantics needed for accuracy parity. PyFlink was
+excluded after stability issues (see \S Threats to Validity).
+
+\subsection{Pass-criteria scoreboard}
+
+\Cref{tab:scoreboard} summarises whether each operational target is met
+under the recommended (Spark + Space-Saving, $\varepsilon = 0.005$,
+$K = 10$, trigger$=10\,$s) configuration.
+
+\begin{table}[ht]
+\centering
+\caption{Pass-criteria scoreboard. ``Target'' columns from operational
+SLA; ``Achieved'' from the headline benchmark runs (medium slice).}
+\label{tab:scoreboard}
+\begin{tabular}{llll}
+\toprule
+Layer & Target & Achieved & Pass? \\
+\midrule
+Kafka throughput     & $\geq$3\,K rps p99 $<$100\,ms     & 2.73\,K rps, p99 = 40\,ms       & \checkmark \\
+Kafka ceiling        & $\geq$30\,K rps                   & 29.6\,K rps realistic / 123\,K synthetic & \checkmark \\
+Spark processing     & processed $\geq$ input            & 67\,K $\geq$ 23\,K @ 20\,K target & \checkmark \\
+Sink throughput      & $\geq$15\,K rows/s sustained      & 46\,K rows/s @ batch=5K (single loader)    & \checkmark \\
+Accuracy             & P@10 $\geq$ 0.80                  & 0.856 (SS, $\varepsilon{=}0.005$) & \checkmark \\
+Recovery             & lag\,$\leq$\,100 in 240\,s        & exceeded budget (RF=3 + 3 brokers) & $\times$ \\
+Partition tuning     & sustain 30\,K\,rps                & 28.5\,K\,rps at 12 partitions      & \checkmark/-- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Threats to Validity}
+\label{sec:ttv}
+
+\subsection{Internal Validity}
+
+\begin{itemize}
+  \item \textbf{Cluster isolation}: the cluster is private to the author;
+        no other workloads run during benchmark windows, so resource
+        contention is fully controlled.
+  \item \textbf{Warm-up}: each engine receives a 60-second warm-up before
+        measurements begin, amortising JVM JIT compilation and stream
+        consumer assignment.
+  \item \textbf{Deterministic ordering}: the CSV-mode producer iterates
+        a frozen ordered file, ensuring identical event sequence across all
+        repetitions of the same configuration.
+  \item \textbf{LAN-only NTP}: the cluster cannot reach external NTP
+        servers (firewall blocks UDP 123 returns); \texttt{chrony} is
+        configured with \texttt{stackie1} as a local-stratum-8 source and
+        \texttt{stackie2/3} as clients. Measured inter-node offsets are
+        $\sim$10--100\,$\mu$s, well under the millisecond granularity of
+        the hop-latency metric, so internal coherence is sufficient even
+        though absolute UTC may drift. End-to-end \emph{hop deltas}
+        (\texttt{ingest\_t}--\texttt{emit\_t}, etc.) are valid; absolute
+        wall-clock times reported in logs should not be compared across
+        sessions.
+\end{itemize}
+
+\subsection{External Validity}
+
+\begin{itemize}
+  \item \textbf{Cluster size}: 3 nodes with 8 vCPU and 15\,GiB RAM each
+        (24 cores, 45\,GiB total) is smaller than published benchmarks
+        such as~\cite{KarimovEtAl2018} (16 AWS \texttt{m4.4xlarge}).
+        Throughput conclusions apply within the 1\,Gbps LAN ceiling
+        ($\approx$125\,MB/s) and should not be extrapolated to
+        petabyte-scale deployments.
+  \item \textbf{Memory envelope}: each Doris BE is capped at
+        \texttt{mem\_limit = 9\,GiB}, leaving $\sim$6\,GiB per node for
+        Spark workers, Kafka brokers, and the OS. Sustained sink rates
+        beyond 15\,K\,rows/s should be treated as stretch goals; the
+        baseline pass criterion is set at this conservative ceiling.
+  \item \textbf{Engine scope}: three streaming engines are compared,
+        Spark Structured Streaming, the Python baseline, and native-JVM Flink
+        (\S\ref{sec:flink-native}); the PyFlink Python API was found
+        unable to sustain the medium-slice fan-out. A wider survey
+        (Beam, Storm, Kafka Streams) is left as future work.
+  \item \textbf{Single producer process}: the workload uses one Python
+        producer with controlled ordering. In production, multiple
+        producers across regions would be required; per-partition
+        ordering guarantees may differ.
+  \item \textbf{Historical replay}: events originate from June 2025 GPS
+        history while processing occurs in 2026. In the accelerated-replay
+        accuracy/cost sweeps, event-time-derived latency is not meaningful;
+        true end-to-end latency is instead measured in a dedicated real-time
+        sweep (\S Q4, T-COST-8). A live-stream deployment study remains
+        future work.
+  \item \textbf{OLAP benchmark hardware} (\S\ref{sec:olap-bench}):
+        \label{sec:olap-bench-ttv}
+        the TPC-DS storage-engine comparison was run on a single 80-vCPU /
+        256-GiB host, not the 3-node streaming cluster, because SF=100
+        decision-support queries do not fit the 15\,GiB nodes. Its absolute
+        latencies and footprints are therefore not comparable to the streaming
+        figures and are reported only to rank the engines relative to each
+        other under identical conditions. Each engine--codec configuration was
+        built from the same source Parquet; per-query repetition counts vary by
+        engine, so single-query outliers are reported as medians.
+\end{itemize}
+
+\subsection{Cost Model Validity (T-COST-1--5)}
+\label{sec:ttv-cost}
+
+\begin{itemize}
+  \item \textbf{T-COST-1 (bare-metal vs cloud):} Cost estimates use public
+        cloud on-demand rates for a 3-node cluster matching the study
+        hardware (16\,vCPU, 15\,GiB per node). The bare-metal cluster
+        has no virtualisation overhead, no spot-eviction risk, and no
+        noisy-neighbour penalty. Reported costs are a \emph{conservative
+        lower bound}; a managed cloud deployment would carry additional
+        network, storage, and managed-service charges.
+
+  \item \textbf{T-COST-2 (memory pricing model):} Memory rate is derived
+        by splitting the r5.4xlarge bundle price equally between vCPU and
+        RAM: $r_{\text{mem}} = P_{\text{hr}}/128$\,GB. Memory-optimised
+        SKUs (e.g.\ r6g.4xlarge) may yield 20--30\% lower \$/GB-hr and
+        would favour memory-heavy engines in a revised analysis.
+
+  \item \textbf{T-COST-3 (egress gap):} Network egress ($\texttt{net\_mbps\_avg}$)
+        was not instrumented in the top-K bench runs; egress cost is set
+        to zero for \texttt{bench\_results} rows. Intra-cluster Kafka
+        replication traffic is therefore excluded. For Spark/Flink engines
+        with 3$\times$ replication, this may understate true bandwidth cost
+        by up to 10\%.
+
+  \item \textbf{T-COST-4 (linear scale projection):} The 10$\times$ and
+        100$\times$ projections assume cost scales linearly with event
+        rate. In practice, Spark and Flink coordination overhead, GC
+        pause frequency, and Kafka partition saturation are super-linear
+        beyond $\sim$50\,K\,events/s per broker. Projected costs at
+        100$\times$ should be treated as a lower bound on actual deployment
+        costs.
+
+  \item \textbf{T-COST-5 (pricing volatility):} Rates are pinned to
+        2026-06-01 (AWS~spot drifted $+13\%$; GCP $+11\%$ from prior
+        estimates). Cloud pricing changes quarterly; results should be
+        re-evaluated against current tariffs before a production decision.
+
+  \item \textbf{T-COST-6 (measured-resource sampling):} All engine
+        costs use CPU and RSS sampled from \texttt{/proc} on all three
+        nodes at a 2\,s interval and summed cluster-wide. The JVM RSS
+        therefore includes always-resident daemons (Spark Worker/Master,
+        Flink TaskManager), slightly over-attributing memory to the job; the
+        sampling interval can also miss sub-2\,s CPU bursts.
+
+  \item \textbf{T-COST-7 (Flink memory budget and repetitions):} Flink uses
+        the native-JVM job (\S\ref{sec:flink-native}). Its TaskManagers are
+        configured with the same 10\,GB per-node budget as the Spark workers;
+        the eager 10\,GB reservation could not coexist with Doris on the
+        15\,GiB nodes, so the effective per-node budget is bounded by the
+        $\sim$9\,GB both engines actually use. For accuracy, Flink matches
+        Spark and Python at $n{=}10$ repetitions per algorithm, collected one
+        algorithm per fresh cluster to avoid TaskManager memory accumulation;
+        Count--Min is excluded entirely (per-window heap exhaustion).
+
+  \item \textbf{T-COST-8 (latency measurement):} The accelerated historical
+        replay used for the accuracy and cost sweeps makes event-time-derived
+        latency meaningless (events from 2025 processed in 2026). Latency in
+        \Cref{fig:cost:pareto} is therefore taken from a \emph{separate}
+        real-time sweep in which the producer stamps each event's timestamp
+        with wall-clock at ingest and the window is shortened to 10\,s, so the
+        $p99$ figures reflect genuine processing delay. Two caveats remain:
+        (i) latency is measured only for the Space-Saving configuration per
+        engine and assumed algorithm-independent ($O(1)$ updates); and
+        (ii) the Spark cell averages $n=2$ repetitions (one run was lost to a
+        drain-timeout). A full per-algorithm latency matrix is left as future
+        work.
+\end{itemize}

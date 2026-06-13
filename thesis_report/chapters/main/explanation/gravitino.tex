@@ -1,0 +1,108 @@
+\section{Gravitino}
+
+More than just a simple catalog, Gravitino functions as a \textbf{centralized, unified governance and metadata layer} for all data assets across the lakehouse, including tables, files, models, and features. It provides a single source of truth for discovery, access control, lineage, and auditing, seamlessly unifying both structured and unstructured data. Unlike traditional catalogs, Gravitino operates as a \textbf{metadata lake}, managing metadata directly across diverse sources, data types, and geographical regions. This architectural design makes it particularly suitable for modern data lakehouses, offering broad compatibility with multiple compute engines such as Spark and Flink, while supporting the management of multiple catalogs. 
+
+For streaming data platforms such as Stackie, Gravitino is especially beneficial because data engineers or platform managers no longer need to manually configure separate catalogs for each compute engine. Instead, compute engines simply connect to Gravitino through its unified interface, allowing Gravitino to handle catalog federation and metadata management automatically.
+
+To be more specific, one common integration option supported by Gravitino is the \textbf{JDBC-based catalog}, which connects to relational databases such as PostgreSQL or MySQL to store and retrieve metadata using standard SQL interfaces. This type of catalog is suitable for organizations that already maintain metadata in traditional RDBMS systems and require transactional guarantees or robust schema management. In addition, Gravitino supports \textbf{filesystem-based catalogs}, where metadata is stored directly in local or distributed storage systems such as MinIO in our deployment, or in cloud object stores such as Amazon S3, Google Cloud Storage, or Azure Blob Storage. Filesystem catalogs are typically lightweight and are widely used for table formats like Apache Iceberg, which naturally store metadata as files. Finally, Gravitino can integrate with \textbf{REST-based catalogs}, enabling compute engines to communicate with remote catalog services for example, Iceberg's REST catalog, through standardized HTTP APIs. This option is particularly advantageous in federated environments where metadata services need to be accessed dynamically and programmatically across regions.
+
+Table~\ref{tab:catalog_comparison} provides a detailed comparison of these three catalog types, highlighting their differences in storage backend, metadata representation, strengths, and integration complexity. Examining the table, it becomes clear that each catalog type offers distinct advantages and trade-offs. JDBC catalogs provide strong consistency but require database provisioning, filesystem catalogs offer simplicity but depend heavily on storage accessibility, and REST catalogs are highly extensible but may introduce API-related overhead. With such heterogeneity across catalog implementations, managing multiple catalog types directly within compute engines can become difficult and error-prone for data engineers. Gravitino addresses this challenge by offering a unified and standardized interface that abstracts away catalog-specific configurations. This allows compute engines to connect seamlessly to Gravitino and query heterogeneous catalogs transparently, significantly simplifying metadata management in modern lakehouse architectures.
+
+
+% To be more specific, one common integration option is the \textbf{JDBC-based catalog}, which connects to relational databases such as PostgreSQL or MySQL to store and retrieve metadata using standard SQL interfaces. In addition, \textbf{filesystem-based catalogs} where metadata is stored directly in local or distributed storage systems such as MinIO in our case or object stores (e.g., S3, GCS, or Azure Blob). Finally, \textbf{REST-based catalogs} enable compute engines to communicate with remote catalog services such as Iceberg's REST catalog through standardized HTTP APIs. Table \ref{tab:catalog_comparison} shows the detailed comparison between catalogs, and it is easy to see that each types have its own connection, therefore Gravitino is a good solution for this, it provides an unified interface which compute engines can connect to easily and perform queries on the integrated catalogs provided Gravitino. 
+
+\begin{table}[h!]
+\centering
+\caption{Comparison of Catalog Types Supported by Gravitino}
+\renewcommand{\arraystretch}{1.4}
+
+\begin{tabularx}{1\textwidth}{|l|X|X|X|}
+\hline
+\textbf{Feature} & \textbf{JDBC Catalog} & \textbf{Filesystem Catalog} & \textbf{REST Catalog} \\ \hline
+
+\textbf{Storage Backend} 
+& Relational databases
+& Local or distributed file systems 
+& Remote catalog services exposed via HTTP APIs \\ \hline
+
+\textbf{Metadata Format} 
+& Structured tables stored in SQL schema 
+& JSON/metadata files stored directly in directories 
+& JSON/HTTP payloads following REST specifications \\ \hline
+
+\textbf{Strengths} 
+& Strong consistency 
+& Lightweight, simple 
+& Highly extensible \\ \hline
+
+\textbf{Integration Complexity} 
+& Moderate 
+& Low  
+& Moderate to high \\ \hline
+
+\end{tabularx}
+
+\label{tab:catalog_comparison}
+\end{table}
+
+
+Moreover, Gravitino provides an additional module called the \textbf{Gravitino Iceberg REST catalog}, which is a native Iceberg-compatible catalog that fully implements the \textbf{Apache Iceberg REST API specification}. This integration significantly strengthens the choice of Iceberg as the table format and Gravitino as the metadata platform. By adhering to the official REST specification, this module ensures full compatibility with the Iceberg ecosystem, enabling any compute engine that supports the Iceberg REST protocol to interact seamlessly with Gravitino without requiring custom connectors or proprietary extensions. Furthermore, the availability of a native REST catalog within Gravitino allows metadata operations to be performed in a stateless, scalable and aligning with modern distributed system design principles.
+
+In comparison with existing metadata catalogs such as Unity Catalog, Project Nessie, and the traditional Hive Metastore, Gravitino provides a significantly more advanced and flexible architecture for modern lakehouse systems. Unity Catalog offers strong governance and native integration with the Databricks ecosystem, yet it remains tightly coupled to a single platform and lacks true multi-engine. Meanwhile, Project Nessie introduces Git-like versioning and time-travel features for Iceberg tables, but it is limited primarily to Iceberg and does not serve as a general-purpose metadata lake that aggregates different catalog backends. The Hive Metastore, although widely adopted, was originally designed for Hive-on-Hadoop workloads and has architectural constraints, including limited support for table formats, weak schema evolution handling, and a lack of metadata federation capabilities.
+
+As summarized in Table~\ref{tab:gravitino_comparison}, Gravitino addresses these limitations by offering an open, extensible metadata lake that can integrate multiple catalog types (JDBC, filesystem, REST), support multiple compute engines (Spark, Flink, Trino), and unify structured and unstructured metadata within a single governance layer. In addition, Gravitino's support for the Iceberg REST catalog, multi-region deployments, and pluggable metadata backends makes it well-suited for heterogeneous lakehouse environments where scalability, flexibility, and interoperability are essential. 
+
+
+\begin{table}[h!]
+\centering
+\caption{Comparison of Gravitino with Existing Metadata Catalogs}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{1\textwidth}{|l|X|X|X|X|}
+\hline
+\textbf{Feature} & \textbf{Gravitino} & \textbf{Unity Catalog} & \textbf{Project Nessie} & \textbf{Hive Metastore} \\ \hline
+
+\textbf{Ecosystem Scope} 
+& Multi-engine (Spark, Flink, Trino, etc.) 
+& Databricks-centric 
+& Iceberg-focused versioned catalog 
+& Hadoop/Hive-oriented \\ \hline
+
+\textbf{Supported Table Formats} 
+& Iceberg, Delta, Hive
+& Delta Lake 
+& Iceberg  
+& Hive tables \\ \hline
+
+\textbf{Catalog Backends} 
+& JDBC, filesystem, REST 
+& Proprietary Databricks backend 
+& REST 
+& Relational DB \\ \hline
+
+\textbf{Governance \& Access Control} 
+& Unified governance across all catalog types; extensible policies 
+& Support governance but restricted to Databricks 
+& Basic governance; focuses mainly on versioning 
+& Very limited, mostly schema storage \\ \hline
+
+\textbf{Metadata Federation} 
+& Yes 
+& No
+& No 
+& No \\ \hline
+
+\textbf{Versioning / Time Travel} 
+& Yes (Iceberg + Rest)
+& Yes (Delta Lake only) 
+& Yes (Builtin) 
+& No \\ \hline
+
+\textbf{Openness and Portability} 
+& Fully open-source
+& Proprietary vendor lock-in 
+& Open-source but Iceberg-only 
+& Open-source but legacy-focused \\ \hline
+
+\end{tabularx}
+\label{tab:gravitino_comparison}
+\end{table}

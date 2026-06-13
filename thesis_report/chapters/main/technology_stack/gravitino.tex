@@ -1,0 +1,37 @@
+\section{Apache Gravitino - The Catalog}
+
+For the compute engine (e.g. Spark, Flink) to query the data in the data lakehouse, it must know where to find the table meta files in the storage. In order to find out the path for these files, a catalog is introduced to save the file path for these files, and to manage and grant the access to these tables. This section explores Apache Gravitino, a "catalog of catalog" for storing table metas from multiple data sources under multiple databases.
+
+Apache Gravitino is a federated metadata service. It manages metadata across different sources, types, and regions, and exposes a single access layer for both data and AI assets. The architecture of Gravitino (Figure~\ref{fig:gravitino}) consists of multiple layers and components, including the functionality layer for unifying processing and governance, the interface layer for interacting with tables using APIs, the connection layer for accessing physical metadata, and the "core with object model" for storing specified tables, models, and files.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{graphics//Technology Stack/gravitino.png}
+    \caption{Gravitino Metadata Lake Architecture}
+    \label{fig:gravitino}
+\end{figure}
+
+\textbf{Functionality Layer.} This layer provides the high-level capabilities that Gravitino exposes to users and data platforms. It includes "Unified Processing," which enables different compute engines (e.g. Spark, Flink) to access and process data in a consistent way, regardless of the underlying storage system or data type. It also includes "Unified Governing", which handles governance-related features such as metadata versioning, lineage, data quality, access control, and compliance. Through this layer Gravitino applies consistent metadata management and operational behavior across domains.
+
+\textbf{Interface Layer.} The Interface Layer is the abstraction that allows external systems to treat Gravitino as a unified metadata service. It defines how clients interact with Gravitino. It exposes "Unified REST APIs", an API surface to interact with all types of Gravitino object including tables, filesets, models, and message queue topics. It also provides "Iceberg REST APIs," which makes Gravitino behave like a native Apache Iceberg REST Catalog, which means that existing Iceberg tools, such as Spark or Flink, can be accessed without modification. 
+
+\textbf{Metalake.} The metalake is the highest-level container for all metadata and represents an entire data ecosystem or business domain. A metalake contains multiple catalogs, schema structures, and object types. It functions similarly to a "unified metastore root", allowing different organizational teams or data zones to maintain separation while still operating under one unified metadata system.
+
+\textbf{Connection Layer.} The Connection Layer defines how each catalog or object connects to actual physical backend systems. A "Connection" stores credentials, endpoints, and configuration needed to access real data sources (eg. S3 buckets). This layer abstracts away physical details so that higher layers can work only with logical metadata. It maps logical metadata objects to the real underlying storage engines.
+
+\textbf{Metadata Storage.} Metadata Storage is where Gravitino stores its internal state. It typically uses a relational database (ex. PostgreSQL, MySQL, or SQLite) to persist metadata of the metalake, and connections. This ensures durability, consistency, and version control for all metadata operations. The metadata storage behaves similarly to other metastores (e.g. Hive Metastore), but is generalized to support multiple types of data, not just tables.
+
+When a client issues a SQL query (e.g. read from an Iceberg table), the compute engine (e.g. Apache Spark) first realizes that this query is reading on an Iceberg table; therefore, it directs the metadata resolution to its Iceberg REST Catalog. The catalog translates the query into a standardized Iceberg REST API request. A typical request looks like the following:
+
+\begin{center}
+    GET /iceberg/v1/metalakes/<metalake>/catalogs/<catalog>/schemas/<schema>/tables/<table>
+\end{center}
+
+This request is received by the Gravitino's Interface Layer. Then it identifies that the incoming request conforms to the Iceberg REST specification. Therefore, It parses the request path and extracts the logical identifiers: metalake, catalog, schema, and table.
+Since the Gravitino does not know whether the requested table actually exists, because it just parses the information based on the request; therefore, the Interface Layer consults the Core Object Model, which is the internal metadata abstraction responsible for representing all logical data objects. The Core Object Model loads the relevant entries from Gravitino's metadata store and checks whether the specified table exists. If it does, the model returns the logical metadata associated with the table (e.g. schema information, the physical metadata file location).
+
+Although Gravitino now knows where the physical metadata resides, it does not yet know how to access the underlying storage system. For that reason, the Interface Layer retrieves a Connection object from the metadata store. Using this Connection, Gravitino has the necessary credentials and information to communicate securely with the storage system where the actual Iceberg metadata files are stored.
+
+With the connection details resolved, the Interface Layer accesses the backend storage to retrieve the Iceberg metadata file (for example, v3.metadata.json). For unifying governance, instead of returning the file directly, Gravitino constructs a response following the official Iceberg REST API specification. The response includes both the location of the metadata and the content of the parsed metadata, formatted exactly as required by the client catalog (e.g., Spark's Iceberg REST Catalog). Finally, Spark receives this structured REST response and uses the embedded Iceberg metadata to plan the query. 
+
+As the root catalog over all other catalogs, Gravitino gives the lakehouse a single metadata layer for both data and AI assets, with common models for relational and object sources such as MySQL and S3. Its governance framework covers access control, auditing, and metadata discovery, and connectors keep Gravitino and the underlying storage systems in sync as changes occur. Geo-distributed deployments let instances in different regions or clouds exchange metadata and present one global view, and the same model extends to AI artifacts such as raw files and machine-learning models. Because Gravitino is multi-engine, Trino, Spark, Flink, and other engines query its metadata without changing their SQL dialects.

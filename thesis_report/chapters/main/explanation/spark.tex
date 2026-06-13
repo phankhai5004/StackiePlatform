@@ -1,0 +1,73 @@
+\section{Apache Spark}
+As mentioned in Section …, Apache Spark provides a unified and scalable compute engine capable of supporting both batch analytics and structured streaming workloads. Its micro-batch execution model, combined with built-in fault tolerance, ecosystem maturity, and tight integration with modern data lakehouse technologies, makes Spark a highly reliable choice for large-scale data processing. In this section, Apache Flink and Hadoop MapReduce which are two additional compute engines widely adopted in streaming and batch environments are examined alongside Spark to determine their suitability for the bus streaming use case. The section first outlines the requirements for selecting an appropriate compute engine, then provides a general description of Flink and Hadoop. Finally, it presents a comparison table and concludes with the reasoning for choosing Spark.
+
+To guide the decision for selecting the most suitable compute engine, the following requirements are defined:
+
+\begin{enumerate}
+\item The engine should support low-latency or near-real-time data ingestion with strong consistency guarantees.
+\item The engine should provide scalability and fault tolerance for long-running streaming workloads.
+\item The engine should support unified batch and streaming operations to simplify system architecture and reduce operational overhead.
+\item The engine should integrate smoothly with lakehouse table formats (e.g., Iceberg) and widely used data processing ecosystems.
+\end{enumerate}
+
+From these requirements, Apache Flink and Hadoop MapReduce representing the extremes of real-time streaming and batch processing are evaluated together with Apache Spark.
+
+Apache Flink is a stream-first processing engine designed to deliver true real-time, event-driven computation. It provides millisecond-level latency, exactly-once state consistency, event-time semantics, and a highly optimized state backend. These characteristics make Flink attractive for applications such as fraud detection, complex event processing, and continuous monitoring. However, the operational complexity of managing Flink-particularly regarding state tuning, checkpointing, and scaling stateful pipelines can introduce significant maintenance overhead. Additionally, Flink's ecosystem, while increasingly robust, remains more specialized and less mature than Spark's for general analytics and unified batch-streaming use cases.
+
+Hadoop MapReduce, conversely, is a batch-only compute framework optimized for large, long-running ETL workloads. Its disk-based design ensures reliability but results in high latency, making it unsuitable for any form of near-real-time processing. While MapReduce remains foundational for legacy Hadoop systems, it does not meet the responsiveness, integration flexibility, or real-time requirements of modern data pipelines.
+
+Table~\ref{tab:compute_engine} compares Apache Spark, Apache Flink, and Hadoop MapReduce across the criteria listed above. Overall, Apache Spark provides the most balanced and production-ready solution for the bus streaming use case. While Flink offers superior real-time latency, Spark Structured Streaming provides a more stable, easier-to-operate framework with strong guarantees, seamless integration with Iceberg, and unified development for both batch and streaming pipelines. Spark's widespread adoption, extensive ecosystem, mature APIs, and lower operational burden collectively make it a more practical and maintainable choice. Hadoop MapReduce is excluded due to its high latency and lack of streaming capabilities. By combining performance, robustness, ecosystem maturity, and operational simplicity, Apache Spark stands out as the most suitable compute engine for the required streaming and analytical workloads.
+
+\begin{table}[h!]
+\centering
+\caption{A Comparison of Apache Spark, Apache Flink, and Hadoop MapReduce}
+\begin{tabular}{|p{3.8cm}|p{3.8cm}|p{3.8cm}|p{3.8cm}|}
+\hline
+\textbf{Criteria} & \textbf{Apache Spark} & \textbf{Apache Flink} & \textbf{Hadoop MapReduce} \\
+\hline
+
+\textbf{Latency / Processing Model} &
+Near-real-time micro-batch processing; stable and predictable latency. &
+True real-time record-by-record processing; lowest latency. &
+High-latency disk-based batch processing. \\
+\hline
+
+\textbf{Batch / Streaming Support} &
+Unified and mature API for both batch and streaming workloads. &
+Streaming-first design; batch supported but less widely used. &
+Batch only; no streaming support. \\
+\hline
+
+\textbf{Scalability and Fault Tolerance} &
+Highly scalable with lineage-based recovery and resilient micro-batches. &
+Excellent scalability; exactly-once state and checkpointing. &
+Scalable but slow due to heavy disk I/O. \\
+\hline
+
+\textbf{Operational Complexity} &
+Low operational complexity; simple deployment and maintenance. &
+Higher complexity due to state tuning, checkpoints, and HA requirements. &
+Simple but inflexible; heavy operational overhead for large workflows. \\
+\hline
+
+\textbf{Ecosystem Integration} &
+Strong integration with Iceberg, Delta, Hudi, Kafka, and major lakehouses. &
+Strong integration with Kafka and Iceberg; more specialized ecosystem. &
+Primarily tied to HDFS and Hadoop ecosystem. \\
+\hline
+
+\textbf{Analysis Support} &
+Strong ML ecosystem (MLlib, Spark ML, integration with Pandas/SciPy). &
+Limited built-in ML; relies mostly on external systems. &
+Very limited; requires custom implementations on top of MapReduce. \\
+\hline
+
+\textbf{Community Support} &
+Very large and active community; widely used in industry. &
+Strong but smaller community; more focused on streaming experts. &
+Declining community.\\
+\hline
+
+\end{tabular}
+\label{tab:compute_engine}
+\end{table}

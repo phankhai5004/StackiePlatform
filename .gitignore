@@ -1,0 +1,61 @@
+# ── Python ──────────────────────────────────────────────
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info/
+.venv/
+.python-version
+
+# ── Jupyter ─────────────────────────────────────────────
+.ipynb_checkpoints/
+Untitled*.ipynb
+
+# ── Data (large; regenerate via bench/extract_*.py, export_to_csv.py) ──
+data/
+output/
+*.parquet
+*.duckdb
+*.duckdb.wal
+waypoints.duckdb
+counting.csv
+output.csv
+
+# ── Benchmark / run outputs ─────────────────────────────
+result/
+results/
+bm_result/
+checkpoints/
+benchmark_bundle.zip
+
+# ── Compiled / binaries (rebuildable) ───────────────────
+*.class
+*.jar
+*.so
+jobs/flink/classes/
+
+# ── LaTeX build artifacts (keep .tex, .pdf, graphics/) ──
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# ── Secrets / forensic backups (never commit) ───────────
+.env
+.env.*
+*.pem
+*.key
+*_authkeys*.bak
+ir_*.bak
+
+# ── OS ──────────────────────────────────────────────────
+.DS_Store
+Thumbs.db

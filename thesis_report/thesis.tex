@@ -1,0 +1,83 @@
+% 'draft' mode can be used to speed up compilation
+\documentclass[final]{hcmut-thesis}
+
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage[nameinlink]{cleveref}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  captionpos=b,
+  numbers=left,
+  numberstyle=\tiny,
+  xleftmargin=1.5em,
+  framexleftmargin=1.5em,
+}
+
+% Configurations
+\reporttype{Specialized Project}
+\title{Real-Time Top-K Busy-Route Detection for the Ho Chi Minh City Bus Network:
+A Streaming Benchmark of Sketch Algorithms across PySpark, PyFlink, and a Python Baseline}
+\defcouncil{Council H}
+\supervisor{
+  Assoc.~Prof. Thoại Nam
+
+  PhD. Diệp Thanh Đăng
+}
+\reviewer{Assoc.~Prof.~Dr.~H}
+\stuname{
+  Phan Quốc Khải (2252339)
+}
+
+\begin{document}
+\coverpage%
+
+\frontmatter%
+
+\include{chapters/front/declaration.tex}
+\include{chapters/front/acknowledge.tex}
+\include{chapters/front/abstract.tex}
+
+\tableofcontents
+\clearpage
+\listoftables
+\clearpage
+\listoffigures
+
+\mainmatter%
+
+\counterwithin{equation}{section}
+\counterwithin{table}{section}
+\counterwithin{figure}{section}
+
+\include{chapters/main/overview.tex}
+\include{chapters/main/domain.tex}
+\include{chapters/main/methodology.tex}
+\include{chapters/main/sys-design.tex}
+\include{chapters/main/architecture.tex}
+\include{chapters/main/technology_stack_main}
+\include{chapters/main/explanation_main}
+\include{chapters/main/eval.tex}
+\include{chapters/main/discussion.tex}
+
+\bibliographystyle{plain}
+\bibliography{refs/thesis}
+\nocite{*}
+
+\appendix%
+
+\include{chapters/back/design-docs.tex}
+\include{chapters/back/test-suite.tex}
+
+\backmatter%
+
+\end{document}

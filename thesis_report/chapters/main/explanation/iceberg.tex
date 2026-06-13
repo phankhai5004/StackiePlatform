@@ -1,0 +1,72 @@
+\section{Apache Iceberg}
+As described in Section …, Apache Iceberg provides a modern table format that delivers an efficient data storage and management strategy for large analytic workloads. Iceberg optimizes both storage layout and query execution by leveraging advanced metadata tracking, data skipping, partition evolution, and schema evolution capabilities. These features allow engines to avoid unnecessary file scans and further enable fast analytical queries, particularly for column-select and filter-based operations across large, mutable datasets.
+
+In this section, Apache Hudi and Delta Lake - two other widely adopted table formats that provide ACID guarantees, metadata-based optimizations, and strong data reliability - are examined alongside Iceberg. This section first defines the requirements for choosing the most suitable table format for handling the bus streaming problem, then describes the concepts of Hudi and Delta Lake in a general way. Finally, the section concludes with a comparison table among these formats and provides the final reasoning for selecting Iceberg.
+
+To drive the decision toward Apache Iceberg, a list of requirements is provided as follows:
+
+\begin{enumerate}
+    \item The table format should support efficient metadata-based filtering (e.g., data skipping, predicate pushdown) to avoid scanning unnecessary data files.
+    \item The table format should provide strong support for schema evolution, partition evolution, and long-term table maintenance without compromising read performance.
+    \item The table format should support incremental ingestion and real-time streaming workloads while maintaining data consistency and query correctness.
+    \item The table format should be compatible with multiple compute engines in a vendor-neutral manner to avoid platform lock-in.
+\end{enumerate}
+
+From these requirements, Apache Hudi and Delta Lake, two table formats that also rely heavily on metadata and indexing strategies, are examined together with Apache Iceberg.
+
+Apache Hudi is a transactional table format that is designed to optimize ingestion pipelines, especially in streaming or near-real-time scenarios. Hudi organizes data into two primary storage types: Copy-on-Write (COW) tables, which rewrite entire files to maintain immutable snapshots for readers, and Merge-on-Read (MOR) tables, which combine base files with incremental log files, enabling faster ingestion with deferred compaction. Hudi provides indexing structures such as the Bloom index and column statistics that help optimize record-level updates and delete operations. Furthermore, Hudi integrates strongly with streaming platforms such as Apache Kafka and Apache Flink, making it an attractive option for use cases that prioritize ingestion speed, upserts, and incremental queries. However, its complexity in managing file versions, compaction cycles, and index maintenance can increase operational overhead, especially in large-scale analytical systems.
+
+Delta Lake, on the other hand, is a table format that builds transactional reliability on top of Parquet data using a transaction log known as the Delta Log. Delta Lake provides ACID guaranties, time travel, schema enforcement, and a series of optimizations such as Z-Ordering and data skipping through column statistics. Data files are tracked through a log-based metadata system, allowing Delta to efficiently determine which files are relevant for a query. Delta Lake's strong ecosystem support is centered on Databricks and Spark, which makes it highly performant in Spark-based environments but less versatile compared to formats designed to be compute-engine-neutral. Delta also supports streaming ingestion and batch operations seamlessly but relies significantly on the underlying transaction log for correctness, which can become a bottleneck in distributed or non-Spark environments.
+
+Table~\ref{tab:table_format} compares Iceberg, Hudi, and Delta Lake based on the specified criteria. Overall, Apache Iceberg stands out as the most balanced and future-proof table format for large-scale analytical and streaming workloads. Unlike Hudi, which focuses more heavily on ingestion performance at the cost of more complex maintenance patterns, Iceberg provides a cleaner separation of metadata and data files, enabling more scalable table evolution and snapshot management over long periods. Compared with Delta Lake, Iceberg offers broader ecosystem neutrality, stronger support for multi-engine environments (e.g., Spark, Flink, Trino, Snowflake, BigQuery), and more advanced features such as hidden partitioning, partition evolution, and scalable metadata management. These capabilities eliminate common performance issues such as small-file accumulation and expensive partition rewrites.
+
+By combining efficient metadata pruning, robust schema and partition evolution, multi-engine compatibility, and strong support for both batch and streaming workloads, Apache Iceberg provides the best overall performance, scalability, and operational simplicity. Therefore, Iceberg is chosen as the preferred table format for the required use case.
+
+\begin{table}[h!]
+\centering
+\caption{A Comparison of Apache Iceberg, Apache Hudi, and Delta Lake}
+\begin{tabular}{|p{4cm}|p{3.5cm}|p{3.5cm}|p{3.5cm}|}
+\hline
+\textbf{Criteria} & \textbf{Apache Iceberg} & \textbf{Apache Hudi} & \textbf{Delta Lake} \\
+\hline
+
+\textbf{Metadata filtering / Data skipping} &
+Efficient data skipping via manifests and partition pruning. &
+Index-based filtering (Bloom, stats). &
+Data skipping via Delta Log statistics. \\
+\hline
+
+\textbf{Schema \& partition evolution} &
+Flexible schema and partition evolution; hidden partitioning. &
+Supported but requires compaction. &
+Supported; partition evolution more limited. \\
+\hline
+
+\textbf{Streaming ingestion} &
+Supports batch and streaming with snapshot isolation. &
+Strong streaming support with COW/MOR modes. &
+Excellent Spark-native streaming integration. \\
+\hline
+
+\textbf{ACID guarantees} &
+Full ACID with multi-engine compatibility. &
+ACID varies with table type. &
+Strong ACID via Delta Log. \\
+\hline
+
+\textbf{Ecosystem support} &
+Engine-agnostic (Spark, Flink, Trino, etc.). &
+Best with Spark/Flink/Hive. &
+Strongest in Spark/Databricks ecosystem. \\
+\hline
+
+\textbf{Operational complexity} &
+Low; scalable metadata management. &
+High; requires compaction and index maintenance. &
+Moderate; Delta Log cleanup required. \\
+\hline
+
+\end{tabular}
+\label{tab:table_format}
+\end{table}
+

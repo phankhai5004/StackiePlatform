@@ -1,0 +1,167 @@
+\chapter{System Design}
+\label{ch:design}
+
+\section{Overview}
+
+The benchmark system implements a complete streaming top-$K$ pipeline from
+raw GPS data to accuracy-evaluated results.
+\Cref{fig:arch-overview} shows the high-level architecture.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.85\linewidth]{graphics/OverallArchitecture/overall_architecture.png}
+  \caption{System architecture. GPS events flow from the UFMS source table in
+  Apache Doris through a Kafka producer to the telemetry topic, where three
+  competing streaming engines consume and compute top-$K$ cell estimates,
+  writing results to Doris for accuracy evaluation against the precomputed
+  oracle.}
+  \label{fig:arch-overview}
+\end{figure}
+
+The pipeline has four stages:
+\begin{enumerate}
+  \item \textbf{Source}: Apache Doris \texttt{stackie.gps\_raw} (1.002B rows,
+        Jan--Jun 2025).
+  \item \textbf{Transport}: Apache Kafka topic \texttt{ufms.telemetry}
+        (12 partitions, RF=3).
+  \item \textbf{Processing}: Three competing engines each running the same
+        set of sketch algorithms.
+  \item \textbf{Sink + Evaluation}: Results written to
+        \texttt{ufms.topk\_cells}; accuracy evaluated against
+        \texttt{ufms.topk\_oracle}.
+\end{enumerate}
+
+\section{Data Source and Slices}
+
+The source table \texttt{stackie.gps\_raw} stores GPS events with the
+following key columns:
+\texttt{vehicle} (VARCHAR), \texttt{event\_date} (DATE),
+\texttt{datetime} (BIGINT, epoch seconds),
+\texttt{x} (DOUBLE, longitude), \texttt{y} (DOUBLE, latitude),
+\texttt{speed} (DOUBLE), \texttt{heading} (INT).
+
+Three reproducible slices are defined for benchmark control:
+
+\begin{table}[ht]
+\centering
+\caption{Benchmark data slices used for experiments.}
+\label{tab:slices}
+\begin{tabular}{llll}
+\toprule
+Slice  & Date range              & Vehicles & Events \\
+\midrule
+small  & 2025-06-20 (1 day)      & 5        & 20{,}200 \\
+medium & 2025-06-16--2025-06-22  & 50       & 1{,}095{,}348 \\
+large  & 2025-06-01--2025-06-30  & all      & $>30\,\text{M}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The \textbf{medium slice} is the primary benchmark workload. Pre-exported
+as 12 partitioned CSV files (\texttt{data/medium/part-000.csv} through
+\texttt{part-011.csv}), keyed by vehicle modulo 12 to match Kafka partition
+assignment.
+
+\section{Kafka Transport Layer}
+
+\subsection{Topic Configuration}
+
+The topic \texttt{ufms.telemetry} is configured with:
+12 partitions (matching both the CSV partition count and the target
+engine parallelism of 12), replication factor 3 (all three cluster nodes),
+zstd compression, and \texttt{min.insync.replicas=1}.
+
+\subsection{Message Format}
+
+Each message is a JSON object with fields:
+\texttt{vehicle}, \texttt{event\_t} (epoch seconds), \texttt{emit\_t}
+(producer wall-clock time, for latency measurement), \texttt{x}, \texttt{y},
+\texttt{speed}, \texttt{heading}, and boolean telemetry flags.
+Key: vehicle ID string (ensures same vehicle always lands on same partition,
+preserving per-vehicle event ordering).
+
+\subsection{Producer Design}
+
+The benchmark producer (\texttt{producer/producer.py}) reads from pre-exported
+CSV files (not live Doris) for reproducibility and rate accuracy.
+One thread per CSV partition file enables multi-threaded production up to
+the target rate. Rate control uses a global token counter with a target
+timestamp calculation:
+\[
+  t_{\text{target}} = t_0 + n_{\text{global}} / \text{rate\_rps},
+\]
+sleeping when ahead of schedule.
+
+\section{Streaming Engines}
+
+All three engines consume \texttt{ufms.telemetry} from the earliest offset
+with auto.offset.reset=earliest. Each run uses a unique consumer group ID
+\texttt{topk-\{engine\}-\{run\_id\}} for independent offset tracking.
+
+\subsection{PySpark Structured Streaming}
+
+The Spark job (\texttt{jobs/spark/topk.py}) uses the \texttt{foreachBatch}
+micro-batch pattern. Each micro-batch is triggered every 10 seconds,
+matching the window slide. A driver-side Python dict maps
+\texttt{(window\_start, window\_end)} tuples to sketch objects.
+An H3 UDF (registered via \texttt{spark.udf.register}) computes cell IDs
+on the executors; the \texttt{foreachBatch} callback runs on the driver,
+updating the in-memory sketch state.
+
+The driver-side state is appropriate for HCMC's $\approx 5{,}000$ distinct
+cells at resolution 8: the full state fits in driver memory.
+For global cardinality (millions of cells), a distributed
+\texttt{applyInPandasWithState} approach would be required.
+
+\subsection{PyFlink DataStream}
+
+The Flink job (\texttt{jobs/flink/topk.py}) uses a two-stage fan-out
+architecture:
+\begin{enumerate}
+  \item \textbf{Fan-out}: Each event is flat-mapped to 30 \texttt{(window\_end, cell)}
+        pairs, one per overlapping window. Time complexity: $O(W/S) = O(30)$ per event.
+  \item \textbf{Keyed aggregation}: The stream is keyed by \texttt{window\_end}
+        (epoch seconds), so all events contributing to the same window land on the
+        same TaskManager slot. A \texttt{KeyedProcessFunction} maintains a sketch
+        in RocksDB \texttt{ValueState} and registers an event-time timer at
+        \texttt{window\_end + WATERMARK\_S} milliseconds.
+  \item \textbf{Emission}: When the timer fires, the process function extracts the
+        top-$K$ from the sketch, emits results to Doris via Stream Load, and clears
+        state.
+\end{enumerate}
+
+Flink's event-time watermark is computed from the \texttt{event\_t} field
+with bounded-out-of-orderness of $\Delta W = 30\,\text{s}$.
+
+\subsection{Python Baseline}
+
+The Python baseline (\texttt{python\_baseline/topk.py}) runs as a single
+process on \texttt{stackie1}. It consumes from Kafka using \texttt{confluent-kafka}
+with a batch size of 500 messages per poll. Window management mirrors the Flink
+logic: a dict of \texttt{(window\_start, window\_end) $\to$ sketch} is maintained
+in memory, with completed windows emitted every 10 seconds.
+
+The baseline establishes the maximum throughput achievable without JVM or
+distributed overhead, providing a lower-bound reference for interpreting
+engine comparison results.
+
+\section{Sink and Oracle Design}
+
+\subsection{topk\_cells}
+
+Engine output rows are written to \texttt{ufms.topk\_cells} via Doris
+HTTP Stream Load in batches of 5{,}000 rows with a 1-second flush interval.
+The table is a UNIQUE KEY table on
+\texttt{(window\_end, engine, algo, run\_id, rank)}, enabling re-runs to
+overwrite prior results cleanly via Merge-on-Write.
+
+\subsection{topk\_oracle}
+
+The exact oracle (\texttt{ufms.topk\_oracle}) stores the true top-50
+cells per window for each slice, precomputed from the same CSV files
+used by the producer. The oracle uses a two-pointer O($N$) sliding-window
+algorithm (\texttt{bench/oracle\_build.py}):
+events are sorted by \texttt{event\_t}; for each 10-second window boundary,
+left and right pointers advance to maintain the current window's cell counts,
+and \texttt{heapq.nlargest(50)} extracts the top-50.
+The medium oracle contains 2{,}565{,}585 rows across 60{,}450 windows.

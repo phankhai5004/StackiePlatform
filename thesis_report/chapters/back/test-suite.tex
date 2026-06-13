@@ -1,0 +1,39 @@
+\chapter{Reproducibility Guide}
+\label{app:repro}
+
+\section{Environment Setup}
+
+\begin{lstlisting}[caption={Environment setup.}]
+uv sync
+
+# Verify cluster
+mysql -h stackie1 -P 9030 -u root -p -e "
+  SELECT COUNT(*) FROM stackie.gps_raw;"
+# Expected: 1002322490
+
+/opt/flink/bin/start-cluster.sh
+\end{lstlisting}
+
+\section{Oracle Generation}
+
+\begin{lstlisting}[caption={Build oracle for medium slice.}]
+uv run python bench/oracle_build.py \
+  --slice medium --k-store 50
+# Result: 2565585 rows, 60450 windows, ~80s
+\end{lstlisting}
+
+\section{Running Benchmarks}
+
+\begin{lstlisting}[caption={Run individual sweeps.}]
+# S1: epsilon sweep
+bash bench/run.sh --slice medium --k 10 --sweep s1
+
+# S2: algorithm sweep
+bash bench/run.sh --slice medium --k 10 --sweep s2
+
+# S3: engine comparison
+bash bench/run.sh --slice medium --k 10 --sweep s3
+
+# Generate figures
+uv run python bench/aggregate.py --run-prefix ""
+\end{lstlisting}

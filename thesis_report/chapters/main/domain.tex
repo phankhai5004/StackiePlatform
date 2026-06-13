@@ -1,0 +1,217 @@
+\chapter{Bus GPS Domain Analysis}
+\label{ch:domain}
+
+This chapter grounds the streaming benchmark of the following chapters in its
+application domain. It (i) describes the Bus GPS system and the telemetry
+parameters carried by each report, (ii) summarises the Ho Chi Minh City (HCMC)
+bus operating model that produces the data, and (iii) presents a concrete
+analysis of bus routes and bus stops derived from the dataset, interpreting the
+top-$K$ busiest cells of Chapter~\ref{ch:intro} as operational geography.
+All maps in this chapter are reproduced as live, interactive Grafana geomap
+panels backed by the same Doris tables (Section~\ref{sec:domain-grafana}).
+
+\section{The Bus GPS System and Its Parameters}
+\label{sec:domain-params}
+
+Each vehicle in the HCMC fleet carries an on-board UFMS (Urban Fleet Management
+System) unit that emits a telemetry report at a fixed period $T$ (nominally
+$1$--$10$\,s). A report is a UFMS protobuf \texttt{WayPoint}/\texttt{BusWayPoint}
+message; after decoding and staging into the source-of-truth table
+\texttt{gps\_raw} ($\approx 1$ billion rows, Jan--Jun 2025) each record exposes
+the parameters in Table~\ref{tab:domain-params}.
+
+\begin{table}[H]
+\centering
+\caption{Bus GPS telemetry parameters (per \texttt{gps\_raw} record).}
+\label{tab:domain-params}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Parameter} & \textbf{Type} & \textbf{Meaning / use} \\
+\midrule
+\texttt{vehicle}        & VARCHAR & Vehicle identifier (fleet key) \\
+\texttt{event\_date}    & DATE    & Partition / slice key \\
+\texttt{datetime}       & BIGINT  & Event time, \emph{epoch seconds} (not ms) \\
+\texttt{driver}         & VARCHAR & Assigned driver code \\
+\texttt{x}              & DOUBLE  & \textbf{Longitude} (note: \emph{not} GIS order) \\
+\texttt{y}              & DOUBLE  & \textbf{Latitude} \\
+\texttt{z}              & DOUBLE  & Altitude \\
+\texttt{speed}          & DOUBLE  & Instantaneous speed (km/h) \\
+\texttt{heading}        & DOUBLE  & Bearing (degrees, $0$--$360$) \\
+\texttt{ignition}       & BOOL    & Engine on/off \\
+\texttt{aircon}         & BOOL    & Air-conditioning state \\
+\texttt{door\_up}       & BOOL    & Front door open (boarding) \\
+\texttt{door\_down}     & BOOL    & Rear door open (alighting) \\
+\texttt{sos}            & BOOL    & Emergency / panic button \\
+\texttt{working}        & BOOL    & In-service flag \\
+\texttt{analog1,2}      & DOUBLE  & Auxiliary sensor channels \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two conventions in this schema are critical and recur throughout the analysis.
+First, the spatial columns are stored as \texttt{x}~$=$~longitude and
+\texttt{y}~$=$~latitude (the reverse of the GIS standard order), so every
+spatial join, H3 indexing call, and GIS export must remap accordingly. Second,
+\texttt{datetime} is an epoch-\emph{seconds} integer rather than a SQL
+timestamp, which fixes the watermark and windowing arithmetic used by the
+streaming engines.
+
+For the analytics of this thesis the operationally meaningful parameters are the
+position pair $(\texttt{x},\texttt{y})$, the \texttt{speed} (used to separate
+moving vehicles from dwelling ones), and \texttt{heading} (route direction).
+The boolean channels (\texttt{door\_up}/\texttt{door\_down}, \texttt{ignition},
+\texttt{working}) provide ground-truth corroboration for stop detection but are
+not required by the top-$K$ pipeline itself.
+
+\section{The HCMC Bus Operating Model}
+\label{sec:domain-hcmc}
+
+The reference road/route geometry is taken from OpenStreetMap and stored in
+\texttt{hcmc\_bus\_routes.gpkg}: \textbf{353 bus routes} operated by
+\textbf{49 distinct operators}, each route a \texttt{MultiLineString} in
+EPSG:4326 with attributes \texttt{ref} (route number), \texttt{name}
+(terminal-to-terminal description), \texttt{operator}, and \texttt{from}/\texttt{to}
+terminals. The fleet exceeds 3{,}000 vehicles reporting at $\approx 1$\,Hz,
+yielding $\approx 9.2$ million GPS events per day. The analysis below uses the
+\emph{medium} slice (one week, 2025-06-16..22, 50 vehicles, $1{,}095{,}348$ rows)
+for the top-$K$ traffic surface and a single busy day (2025-06-20) for stop
+detection.
+
+\section{Bus-Route Analysis}
+\label{sec:domain-routes}
+
+\paragraph{Method.} The top-$K$ pipeline of Chapter~\ref{ch:intro} produces, per
+sliding window, the busiest H3 resolution-8 cells. Aggregating the oracle
+(exact) output over the medium slice yields a cumulative GPS-density surface:
+$260$ hot cells inside the HCMC bounding box, carrying $23.96$ million cumulative
+events, with the single busiest cell at $2.62$ million events. To translate this
+density surface into route geography, each hot cell is matched to its nearest
+route within $150$\,m using a metric (UTM~48N) \texttt{sjoin\_nearest}, and a
+per-route \emph{traffic score} is defined as the sum of the cumulative event
+counts of the hot cells it captures. $227$ of the $353$ routes are touched by at
+least one hot cell.
+
+Figure~\ref{fig:domain-hotcells} overlays the hot-cell heatmap on the full route
+network; Figure~\ref{fig:domain-routes} highlights the ten busiest routes.
+Table~\ref{tab:domain-routes} lists the top eight by traffic score.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\linewidth]{graphics/Domain/domain_hotcells_routes.png}
+\caption{Top-$K$ busiest H3 cells (cumulative GPS density) over the HCMC
+bus-route network. Marker colour and size encode cumulative event count.}
+\label{fig:domain-hotcells}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\linewidth]{graphics/Domain/domain_top_routes.png}
+\caption{The ten busiest bus routes (red) by hot-cell traffic score, against the
+remaining network (grey).}
+\label{fig:domain-routes}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Eight busiest bus routes by hot-cell traffic score (medium slice).}
+\label{tab:domain-routes}
+\small
+\begin{tabular}{@{}rlrr@{}}
+\toprule
+\textbf{Route} & \textbf{Name (terminal--terminal)} & \textbf{Traffic score} & \textbf{Hot cells} \\
+\midrule
+30  & Bến xe buýt Văn Thánh -- Chợ Tân Hương            & 1{,}277{,}773 & 5 \\
+161 & Bến xe buýt Văn Thánh -- Bến xe Ngã tư Ga         & 1{,}073{,}985 & 4 \\
+93  & Bến Thành -- Bến xe Miền Đông mới                 & 964{,}213     & 6 \\
+62  & Thới An -- Bến xe Quận 8                          & 959{,}764     & 8 \\
+36  & Bến Thành -- Thới An                              & 874{,}264     & 5 \\
+31  & ĐH Văn Lang -- Bến Thành -- ĐH Tôn Đức Thắng      & 802{,}095     & 7 \\
+52  & Đại học Quốc gia -- Bến Thành                     & 796{,}746     & 3 \\
+44  & Bình Quới -- Cảng Quận 4                          & 754{,}483     & 2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Interpretation.} The busiest routes are corridors that funnel through
+the central transfer hubs \emph{Bến Thành} and \emph{Bến xe Văn Thánh}. This
+explains why a route can attain a high traffic score from only a handful of hot
+cells (route~30 scores $1.28$M from $5$ cells): those cells sit on high-density
+interchange zones shared by many routes. The traffic score therefore measures
+load on shared corridors, not per-route ridership, and it points to the segments
+where a dispatcher's real-time top-$K$ query is most useful.
+
+\section{Bus-Stop Analysis}
+\label{sec:domain-stops}
+
+\paragraph{Method.} The \texttt{gps\_raw} schema carries no stop annotations, so
+stop candidates are detected directly from dwell behaviour. On the busy day
+2025-06-20, all in-bbox reports with $\texttt{speed}\le 1$\,km/h are selected,
+indexed to H3 resolution-10 cells ($\approx 0.015\,\text{km}^2$), and ranked by
+the number of stationary points per cell (a dwell proxy). The top $150$ cells
+form the bus-stop candidate set. Figure~\ref{fig:domain-stops} maps them over
+the route network and Table~\ref{tab:domain-stops} lists the six strongest dwell
+hotspots.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\linewidth]{graphics/Domain/domain_bus_stops.png}
+\caption{Detected bus-stop / dwell hotspots ($\texttt{speed}\le 1$\,km/h
+clusters at H3 resolution~10). Colour and size encode stationary-point count.}
+\label{fig:domain-stops}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Six strongest dwell hotspots (stop candidates), 2025-06-20.}
+\label{tab:domain-stops}
+\small
+\begin{tabular}{@{}rrr@{}}
+\toprule
+\textbf{Latitude} & \textbf{Longitude} & \textbf{Stationary points} \\
+\midrule
+10.7703 & 106.6408 & 60{,}862 \\
+10.7203 & 106.5987 & 48{,}074 \\
+10.8053 & 106.6678 & 47{,}652 \\
+10.6952 & 106.7057 & 44{,}182 \\
+10.7402 & 106.6202 & 43{,}389 \\
+10.7392 & 106.6194 & 42{,}376 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Interpretation.} The strongest dwell hotspots fall on or beside major
+terminals and depots rather than ordinary kerb-side stops: prolonged dwell
+(layover, refuelling, shift change) accumulates far more low-speed points than a
+few-second passenger stop. The two adjacent cells at $(10.7402,106.6202)$ and
+$(10.7392,106.6194)$ illustrate H3 boundary splitting of a single physical
+facility. This dwell-based detector is thus a robust \emph{terminal/layover}
+locator; resolving individual passenger stops would additionally require the
+\texttt{door\_up}/\texttt{door\_down} channels and a minimum-dwell threshold,
+which we leave to future work.
+
+\section{Domain Interpretation: From Cells to Operations}
+\label{sec:domain-interp}
+
+Combining the three layers gives an operational reading of the top-$K$ output.
+The cumulative GPS-density surface (hot cells) shows where the load is. Projecting
+it onto the route network (Section~\ref{sec:domain-routes}) shows which routes
+carry that load. The dwell surface (Section~\ref{sec:domain-stops}) shows where
+vehicles spend stationary time. All three concentrate on the same central spine,
+running from District~1 (Bến Thành) through Bình Thạnh (Văn Thánh). The top-$K$
+query that the streaming engines compute approximately and in real time therefore
+returns geography a transit operator would recognise, and the following chapters
+measure the cost and accuracy of producing that surface under load.
+
+\section{Interactive Visualisation (Grafana)}
+\label{sec:domain-grafana}
+
+All four derived tables are materialised in Doris (\texttt{ufms.hot\_cells},
+\texttt{route\_traffic}, \texttt{bus\_stops}, \texttt{bus\_routes}) and surfaced
+through a Grafana dashboard (\texttt{HCMC Bus GPS Domain Analysis}) over a
+MySQL-protocol datasource to the Doris frontend. The dashboard provides a
+heatmap geomap of hot cells, a marker geomap of stop candidates sized by dwell,
+a sortable busiest-routes table, and a route-centroid overlay. Each panel is a
+live query against the tables above, so the static figures of this chapter can be
+reproduced and explored interactively. The dashboard definition is checked in at
+\texttt{cluster/grafana\_bus\_domain\_dashboard.json}.

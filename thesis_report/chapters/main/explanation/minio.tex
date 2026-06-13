@@ -1,0 +1,56 @@
+\section{MinIO}
+
+In this thesis, MinIO is chosen to be the storage of Stackie due to its features for fault tolerance and horizontal scaling storage as mentioned in section \ref{sec:minio-datastorage}. In addition, this section will explain in details why MinIO meets the requirements to be the lakehouse storage compared to other popular distributed filesystem such as Apache Ozone, Hadoop Distributed Filesystem. Finally, this section ends by making a comparison table between selections and concludes the reason for choosing MinIO. 
+
+The two popular alternatives for comparing MinIO with are Hadoop Distributed Filesystem(HDFS) and Apache Ozone. HDFS has historically been the foundation of big data architecture, offering high-throughput sequential reads and tight integration with the Hadoop ecosystem. However, its NameNode centric metadata architecture has poor performance with small files, which makes it increasingly unsuitable for modern real-time or micro-batch workloads. Apache Ozone was introduced as a next-generation object store for Hadoop, aiming to overcome several limitations of HDFS by offering an S3-compatible API, improved scalability using a distributed metadata model, and better support for containerized deployments. Despite these improvements, Ozone remains operationally complex and tends to be optimized for very large Hadoop-centric clusters rather than lightweight lakehouse deployments. Given these differences, the criteria for deciding the most suitable storage are as follows:
+
+\begin{enumerate}
+    \item Storage must support distributed distributed metadata architecture for handling "small files" problem.
+    \item The storage must support horizontal scaling.
+    \item Support auto rebalancing
+    \item The system must support fault tolerance.
+\end{enumerate}
+
+As shown in table \ref{tab:minio_comparison}, MinIO, Apache Ozone and HDFS differ in how they support core storage-system features. MinIO and Ozone both use an object-storage model, whereas HDFS is a distributed file system based on block storage. Their data layout reflect this differences: MinIO stores objects as erasured-coded fragments, Ozone places objects into containers on Datanodes, and HDFS splits files into replicated blocks. Metadata management also varies: MinIO uses fully distributed, stateless nodes; Ozone relies on an Ozone Manager(OM) and Storage Container Manager (SCM); and HDFS centralizes metadata in a NameNode. This leads to different scaling, MinIO and Ozone scale metadata horizontally, while HDFS is limited by the NameNode's memory footprint. Fault tolerance in MinIO is achieved through erasure coding and bitrot protection, Ozone supports both replication and EC, and HDFS traditionally uses triple replication. All systems support horizontal scaling, but MinIO and Ozone do so more efficiently due to distributed or consensus-based metadata design. Finally, MinIO and Ozone provide automated rebalancing of data across nodes, while HDFS offers only partial automation and often requires manual operation using HDFS Balancer tool. Taken together, these differences indicate that MinIO provides the most modern, scalable, and operationally efficient storage foundation among the three
+
+To affirm MinIO is particularly well suited for modern data platforms, it is essential to first distinguish the underlying storage paradigms that different systems are built upon. File storage, block storage, and object storage represent three fundamentally different approaches to organizing and managing data. File storage arranges information hierarchically using directories and files, which is intuitive for human users but becomes difficult to scale due to metadata bottlenecks in large distributed environments. Block storage divides data into fixed-size blocks addressed by offsets, enabling high performance for transactional workloads but providing minimal metadata capabilities and lacking natural support for large analytical datasets. Object storage, in contrast, stores data as immutable objects with rich, extensible metadata in a flat namespace, eliminating hierarchical limitations and allowing massive horizontal scalability. This distinction explains why MinIO's object-storage architecture is the most suitable foundation for a lakehouse: its S3-native APIs integrate seamlessly with engines such as Spark, Trino, and Iceberg; its erasure-coded layout offers superior durability and storage efficiency compared to replication-based block systems; and its symmetric, stateless nodes simplify operations while enabling elastic, cloud-native deployments. Consequently, MinIO provides the optimal balance of scalability, performancefor modern lakehouse workloads.
+
+
+
+\begin{table}[h!]
+\centering
+\caption{Comparison of Storage Systems: MinIO vs Apache Ozone vs HDFS}
+\label{tab:minio_comparison}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{|l|X|X|X|}
+\hline
+\textbf{Feature} & \textbf{MinIO} & \textbf{Apache Ozone} & \textbf{HDFS} \\ \hline
+
+\textbf{Data Layout} 
+& Objects stored as erasure-coded sets 
+& Objects stored in containers on Datanodes 
+& Blocks stored on Datanodes \\ \hline
+
+\textbf{Metadata Architecture} 
+& Distributed, stateless nodes 
+& Ozone Manager (OM) + SCM 
+& Single NameNode (or HA setup) \\ \hline
+
+\textbf{Metadata Scaling} 
+& Horizontal, distributed 
+& Horizontal (RAFT) 
+& Limited (NameNode bottleneck) \\ \hline
+
+\textbf{Fault Tolerance} 
+& Erasure coding, bitrot protection 
+& Replication or EC (HDFS-derived) 
+& Replication (RF=3) \\ \hline
+
+\textbf{Auto Rebalancing} 
+& Yes 
+& Yes 
+& Yes but limited to manual handling \\ \hline
+
+\end{tabularx}
+\label{tab:minio-comparison}
+\end{table}

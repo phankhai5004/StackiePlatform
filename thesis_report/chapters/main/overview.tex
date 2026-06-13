@@ -1,0 +1,98 @@
+\chapter{Introduction}
+\label{ch:intro}
+
+\section{Motivation}
+
+The Ho Chi Minh City (HCMC) public bus network operates more than 3{,}000 vehicles
+across hundreds of routes, each vehicle reporting its GPS position at approximately
+1 Hz via the UFMS (Urban Fleet Management System) telematics platform.
+This generates a continuous stream of roughly 9.2 million GPS events per day.
+A primary operational need for bus dispatchers and traffic managers is to know,
+in near real-time, which geographic regions are currently carrying the highest
+passenger and vehicle load: the \emph{top-$K$ busiest cells}.
+
+Answering this query exactly over a sliding window requires maintaining a full
+count table of every geographic cell observed in the last $W$ seconds, which
+grows linearly in the number of distinct cells. Over the HCMC road network at
+H3 resolution 8 (hexagonal cells of $\approx 0.74\,\text{km}^2$), the city
+contains approximately 5{,}000 relevant cells.
+While this is manageable at low event rates, it becomes a bottleneck when
+scaled to 3{,}000 vehicles at 1 Hz under strict latency requirements.
+
+Sketch-based algorithms (Space-Saving, Misra-Gries, Count-Min Sketch, and
+Lossy Counting) offer sub-linear memory guarantees with provable approximation
+bounds. However, their performance characteristics differ substantially when
+deployed inside distributed streaming engines with stateful operators, replication,
+and network shuffle costs. No published benchmark evaluates all four algorithms
+across PySpark, PyFlink, and a Python baseline under a real urban GPS workload.
+
+\section{Problem Statement}
+
+Given a continuous stream of bus GPS events $e = (\text{vehicle}, t, \text{lat}, \text{lon})$
+arriving at up to $R$ events per second, and a sliding window of size $W=300\,\text{s}$
+with slide $S=10\,\text{s}$, determine the top-$K$ most-frequently-appearing
+H3 resolution-8 cells in the current window such that:
+\begin{enumerate}
+  \item End-to-end latency from event occurrence to result delivery is $\leq 2\,\text{s}$
+        at the 95th percentile;
+  \item Memory per window state is bounded by a parameter $\varepsilon$;
+  \item Precision@$K$ (fraction of returned cells that truly belong to the exact top-$K$)
+        exceeds $1 - \varepsilon$.
+\end{enumerate}
+
+The \textbf{anchor question} of this thesis is:
+\begin{quote}
+\textit{For an HCMC bus dispatcher needing the 10 busiest H3 cells right now at
+$p_{95} < 2\,\text{s}$ end-to-end at 3{,}000 vehicles $\times$ 1\,Hz, which
+combination of (engine, algorithm, $\varepsilon$, $K$) is optimal in accuracy,
+memory, and throughput cost?}
+\end{quote}
+
+\section{Contributions}
+
+This thesis makes the following contributions:
+
+\begin{enumerate}
+  \item \textbf{Real-data streaming benchmark.}
+        We evaluate four canonical heavy-hitter algorithms on 1.002 billion real GPS
+        events from the HCMC UFMS platform, using a reproducible 50-vehicle, 7-day slice
+        as the primary benchmark workload.
+
+  \item \textbf{Multi-engine comparison.}
+        We provide the first systematic comparison of Space-Saving, Misra-Gries,
+        Count-Min Sketch, and Lossy Counting under the same sliding-window workload
+        on three streaming engines: PySpark 3.5, PyFlink 1.20, and a
+        Python confluent-kafka single-process baseline.
+
+  \item \textbf{Quantitative accuracy evaluation.}
+        For each (engine, algorithm, $\varepsilon$) combination we report Precision@$K$,
+        Average Relative Error (ARE), and Kendall's $\tau$ rank correlation against
+        an exact oracle pre-computed from the same data.
+
+  \item \textbf{Open-source benchmark infrastructure.}
+        The producer, engine jobs, oracle builder, accuracy harness, and visualization
+        pipeline are released as reproducible artifacts alongside the thesis code.
+\end{enumerate}
+
+\section{Scope and Limitations}
+
+This thesis compares PySpark, PyFlink, and a Python baseline.
+Apache Storm and Apache Beam are excluded: Storm is largely deprecated in favor
+of Flink~\cite{ChintapalliEtAl2016}; Beam adds runner indirection without
+contributing algorithmic insight to the sketch comparison.
+Novel sketch variants (ECM-sketch, WCSS) are described as related work but not
+implemented; they are proposed as future work.
+The cluster is small (3 nodes, 21 cores total) relative to published cloud
+benchmarks~\cite{KarimovEtAl2018}; throughput conclusions are stated relative
+to the cluster ceiling and are not extrapolated to petabyte scale.
+
+\section{Thesis Structure}
+
+\Cref{ch:background} introduces stream processing concepts, the heavy-hitter
+problem, and the H3 spatial indexing system.
+\Cref{ch:related} surveys related algorithms and benchmarks.
+\Cref{ch:design} describes the end-to-end system architecture.
+\Cref{ch:tech} details the technology stack.
+\Cref{ch:impl} presents the algorithm implementations and benchmark harness.
+\Cref{ch:eval} reports experimental results.
+\Cref{ch:conclusion} synthesizes findings and outlines future work.

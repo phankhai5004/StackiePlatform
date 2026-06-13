@@ -1,0 +1,123 @@
+\chapter{Related Work}
+\label{ch:related}
+
+\section{Heavy-Hitter Sketch Algorithms}
+
+The problem of finding frequent items in data streams has been studied extensively
+since the early 2000s. Cormode and Hadjieleftheriou~\cite{CormodeHadjieleftheriou2008}
+provide a comprehensive survey; we summarize the four algorithms implemented in
+this thesis.
+
+\subsection{Misra-Gries (1982)}
+
+Misra and Gries~\cite{MisraGries1982} introduced the first space-efficient
+algorithm for finding items with frequency above a threshold. The algorithm
+maintains at most $1/\varepsilon$ counters. When a new item arrives:
+if it already has a counter, increment it; if a free counter exists, allocate
+one; otherwise, decrement all existing counters and remove those reaching zero.
+
+\textbf{Guarantee}: any item with true frequency $f_i \geq \varepsilon N$
+will be retained. The count estimate satisfies $f_i - \varepsilon N \leq
+\hat{f}_i \leq f_i$. Memory: $O(1/\varepsilon)$ counters.
+
+\subsection{Space-Saving (2005)}
+
+Metwally~et~al.~\cite{Metwally2005} improved on Misra-Gries with the
+Space-Saving algorithm. It maintains exactly $1/\varepsilon$ \emph{monitored
+items} at all times: when a new item arrives and all slots are occupied,
+the item with the minimum counter is replaced, with its counter value
+incremented by one (not reset to one). This provides a tighter bound
+and better empirical precision.
+
+\textbf{Guarantee}: for any $K \leq 1/\varepsilon$, the top-$K$ output
+satisfies $\hat{f}_i - \varepsilon N \leq f_i \leq \hat{f}_i$.
+Memory: $O(1/\varepsilon)$ counters.
+
+\subsection{Count-Min Sketch (2005)}
+
+Cormode and Muthukrishnan~\cite{CormodeMuthukrishnan2005} proposed the
+Count-Min Sketch (CMS), a randomized structure using a $d \times w$ array
+of counters. For each of $d$ independent hash functions $h_1,\ldots,h_d$,
+incrementing $\text{cm}[j][h_j(\text{item})]$. A frequency estimate is
+$\hat{f}_i = \min_j \text{cm}[j][h_j(i)]$.
+
+\textbf{Guarantee}: with probability at least $1 - \delta$,
+$\hat{f}_i \leq f_i + \varepsilon N$, where $w = \lceil e/\varepsilon \rceil$
+and $d = \lceil \ln(1/\delta) \rceil$. For top-$K$ extraction, a min-heap
+of size $K$ tracks the $K$ largest estimates. Memory: $O((1/\varepsilon)\ln(1/\delta))$.
+
+\subsection{Lossy Counting (2002)}
+
+Manku and Motwani~\cite{MankuMotwani2002} introduced Lossy Counting for
+finding items with frequency above a user-specified support $s$. The stream
+is partitioned into \emph{buckets} of $\lceil 1/\varepsilon \rceil$ items.
+After each bucket, every counter is decremented by 1 and items with counter
+zero are discarded. The \emph{maximum error} is bounded by $\varepsilon N$.
+
+\textbf{Guarantee}: any item with $f_i \geq (s{-}\varepsilon) N$ is reported;
+no item with $f_i < (\varepsilon) N$ is false-positively included.
+Memory: at most $1/\varepsilon \cdot \ln(\varepsilon N)$ counters.
+
+\subsection{Comparison Summary}
+
+\begin{table}[ht]
+\centering
+\caption{Theoretical properties of the four heavy-hitter algorithms.
+$\varepsilon$ is the approximation error, $N$ is the stream length,
+$K$ is the target rank.}
+\label{tab:algo-compare}
+\begin{tabular}{lllll}
+\toprule
+Algorithm      & Counters         & Upper bound on $\hat{f}_i - f_i$ & Deterministic? & Top-$K$ \\
+\midrule
+Misra-Gries    & $1/\varepsilon$  & $\varepsilon N$                   & Yes            & Yes \\
+Space-Saving   & $1/\varepsilon$  & $\varepsilon N$                   & Yes            & Yes \\
+Count-Min      & $e/\varepsilon$  & $\varepsilon N$ (w.h.p.)          & No             & Via heap \\
+Lossy Counting & $\leq 1/\varepsilon \cdot \ln(\varepsilon N)$ & $\varepsilon N$ & Yes & Yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Sliding-Window Variants}
+
+For sliding windows, the above algorithms require either re-computation per
+slide or specialized window-aware structures. Datar~et~al.~\cite{DatarEtAl2002}
+introduced the Exponential Histogram (EH) for sliding sums.
+Papapetrou~et~al.~\cite{PapapetrouEtAl2015} extended this to the ECM-sketch
+for distributed sliding-window frequency estimation.
+This thesis does not implement sliding-window-aware sketches; instead, it uses
+a fan-out approach (each event updates all 30 overlapping windows) consistent
+with how Flink and Spark implement sliding window operators.
+ECM-sketch is identified as promising future work.
+
+\section{Streaming Engine Benchmarks}
+
+Chintapalli~et~al.~\cite{ChintapalliEtAl2016} (Yahoo Streaming Benchmark)
+compared Apache Storm, Flink, and Spark Streaming on a synthetic ad-click
+aggregation workload, finding Flink and Storm to have lower latency than
+Spark at equivalent throughput.
+
+Karimov~et~al.~\cite{KarimovEtAl2018} (Berlin Benchmark) evaluated Flink,
+Spark Structured Streaming, and Beam on a retail order processing workload
+on 16 AWS \texttt{m4.4xlarge} instances, providing systematic latency
+percentile analysis under varying input rates.
+
+Lopez~et~al.~\cite{LopezEtAl2016} compared open-source systems on a DEBS
+grand challenge dataset, identifying serialization overhead and state backend
+choice as dominant performance factors.
+
+A key difference between published benchmarks and this thesis:
+(1) the workload is real GPS telemetry, not synthetic; (2) sketch-based
+approximation is evaluated alongside exact processing; (3) a Python
+single-process baseline establishes the JVM-overhead lower bound.
+
+\section{Dataflow and Stateful Stream Processing}
+
+The Dataflow Model~\cite{AkidauEtAl2015} provides the theoretical foundation
+for window semantics used by both Spark and Flink. It unifies batch and
+streaming under a single model of event-time windows with watermarks.
+
+Carbone~et~al.~\cite{CarboneEtAl2017} describe Flink's state management
+system, including the integration with RocksDB for large managed state.
+In this thesis, Flink jobs use RocksDB state backend for the per-window
+sketch state, enabling fault tolerance via incremental checkpoints.

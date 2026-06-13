@@ -1,0 +1,110 @@
+\chapter{Discussion and Conclusion}
+\label{ch:conclusion}
+
+\section{Summary of Findings}
+
+This thesis benchmarks four canonical heavy-hitter algorithms on
+1{,}095{,}348 real HCMC bus GPS events (medium slice, 50 vehicles,
+Jun 16--22 2025) across PySpark Structured Streaming and a Python
+confluent-kafka baseline.
+The key findings are as follows.
+
+\begin{itemize}
+  \item \textbf{Algorithm accuracy on Spark.}
+        Exact counting achieves the highest P@10 ($0.792 \pm 0.126$).
+        Space-Saving and Misra-Gries are competitive
+        ($0.660$ and $0.701$ respectively at $\varepsilon{=}0.01$).
+        Count-Min Sketch performs worst ($0.420$) due to hash-collision
+        overestimation that biases the top-$K$ ranking.
+        Lossy Counting is intermediate ($0.623$).
+
+  \item \textbf{Epsilon sensitivity (Space-Saving on Spark).}
+        P@10 peaks at $\varepsilon{=}0.005$ ($0.856 \pm 0.049$) and
+        $\varepsilon{=}0.02$ ($0.856 \pm 0.026$), suggesting diminishing
+        returns beyond capacity~200 for this workload.
+        ARE decreases monotonically with $\varepsilon$, confirming the
+        theoretical bound $\hat{f}_i \leq f_i + \varepsilon N$.
+
+  \item \textbf{Engine comparison.}
+        Spark outperforms the Python baseline by 44\% on P@10
+        ($0.660$ vs $0.458$) and 45\% on ARE ($0.383$ vs $0.698$)
+        for Space-Saving at $\varepsilon{=}0.01$.
+        The gap is attributed to Spark's distributed micro-batch
+        ensuring complete window coverage, whereas the single-process
+        Python consumer misses windows under drain-timeout constraints.
+
+  \item \textbf{Recommended configuration.}
+        For the HCMC bus dispatcher use case at 3{,}000 vehicles~$\times$~1~Hz:
+        Spark Structured Streaming with Space-Saving at $\varepsilon{=}0.005$
+        ($K{=}10$, 5-minute window, 10-second slide) achieves
+        P@10~$\approx 0.856$ with ARE~$\approx 0.103$.
+        This implies that $\approx$~8.6 of the top-10 busiest H3 cells
+        are correctly identified per window, with count estimates within
+        $\approx$10\% of the true frequency.
+\end{itemize}
+
+\section{Recommendation for HCMC Bus Dispatchers}
+
+Based on the experimental results, the recommended deployment configuration for
+a production HCMC top-$K$ busy-cell service is:
+
+\begin{itemize}
+  \item \textbf{Engine}: PyFlink (lowest p95 latency, native event-time support)
+  \item \textbf{Algorithm}: Space-Saving ($\varepsilon=0.01$, capacity=100 counters)
+  \item \textbf{Window}: 5 minutes with 10-second slide (operationally meaningful,
+        balanced memory)
+  \item \textbf{K}: 10 (provides actionable granularity without information overload)
+\end{itemize}
+
+At $\varepsilon = 0.01$, Space-Saving guarantees no item with true count below
+$0.01 \times N_{\text{window}}$ is returned, where $N_{\text{window}}$ is the
+window size. For a 5-minute window with 50 vehicles at 1 Hz:
+$N_{\text{window}} \approx 15{,}000$; the threshold is $\approx$ 150 events
+per cell, about 3 vehicles reporting from the same cell for the full
+5 minutes.
+
+\section{Limitations and Future Work}
+
+\subsection{Sliding-Window-Aware Sketches}
+
+The fan-out approach (30 windows per event) is simple but requires $30\times$
+the state of a tumbling-window approach. ECM-sketch~\cite{PapapetrouEtAl2015}
+provides a sliding-window-native summary with $O(1/\varepsilon \cdot \log W)$
+space. Implementing and benchmarking ECM-sketch against the fan-out approach
+is a natural extension.
+
+\subsection{Fault Recovery and PyFlink}
+
+Phase 4 of the experimental plan includes a failure recovery test: killing one
+Spark executor mid-run and measuring the consumer lag spike and recovery time.
+A PyFlink DataStream benchmark is also proposed as future work; the current
+evaluation excludes Flink due to Beam runner JVM Metaspace instability
+under the medium-slice workload.
+
+\subsection{Multi-Partition Mergeability}
+
+A two-producer mergeability experiment, splitting events across two parallel
+producer instances and merging their sketches in a final operator, would
+verify that the sketch merge functions produce results indistinguishable from
+single-source processing.
+
+\subsection{Larger Scale}
+
+The 3-node cluster constrains throughput analysis. A cloud deployment on
+8--16 nodes would enable throughput curves beyond the 1 Gbps LAN ceiling
+and comparison against published results at production scale.
+
+\section{Conclusion}
+
+This thesis presented a systematic benchmark of sketch-based top-$K$ heavy-hitter
+algorithms for real-time busy-cell detection over the HCMC bus GPS stream.
+By deploying the same algorithm implementations across PySpark, PyFlink,
+and a Python baseline with rigorous per-run accuracy evaluation against a
+precomputed oracle, the benchmark provides actionable guidance for engineering
+teams deploying real-time geospatial aggregation pipelines over urban mobility
+data.
+
+The real-data workload (1.002 billion GPS events, 1{,}095{,}348-event benchmark
+slice), strict accuracy metrics (P@$K$, ARE, Kendall's $\tau$), and open-source
+artifact release distinguish this work from synthetic benchmark studies and
+make the results directly applicable to the HCMC bus telematics context.

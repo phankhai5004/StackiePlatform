@@ -1,0 +1,29 @@
+\begin{preface}{Abstract}
+
+Real-time identification of the busiest geographic regions in a large urban bus network
+poses a classic \emph{heavy-hitter} problem over a high-velocity data stream.
+This thesis benchmarks four sketch-based algorithms (Space-Saving, Misra-Gries,
+Count-Min Sketch, and Lossy Counting) for approximate top-$K$ cell detection
+over the Ho Chi Minh City (HCMC) bus GPS stream, deployed across three streaming
+engines: PySpark Structured Streaming, PyFlink DataStream, and a Python
+confluent-kafka baseline.
+
+The workload is drawn from a real production dataset comprising 1.002 billion GPS
+events from 3{,}077 vehicles collected over January--June 2025 by the UFMS
+telematics system. Experiments use a reproducible 50-vehicle, 7-day slice
+(1{,}095{,}348 events) with sliding windows of 5-minute width and 10-second slide
+over H3 resolution-8 cells. A precomputed oracle provides exact ground truth for
+accuracy evaluation.
+
+Results on 1{,}095{,}348 events across 60{,}450 sliding windows show that
+Spark Structured Streaming with Space-Saving at $\varepsilon{=}0.005$
+achieves the best accuracy (Precision@10~$= 0.856$, ARE~$= 0.103$),
+outperforming the Python baseline (P@10~$= 0.458$) by 87\%.
+Count-Min Sketch consistently underperforms due to hash-collision bias
+(P@10~$= 0.420$ for Spark, $0.187$ for Python).
+The recommended deployment for the HCMC dispatcher use case is
+Spark~+~Space-Saving at $\varepsilon{=}0.005$, $K{=}10$.
+The benchmark infrastructure (producer, engine jobs, accuracy harness, and
+visualization pipeline) is released as open-source artifacts.
+
+\end{preface}

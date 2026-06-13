@@ -1,0 +1,145 @@
+{
+  "dashboard": {
+    "uid": "bus-realtime",
+    "title": "HCMC Bus GPS — Real-Time (Kafka→Spark→Doris)",
+    "tags": ["datn", "bus", "realtime"],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 0,
+    "refresh": "5s",
+    "time": {"from": "now-15m", "to": "now"},
+    "templating": {"list": [
+      {
+        "name": "cell", "label": "H3 cell", "type": "query",
+        "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"},
+        "definition": "SELECT DISTINCT cell_id FROM live_cells WHERE ts >= NOW() - INTERVAL 5 MINUTE ORDER BY cell_id",
+        "query": "SELECT DISTINCT cell_id FROM live_cells WHERE ts >= NOW() - INTERVAL 5 MINUTE ORDER BY cell_id",
+        "refresh": 2, "sort": 1, "multi": false,
+        "includeAll": true, "allValue": "All",
+        "current": {"text": "All", "value": "All"}
+      }
+    ]},
+    "panels": [
+      {
+        "id": 10,
+        "type": "stat",
+        "title": "Events / batch (latest)",
+        "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0},
+        "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"},
+        "targets": [{"refId": "A", "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"}, "format": "table",
+          "rawSql": "SELECT events FROM live_metrics ORDER BY ts DESC LIMIT 1"}],
+        "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "thresholds": {"steps": [{"color": "green", "value": null}]}, "unit": "short"}},
+        "options": {"colorMode": "value", "graphMode": "area", "reduceOptions": {"calcs": ["lastNotNull"]}}
+      },
+      {
+        "id": 11,
+        "type": "stat",
+        "title": "Active vehicles (latest)",
+        "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0},
+        "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"},
+        "targets": [{"refId": "A", "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"}, "format": "table",
+          "rawSql": "SELECT active_vehicles FROM live_metrics ORDER BY ts DESC LIMIT 1"}],
+        "fieldConfig": {"defaults": {"color": {"mode": "fixed", "fixedColor": "blue"}, "unit": "short"}},
+        "options": {"colorMode": "value", "graphMode": "area", "reduceOptions": {"calcs": ["lastNotNull"]}}
+      },
+      {
+        "id": 12,
+        "type": "stat",
+        "title": "Ingest lag (latest)",
+        "gridPos": {"h": 4, "w": 6, "x": 12, "y": 0},
+        "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"},
+        "targets": [{"refId": "A", "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"}, "format": "table",
+          "rawSql": "SELECT ingest_lag_ms FROM live_metrics ORDER BY ts DESC LIMIT 1"}],
+        "fieldConfig": {"defaults": {"unit": "ms", "color": {"mode": "thresholds"}, "thresholds": {"steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 2000}, {"color": "red", "value": 5000}]}}},
+        "options": {"colorMode": "value", "graphMode": "area", "reduceOptions": {"calcs": ["lastNotNull"]}}
+      },
+      {
+        "id": 13,
+        "type": "stat",
+        "title": "Active H3 cells (latest)",
+        "gridPos": {"h": 4, "w": 6, "x": 18, "y": 0},
+        "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"},
+        "targets": [{"refId": "A", "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"}, "format": "table",
+          "rawSql": "SELECT COUNT(*) c FROM live_cells WHERE ts=(SELECT MAX(ts) FROM live_cells)"}],
+        "fieldConfig": {"defaults": {"color": {"mode": "fixed", "fixedColor": "purple"}, "unit": "short"}},
+        "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["lastNotNull"]}}
+      },
+      {
+        "id": 1,
+        "type": "geomap",
+        "title": "Live GPS density — busiest H3 cells (current 5 s window)",
+        "gridPos": {"h": 15, "w": 14, "x": 0, "y": 4},
+        "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"},
+        "targets": [{"refId": "A", "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"}, "format": "table",
+          "rawSql": "SELECT lat AS latitude, lon AS longitude, cnt, n_vehicles, cell_id FROM live_cells WHERE ((${cell:sqlstring}='All' AND ts=(SELECT MAX(ts) FROM live_cells)) OR (${cell:sqlstring}<>'All' AND cell_id=${cell:sqlstring} AND ts=(SELECT MAX(ts) FROM live_cells WHERE cell_id=${cell:sqlstring}))) ORDER BY cnt DESC"}],
+        "options": {
+          "view": {"id": "coords", "lat": 10.78, "lon": 106.68, "zoom": 11},
+          "basemap": {"type": "default", "name": "Layer 0"},
+          "controls": {"showZoom": true, "showAttribution": true, "showScale": true},
+          "layers": [
+            {"type": "geojson", "name": "H3 res-8 grid",
+             "config": {
+               "src": "public/maps/hcmc_h3_cells.geojson",
+               "style": {
+                 "color": {"fixed": "#5794F2"},
+                 "opacity": 0.18,
+                 "lineWidth": 1,
+                 "size": {"fixed": 5},
+                 "rules": []
+               }
+             }, "tooltip": false},
+            {"type": "markers", "name": "Live cell counts",
+             "location": {"mode": "coords", "latitude": "latitude", "longitude": "longitude"},
+             "config": {
+               "size": {"field": "cnt", "fixed": 10, "min": 9, "max": 34},
+               "color": {"field": "cnt"},
+               "fillOpacity": 0.85,
+               "symbol": "img/icons/marker/circle.svg",
+               "showLegend": true
+             }, "tooltip": true}
+          ]
+        },
+        "fieldConfig": {"defaults": {"color": {"mode": "continuous-YlOrRd"}}, "overrides": []}
+      },
+      {
+        "id": 2,
+        "type": "table",
+        "title": "Top-10 busiest cells right now",
+        "gridPos": {"h": 15, "w": 10, "x": 14, "y": 4},
+        "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"},
+        "targets": [{"refId": "A", "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"}, "format": "table",
+          "rawSql": "SELECT cell_id AS `Cell`, cnt AS `Events`, n_vehicles AS `Vehicles`, ROUND(avg_speed,1) AS `Avg km/h` FROM live_cells WHERE ts=(SELECT MAX(ts) FROM live_cells) ORDER BY cnt DESC LIMIT 10"}],
+        "fieldConfig": {"defaults": {"custom": {"align": "auto"}}, "overrides": [
+          {"matcher": {"id": "byName", "options": "Events"}, "properties": [
+            {"id": "custom.cellOptions", "value": {"type": "gauge", "mode": "gradient"}},
+            {"id": "color", "value": {"mode": "continuous-YlRd"}}]}
+        ]},
+        "options": {"showHeader": true}
+      },
+      {
+        "id": 3,
+        "type": "timeseries",
+        "title": "Throughput — events per 5 s batch",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 19},
+        "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"},
+        "targets": [{"refId": "A", "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"}, "format": "time_series",
+          "rawSql": "SELECT ts AS time, events AS `events/batch`, active_vehicles AS `active vehicles` FROM live_metrics WHERE ts >= NOW() - INTERVAL 15 MINUTE ORDER BY ts"}],
+        "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "fillOpacity": 20, "lineWidth": 2, "showPoints": "never"}, "unit": "short"}, "overrides": []},
+        "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}}
+      },
+      {
+        "id": 4,
+        "type": "timeseries",
+        "title": "End-to-end ingest lag (producer → Doris)",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 19},
+        "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"},
+        "targets": [{"refId": "A", "datasource": {"type": "mysql", "uid": "afovk56y8d62oe"}, "format": "time_series",
+          "rawSql": "SELECT ts AS time, ingest_lag_ms AS `lag (ms)` FROM live_metrics WHERE ts >= NOW() - INTERVAL 15 MINUTE ORDER BY ts"}],
+        "fieldConfig": {"defaults": {"custom": {"drawStyle": "line", "fillOpacity": 15, "lineWidth": 2, "showPoints": "never"}, "unit": "ms", "color": {"mode": "fixed", "fixedColor": "orange"}}, "overrides": []},
+        "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "single"}}
+      }
+    ]
+  },
+  "overwrite": true,
+  "message": "DATN real-time Kafka->Spark->Doris dashboard"
+}

@@ -1,0 +1,77 @@
+\section{Apache Parquet}
+As described in Section ..., Apache Parquet demonstrates an efficient data storage strategy that optimizes storage costs while enabling fast query execution, particularly for column-select and filter-based operations through its column-based storing structure and metadata pruning. In this section, Apache Avro and ORC, two other file formats which are widely used due to their filtering effectiveness using metadata files, are examined with Parquet. This section will first define the requirements for choosing the most suitable file format in dealing with the bus streaming problem, then describe the concepts of Avro and ORC in a general way. Finally, the section ends by making a comparison table between these data formats and concludes the reason for choosing Parquet.
+
+To drive the decision to Apache Parquet, a list of requirements 
+% for dealing with storage efficiency and the ability to filter the data as soon as possible 
+is provided as follows:
+\begin{enumerate}
+    \item The file format should have the ability to filter (prune) data based on the metadata in order not to scan unnecessary data files.
+    \item The file format should support storing data in a column-based approach for fast column retrievals and aggregations
+    \item The file format should have compression techniques to reduce storage cost for storing real-time streaming data.
+\end{enumerate}
+
+From these requirements, Apache Avro and ORC, two file formats which use metadata to track data, are examined with Apache Parquet.
+
+Apache Avro is a row-based file format, consists of the schema and the serialized data. The schema describes the structure of the data, including the field name, the type of data, and their relationships. Since the schema is presented in JSON format, it helps Avro in changability and evolution of the schema. For the data, Avro supports multiple primitive data types (e.g. string, boolean, etc) and some complex data types (e.g. enum, union, etc). Furthermore, the data are serialized in a binary format, which helps to increase the performance and reduce the bandwidth cost when dealing with Big Data.
+
+With the above structuring and storing strategy, Avro provides multiple features, including schema evolution, lightweight storing, dynamic typing and flexibility. Avro supports schema evolution by letting owners easily change the structure of the data by adding/removing some columns without affecting the original serialized data. In addition, since the data are stored in a serialized format; therefore, storing these optimized binary data is cost-efficient. Also, besides supporting strong typing by using strict data types for schema structure, Avro also supports dynamic typing by providing union data types, enabling owners to input the data in multiple data types to adapt with data source changes, if necessary. Lastly, Avro is flexible with respect to most of the compute engines for processing (e.g. Hadoop Ecosystem, Spark, Kafka, etc), which can be applied in multiple data platforms for efficient processing.
+
+On the other hand, Optimized Row Columnar (ORC) is a self-describing column-based file format designed for Hadoop workloads, providing efficient ways to store, read, and process data. Its structure comprises of stripes - similar to blocks in other file systems, and inside each stripe, a subset of data is organized by columns, which supports selective reads and efficient compression strategies.
+
+Similarly to Parquet, ORC provides the key features for efficient storing and processing data. Since the ORC is a self-describing file format, it contains the statistics for the data files it tracks by using metadata files, which can leverage query performance by using predicate pushdown for filtering conditions. In addition, ORC supports multiple lossless compression algorithms (e.g. something here), which is suitable in Big Data scenarios when the cost for storage should be well-optimized. Finally, since ORC is a column-based file format, it physically stores data in the same column together, which increases the query performance for analytical workloads by allowing systems to decompress and read only the columns needed for a query.
+
+Table~\ref{tab:file_format} compares the three file formats with the specified criteria listed above. Apache Parquet stands out as the most balanced and suitable file format for analytical and large-scale data workloads. Unlike Avro, which is optimized for streaming and lacks strong metadata filtering and columnar capabilities, Parquet provides efficient data pruning, rich column-level metadata, and high-performance columnar storage, making it ideal for fast queries and aggregations. Although ORC offers similar strengths, its ecosystem support is narrower and more tied to Hive-based environments, whereas Parquet is universally adopted across modern data lakehouse platforms such as Spark, Trino, BigQuery, Athena, and Snowflake. Combined with its strong compression efficiency and broad compatibility, Parquet delivers the best overall performance and flexibility, making it the preferred choice for use-case requirements.
+
+\begin{table}[h!]
+\centering
+\caption{A Comparison of Apache Parquet, Avro, and ORC}
+\begin{tabular}{|p{3.5cm}|p{3.5cm}|p{3.5cm}|p{3.5cm}|}
+\hline
+\textbf{Criteria} & \textbf{Apache Parquet} & \textbf{Apache Avro} & \textbf{Apache ORC} \\
+\hline
+
+\textbf{Metadata filtering / Data pruning} &
+Rich metadata (min/max, null count, stats). Enabling predicate pushdown and row-group skipping. &
+Very limited metadata; row-based; weak pruning. &
+Strong metadata (stripes, indexes, bloom filters). Excellent pruning. \\
+\hline
+
+\textbf{Columnar storage for analytics} &
+Columnar format, optimized for aggregations and projections. &
+Row-based format, inefficient for analytical workloads. &
+Columnar format, optimized for Hive/Trino analytical workloads. \\
+\hline
+
+\textbf{Compression effectiveness} &
+Strong column-level compression (Snappy, ZSTD, Gzip). &
+Good row-block compression (Deflate, Snappy) but weaker ratios. &
+Very strong compression (ZLIB, Snappy, LZO). Often best ratio. \\
+\hline
+
+\textbf{Schema evolution} &
+Supported but limited. Column additions are fine. &
+Enables schema evolution well for streaming (Kafka, Flink). &
+Supported but more rigid than Avro and Parquet. \\
+\hline
+
+\textbf{Streaming suitability} &
+Not ideal for real-time ingestion; better in micro-batches. &
+Performs well in streaming pipelines and schema registries. &
+Rarely used for streaming. \\
+\hline
+
+\textbf{Ecosystem support} &
+Widest adoption in modern data lakes (Spark, Trino, Hive, Athena, BigQuery). &
+Strong in streaming ecosystems (Kafka, Flink, Pulsar). &
+Strong in Hadoop/Hive. \\
+\hline
+
+\textbf{Weaknesses} &
+Not ideal for streaming write patterns; limited schema evolution. &
+Not suited for analytics or columnar queries. &
+Less commonly used outside Hadoop ecosystem. \\
+\hline
+
+\end{tabular}
+\label{tab:file_format}
+\end{table}

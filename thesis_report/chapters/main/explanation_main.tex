@@ -1,0 +1,182 @@
+\chapter{Algorithms and Implementation}
+\label{ch:impl}
+
+\section{Sketch Algorithm Implementations}
+
+All four sketch algorithms share a common Python interface defined in
+\texttt{sketches/\_\_init\_\_.py}:
+\begin{lstlisting}[language=Python,caption={Common sketch interface.}]
+class Sketch:
+    def update(self, item: str) -> None: ...
+    def topk(self, k: int) -> list[tuple[str, int]]: ...
+    def merge(self, other: 'Sketch') -> None: ...
+\end{lstlisting}
+The \texttt{make\_sketch(algo, k, epsilon)} factory function instantiates
+the correct class. All implementations are pure Python and engine-agnostic,
+enabling the same code to run inside Spark UDFs, Flink
+\texttt{KeyedProcessFunction}s, and the Python baseline.
+
+\subsection{Space-Saving}
+
+\begin{algorithm}[ht]
+\caption{Space-Saving \texttt{update(item)}}
+\label{alg:ss}
+\begin{algorithmic}[1]
+\State capacity $\leftarrow \lceil 1 / \varepsilon \rceil$
+\If{item $\in$ monitored}
+  \State monitored[item].count $\mathrel{+}= 1$
+\ElsIf{|monitored| $<$ capacity}
+  \State monitored[item] $\leftarrow$ Counter(count=1, error=0)
+\Else
+  \State $m \leftarrow \arg\min_j$ monitored[$j$].count
+  \State monitored[item] $\leftarrow$ Counter(count=monitored[$m$].count $+ 1$, error=monitored[$m$].count)
+  \State \textbf{delete} monitored[$m$]
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+Space-Saving~\cite{Metwally2005} maintains exactly $\lfloor 1/\varepsilon \rfloor$
+monitored counters at all times. The \emph{error} field tracks the count at
+the time of insertion, providing a tight per-item bound.
+Top-$K$ extraction is $O(\text{capacity})$ using a linear scan
+(small enough for $\varepsilon \geq 0.001$).
+
+\subsection{Misra-Gries}
+
+Misra-Gries~\cite{MisraGries1982} uses a similar counter table but with
+a different replacement rule: when the table is full, \emph{all} counters
+are decremented by 1 and zeros are removed. This is equivalent to a
+multi-decrement sweep rather than Space-Saving's single-item replacement,
+yielding slightly looser bounds in practice but identical asymptotic guarantees.
+
+\subsection{Count-Min Sketch}
+
+The Count-Min Sketch~\cite{CormodeMuthukrishnan2005} uses a $d \times w$
+integer array where $w = \lceil e/\varepsilon \rceil$ and
+$d = \lceil \ln(1/0.01) \rceil = 5$ (fixing $\delta = 0.01$).
+Each of the $d$ rows uses a different pairwise-independent hash function.
+Frequency estimation is the row-wise minimum:
+\[
+  \hat{f}(x) = \min_{1 \leq j \leq d} \mathrm{cm}[j][\,h_j(x) \bmod w\,].
+\]
+For top-$K$ extraction, a Python \texttt{heapq} of size $K$ is maintained
+alongside the sketch; all seen items are candidates.
+
+\subsection{Lossy Counting}
+
+Lossy Counting~\cite{MankuMotwani2002} maintains a counter dictionary plus
+a monotonically increasing \emph{current bucket} index.
+Each bucket holds $B = \lceil 1/\varepsilon \rceil$ items.
+After each complete bucket, all counters are decremented by 1 and
+zero-count entries are removed. The implementation uses a running item
+counter to trigger bucket boundary processing.
+
+\section{Sliding Window Fan-Out}
+
+The \texttt{get\_windows(t, W, S)} function in \texttt{common.py} computes
+all 30 window intervals containing event time $t$:
+\begin{lstlisting}[language=Python,caption={Sliding window interval computation.}]
+def get_windows(t, window_size=300, slide=10):
+    ws_max = (t // slide) * slide
+    ws_min = ws_max - window_size + slide
+    return [(ws, ws + window_size)
+            for ws in range(ws_min, ws_max + slide, slide)]
+\end{lstlisting}
+This is $O(W/S) = O(30)$ per event and produces 30 \texttt{(start, end)}
+tuples identifying the windows to update.
+
+\section{Engine-Specific Integration}
+
+\subsection{Spark: foreachBatch Driver State}
+
+The Spark job uses \texttt{foreachBatch} with a 10-second micro-batch
+trigger. Driver-side Python dicts hold the sketch state:
+\begin{lstlisting}[language=Python,caption={Spark driver-side sketch update (simplified).}]
+_state = {}   # (ws, we) -> sketch
+_max_t = [0]
+
+def process_batch(batch_df, epoch_id):
+    for row in batch_df.collect():
+        t, cell = int(row.event_t), row.h3_cell
+        _max_t[0] = max(_max_t[0], t)
+        for ws, we in get_windows(t, W, S):
+            if (ws, we) not in _state:
+                _state[(ws, we)] = make_sketch(algo, k, eps)
+            _state[(ws, we)].update(cell)
+    # emit completed windows (watermark passed window_end)
+    watermark_t = _max_t[0] - WATERMARK_S
+    for ws, we in sorted([(ws,we) for ws,we in _state if we <= watermark_t]):
+        sk = _state.pop((ws, we))
+        stream_load("topk_cells", format_topk(sk, run_id, we))
+\end{lstlisting}
+
+\subsection{Flink: KeyedProcessFunction with RocksDB State}
+
+The Flink job fans out each event to 30 \texttt{(window\_end, cell)} tuples,
+then keys by \texttt{window\_end} to route all events for the same window to
+the same operator instance. A \texttt{KeyedProcessFunction} maintains one
+sketch per key in RocksDB \texttt{ValueState}:
+
+\begin{lstlisting}[language=Python,caption={Flink KeyedProcessFunction timer registration (simplified).}]
+def process_element(self, value, ctx, out):
+    we, cell = value
+    sk = pickle.loads(self._state.value() or b'')
+    sk.update(cell)
+    self._state.update(pickle.dumps(sk))
+    # Register event-time timer for window close + watermark
+    ctx.timer_service().register_event_time_timer(
+        (we + WATERMARK_S) * 1000)  # ms
+
+def on_timer(self, timestamp, ctx, out):
+    sk = pickle.loads(self._state.value())
+    we = timestamp // 1000 - WATERMARK_S
+    stream_load("topk_cells", format_topk(sk, run_id, we))
+    self._state.clear()
+\end{lstlisting}
+
+\subsection{Python Baseline: In-Process Window Dict}
+
+The Python baseline mirrors the Spark driver logic: one process maintains
+a dict of window sketches, emitting completed windows every 10 seconds of
+wall-clock time. No serialization, no network shuffle, no JVM.
+
+\section{Benchmark Harness}
+
+\subsection{Per-Run Protocol}
+
+Each benchmark run follows the 9-step protocol from the thesis design:
+(1) delete prior topk\_cells rows for this run\_id; (2) start the engine;
+(3) 60-second warm-up; (4) start the CSV producer at target rate;
+(5) 300-second steady state; (6) stop producer; (7) drain Kafka until
+consumer lag reaches zero; (8) stop engine; (9) compute metrics.
+
+\subsection{Reproducibility Controls}
+
+Each run captures:
+\texttt{run\_id} (engine + algo + $\varepsilon$ + rate + seed + timestamp),
+\texttt{commit\_hash} (Git short hash), \texttt{seed} (repetition number 1--5).
+The producer reads from the same pre-exported CSV files for all runs,
+ensuring identical event order and content.
+
+\subsection{Oracle and Accuracy Computation}
+
+\texttt{bench/compute\_metrics.py} joins \texttt{topk\_cells} against
+\texttt{topk\_oracle} (filtered to \texttt{rank $\leq K$}) to compute
+per-window P@$K$, ARE, and Kendall's $\tau$. Latency percentiles
+(p50/p95/p99) are computed from \texttt{emit\_t $-$ window\_end}.
+One complete row is written to \texttt{bench\_results} after each run.
+
+\section{Sketch Mergeability}
+
+All four implementations support a \texttt{merge(other)} method for
+combining two sketch instances. This property enables:
+\begin{itemize}
+  \item \textbf{Distributed aggregation}: sketches from parallel Kafka
+        partitions can be merged without accuracy loss (additive sketches
+        like Count-Min are exactly mergeable; Space-Saving and Misra-Gries
+        are approximately mergeable with bounded error).
+  \item \textbf{Partition-aware Flink topology}: a two-stage fan-out + merge
+        architecture is possible as an alternative to key-by-window\_end.
+\end{itemize}
+Formal mergeability verification (two-partition split experiment) is
+planned for Phase 4 of the experimental roadmap.

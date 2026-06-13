@@ -1,0 +1,23 @@
+\section{Apache Kafka - Ingestion Layer}
+To input the data into the data lakehouse for real-time requirements, the data are first collected from multiple data sources into a single system. To address this issue, this section represents Apache Kafka - an open-source distributed event streaming platform for consuming data from multiple sources in a single point. This section discusses the architecture of Kafka with some important terminologies, and then highlights its features as an efficient technology for ingestion.
+
+To integrate multiple data sources and consume from a single spot, Apache Kafka uses Publish - Subscribe messaging -- a communication pattern where the sender (called publisher, or \textbf{producer}) categorizes the data in some way, and the receiver (called subscriber, or \textbf{consumer}) opts to "consume" the data from certain categories. In Kafka, there are some fundamental concepts, including messages, topics, partitions and brokers.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{graphics//Technology Stack/kafka.png}
+    \caption{Kafka Publish - Subscribe Architecture}
+    \label{fig:kafka}
+\end{figure}
+
+\textbf{Messages.} A message is the smallest unit of data in Kafka. It is created by serializing a row (or record) in a database into an array of bytes, and store it in a specific format (e.g. Avro, Protobuf) to optimize network bandwidth and reduce overhead. 
+
+\textbf{Topics and Partitions.} For consumers to take the data from Kafka efficiently, the messages are organized into topics that are comparable to a specific category of the data. The topics are further divided into multiple partitions, and each partition contains a subset of data in that topic. The messages are written to partitions in an append-only manner and are read sequentially from beginning to end. 
+
+\textbf{Broker.} A single Kafka server is referred to as a broker. The broker handles several key responsibilities, including receiving messages from producers, assigning the order (called offsets) to those messages, and storing them on disk. It also serves consumers by responding to fetch requests for partitions and providing messages that have been committed to disk. In a Kafka cluster, there are many brokers; each broker is a leader responsible for some partitions.
+
+Figure~\ref{fig:kafka} shows the process of producing and consuming data through the Kafka system using brokers and their related components. When a producer sends data to Kafka, it first serializes the record into the configured message format (e.g. Avro, Protobuf) and determines the target topic. Depending on the partitioning strategy, the producer may compute a partition based on a key (ensuring the order is for records with the same key). The producer then batches multiple messages together to optimize throughput and sends them to the appropriate broker that is the leader of the chosen partition. Upon receiving the batch, the broker assigns each message a unique offset and replicates the data to the other brokers for fault tolerance. Once the leader broker confirms that the message has been successfully written, it sends an acknowledgment back to the producer, which ensures reliable delivery.
+
+On the consumer side, when a consumer (e.g. a compute engine) subscribes to one or more topics, it continuously polls the broker for new messages in the partitions that the broker owns. When the broker receives a fetch request, it returns the next batch of messages starting from the consumer's last committed offset. The consumer then processes these messages and commits updated offsets back to Kafka to ensure that consumers can resume reading from the exact point they left off in cases of failures or restarts. 
+
+With an effective mechanism for simplifying the data collection process for downstream usage, Kafka stands out compared to other message-queueing systems with its unique combination of features. It supports multiple producers writing to the same or different topics, making it a powerful system for integrating data from many services into unified streams. At the same time, Kafka allows multiple consumers to read from the same data independently, avoiding the limitations of traditional queues. In addition, its disk-based retention ensures durable storage that consumers can process data in their own speed without worrying about data loss for slowdowns or stopping processing. Finally, Kafka's distributed architecture provides horizontal scalability and high performance, allowing clusters to grow from a single broker to hundreds while maintaining low latency, strong fault tolerance, and consistent throughput under heavy workloads.

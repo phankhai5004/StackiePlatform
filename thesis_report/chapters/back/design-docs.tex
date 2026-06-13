@@ -1,0 +1,49 @@
+\chapter{Doris DDL and Kafka Configuration}
+\label{app:ddl}
+
+\section{Key Table Definitions}
+
+\subsection{topk\_cells}
+
+\begin{lstlisting}[language=SQL,caption={Doris DDL for ufms.topk\_cells.}]
+CREATE TABLE ufms.topk_cells (
+  window_end  DATETIME     NOT NULL,
+  engine      VARCHAR(16)  NOT NULL,
+  algo        VARCHAR(16)  NOT NULL,
+  run_id      VARCHAR(32)  NOT NULL,
+  rank        INT          NOT NULL,
+  cell_id     VARCHAR(24)  NOT NULL,
+  approx_cnt  BIGINT       NOT NULL,
+  emit_t      DATETIME     NOT NULL,
+  sink_t      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=OLAP
+UNIQUE KEY(window_end, engine, algo, run_id, rank)
+DISTRIBUTED BY HASH(run_id) BUCKETS 12
+PROPERTIES ("enable_unique_key_merge_on_write" = "true",
+            "light_schema_change" = "true");
+\end{lstlisting}
+
+\subsection{topk\_oracle}
+
+\begin{lstlisting}[language=SQL,caption={Doris DDL for ufms.topk\_oracle.}]
+CREATE TABLE ufms.topk_oracle (
+  window_end  DATETIME     NOT NULL,
+  slice       VARCHAR(16)  NOT NULL,
+  rank        INT          NOT NULL,
+  cell_id     VARCHAR(24)  NOT NULL,
+  exact_cnt   BIGINT       NOT NULL
+) ENGINE=OLAP
+UNIQUE KEY(window_end, slice, rank)
+DISTRIBUTED BY HASH(window_end) BUCKETS 12
+PROPERTIES ("enable_unique_key_merge_on_write" = "true");
+\end{lstlisting}
+
+\section{Kafka Topic Configuration}
+
+\begin{lstlisting}[caption={Kafka topic creation command.}]
+kafka-topics.sh --bootstrap-server stackie1:9092 \
+  --create --topic ufms.telemetry \
+  --partitions 12 --replication-factor 3 \
+  --config compression.type=zstd \
+  --config min.insync.replicas=1
+\end{lstlisting}
