@@ -1,16 +1,16 @@
 # INFRASTRUCTURE BENCHMARK PLAN — DATN Thesis
 
-**Scope**: stress-test the production-grade streaming infrastructure (Kafka, Spark Structured Streaming, PyFlink DataStream, Doris sink) under realistic UFMS bus GPS workload. Separate from algorithm-accuracy benchmark (see `THESIS_MASTER_PLAN.md`). Drives evaluation chapter sections on *Kafka Cluster Capacity*, *Engine Throughput*, *End-to-End Latency*, *Sink Throughput*, *Steady-State Stability*, and *Robustness*.
+**Scope**: stress-test the production-grade streaming infrastructure (Kafka, Spark Structured Streaming, PyFlink DataStream, Doris sink) under realistic UFMS bus GPS workload. Separate from the algorithm-accuracy benchmark. Drives evaluation chapter sections on *Kafka Cluster Capacity*, *Engine Throughput*, *End-to-End Latency*, *Sink Throughput*, *Steady-State Stability*, and *Robustness*.
 
 **Author**: Phan Quốc Khải (solo).
 **Cluster**: stackie1, stackie2, stackie3.
-**Companion docs**: `THESIS_MASTER_PLAN.md` (Phase 0–7, owner of overall thesis), `4_angles.md` (original 4-angle design), `bm_kafka_spark/benchmark_kafka_spark_plan.md` (predecessor, Kafka+Spark only — to be merged into this plan).
+**Companion docs**: `4_angles.md` (original 4-angle design), `bm_kafka_spark/benchmark_kafka_spark_plan.md` (predecessor, Kafka+Spark only — to be merged into this plan).
 
 ---
 
 ## 0. How to use this file
 
-1. Read after `THESIS_MASTER_PLAN.md`. This file is the operational manual for infrastructure benchmark work (Phases 2.5 and 4 in master plan).
+1. This file is the operational manual for infrastructure benchmark work.
 2. **Per-run protocol** in §10 is the contract. Every run must follow it to be valid.
 3. **Checkpoint after every layer** (Kafka, Spark, Flink, Doris, e2e) — not every run.
 4. Cluster mutations (topic rebuild, BE compaction, killing services): user confirmation in chat. Document command; do not auto-run.
