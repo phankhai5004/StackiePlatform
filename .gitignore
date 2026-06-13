@@ -60,8 +60,12 @@ ir_*.bak
 .DS_Store
 Thumbs.db
 
-# ── graphify knowledge graph (generated) ──
-graphify-out/
+# ── graphify knowledge graph ──
+# commit the viewable outputs (graph.html, graph.json, GRAPH_REPORT.md, manifest, cost)
+# but not the heavy regenerable extraction cache or temp dotfiles
+graphify-out/cache/
+graphify-out/.graphify_*
+graphify-out/.needs_update
 
 # ── vendored TPC-DS suite (excluded) ──
 tpcds/

@@ -1,0 +1,2507 @@
+{
+  "/home/stackie/DATN/.claude/settings.local.json": {
+    "mtime": 1778997208.286,
+    "ast_hash": "753473ee5ac31d6309ec69a71aff97ad",
+    "semantic_hash": "753473ee5ac31d6309ec69a71aff97ad"
+  },
+  "/home/stackie/DATN/archive/benchmark_compare.py": {
+    "mtime": 1781325064.3626685,
+    "ast_hash": "73fd89e19fa38a9bae0b2f973f85349c",
+    "semantic_hash": "73fd89e19fa38a9bae0b2f973f85349c"
+  },
+  "/home/stackie/DATN/archive/simulate_spark.py": {
+    "mtime": 1781325064.3656685,
+    "ast_hash": "c0d3108f892909b342279a79add2d7a1",
+    "semantic_hash": "c0d3108f892909b342279a79add2d7a1"
+  },
+  "/home/stackie/DATN/archive/simulate_streaming.py": {
+    "mtime": 1781325064.3676686,
+    "ast_hash": "83a39d03714b0aa30ac12d97e9a205f6",
+    "semantic_hash": "83a39d03714b0aa30ac12d97e9a205f6"
+  },
+  "/home/stackie/DATN/archive/sketches_demo.py": {
+    "mtime": 1779980892.399,
+    "ast_hash": "421dbfe6a1a32a70fe8ddb18677e5cb8",
+    "semantic_hash": "421dbfe6a1a32a70fe8ddb18677e5cb8"
+  },
+  "/home/stackie/DATN/bench/accuracy.sql": {
+    "mtime": 1779990489.301,
+    "ast_hash": "ce0724053a9bcc8b6cfff1c5fa62aea4",
+    "semantic_hash": "ce0724053a9bcc8b6cfff1c5fa62aea4"
+  },
+  "/home/stackie/DATN/bench/agg_k5k6.py": {
+    "mtime": 1780720211.5726686,
+    "ast_hash": "a8043de23e35c991bfe6f1ec18f1cda8",
+    "semantic_hash": "a8043de23e35c991bfe6f1ec18f1cda8"
+  },
+  "/home/stackie/DATN/bench/aggregate.py": {
+    "mtime": 1781325064.3726685,
+    "ast_hash": "d66b9efdfac5d21cf84c36a3bf4c99cc",
+    "semantic_hash": "d66b9efdfac5d21cf84c36a3bf4c99cc"
+  },
+  "/home/stackie/DATN/bench/baseline_snapshot.sh": {
+    "mtime": 1780126732.1546686,
+    "ast_hash": "40223d59d4de8afba26f890b54407330",
+    "semantic_hash": "40223d59d4de8afba26f890b54407330"
+  },
+  "/home/stackie/DATN/bench/bench_kafka.sh": {
+    "mtime": 1781325193.4846685,
+    "ast_hash": "aa6b9b68d116a1ce740c08064e59ec42",
+    "semantic_hash": "aa6b9b68d116a1ce740c08064e59ec42"
+  },
+  "/home/stackie/DATN/bench/bus_domain_analysis.py": {
+    "mtime": 1781235460.8506684,
+    "ast_hash": "c023f9ca024b5ce014d8f67543d8e39a",
+    "semantic_hash": "c023f9ca024b5ce014d8f67543d8e39a"
+  },
+  "/home/stackie/DATN/bench/check_rerun.sh": {
+    "mtime": 1781019382.7556686,
+    "ast_hash": "beae886c2df6bc8f1cf0d2fb5a513cc7",
+    "semantic_hash": "beae886c2df6bc8f1cf0d2fb5a513cc7"
+  },
+  "/home/stackie/DATN/bench/compute_metrics.py": {
+    "mtime": 1781325064.3786685,
+    "ast_hash": "ec6126fac0997752f4155c52072922cc",
+    "semantic_hash": "ec6126fac0997752f4155c52072922cc"
+  },
+  "/home/stackie/DATN/bench/dask_sweep.sh": {
+    "mtime": 1781325064.4596686,
+    "ast_hash": "0e352f379b1c1ee7e201c79b5da962c1",
+    "semantic_hash": "0e352f379b1c1ee7e201c79b5da962c1"
+  },
+  "/home/stackie/DATN/bench/extract_day_sorted.py": {
+    "mtime": 1781262983.5836685,
+    "ast_hash": "064cb108d1c15ee877aa5ba3f7be36d5",
+    "semantic_hash": "064cb108d1c15ee877aa5ba3f7be36d5"
+  },
+  "/home/stackie/DATN/bench/extract_medium_sorted.py": {
+    "mtime": 1781259190.8756685,
+    "ast_hash": "4591d8335c2785a31e6a3261f206266a",
+    "semantic_hash": "4591d8335c2785a31e6a3261f206266a"
+  },
+  "/home/stackie/DATN/bench/flink_gapfill.sh": {
+    "mtime": 1780722615.3116686,
+    "ast_hash": "b8ca361da51a725140890be67b05302a",
+    "semantic_hash": "b8ca361da51a725140890be67b05302a"
+  },
+  "/home/stackie/DATN/bench/load_infra_results.py": {
+    "mtime": 1781325064.3806686,
+    "ast_hash": "3569347962d37245ecb091bbfe213d37",
+    "semantic_hash": "3569347962d37245ecb091bbfe213d37"
+  },
+  "/home/stackie/DATN/bench/load_k7_k8.py": {
+    "mtime": 1781325064.3826685,
+    "ast_hash": "daed7db5dca1b1fb7f7b84ee12f40e9a",
+    "semantic_hash": "daed7db5dca1b1fb7f7b84ee12f40e9a"
+  },
+  "/home/stackie/DATN/bench/node_sampler.py": {
+    "mtime": 1781325193.4976685,
+    "ast_hash": "283ab4211cad16c54c9d51b24eeb5814",
+    "semantic_hash": "283ab4211cad16c54c9d51b24eeb5814"
+  },
+  "/home/stackie/DATN/bench/oracle_build.py": {
+    "mtime": 1781325064.3866684,
+    "ast_hash": "5209353001effd6672b8bac3946097c7",
+    "semantic_hash": "5209353001effd6672b8bac3946097c7"
+  },
+  "/home/stackie/DATN/bench/rerun_clean.sh": {
+    "mtime": 1781019137.5636685,
+    "ast_hash": "96d0fddcc9c1ed0c7913574fc5e44860",
+    "semantic_hash": "96d0fddcc9c1ed0c7913574fc5e44860"
+  },
+  "/home/stackie/DATN/bench/run.sh": {
+    "mtime": 1781325193.5046685,
+    "ast_hash": "d2fef5fa51687287ba962a36d74f14e0",
+    "semantic_hash": "d2fef5fa51687287ba962a36d74f14e0"
+  },
+  "/home/stackie/DATN/bench/run_doris_sweep.sh": {
+    "mtime": 1780149665.0926685,
+    "ast_hash": "d0d0ddee12404e662291e7aab94a746b",
+    "semantic_hash": "d0d0ddee12404e662291e7aab94a746b"
+  },
+  "/home/stackie/DATN/bench/run_k7_partitions.sh": {
+    "mtime": 1780150165.7186685,
+    "ast_hash": "c391297b97dc18fe856ce3a3ba663599",
+    "semantic_hash": "c391297b97dc18fe856ce3a3ba663599"
+  },
+  "/home/stackie/DATN/bench/run_k8_broker_kill.sh": {
+    "mtime": 1780150229.9136686,
+    "ast_hash": "b05e9dfd267c227432c2b4cb6d01926d",
+    "semantic_hash": "b05e9dfd267c227432c2b4cb6d01926d"
+  },
+  "/home/stackie/DATN/bench/sample_resources.py": {
+    "mtime": 1781325193.5076685,
+    "ast_hash": "24a149521702d302451a922a55d5814c",
+    "semantic_hash": "24a149521702d302451a922a55d5814c"
+  },
+  "/home/stackie/DATN/bench/viz_doris.py": {
+    "mtime": 1780149869.1566684,
+    "ast_hash": "75d0461c940306cc2c26d5313118911a",
+    "semantic_hash": "75d0461c940306cc2c26d5313118911a"
+  },
+  "/home/stackie/DATN/bench/viz_infra.py": {
+    "mtime": 1780149135.6696684,
+    "ast_hash": "94def0d5078adf4d87bac26714a9e367",
+    "semantic_hash": "94def0d5078adf4d87bac26714a9e367"
+  },
+  "/home/stackie/DATN/bench/viz_k7_k8.py": {
+    "mtime": 1780150685.2276685,
+    "ast_hash": "c240c072917cd8e740a59d34eb339d74",
+    "semantic_hash": "c240c072917cd8e740a59d34eb339d74"
+  },
+  "/home/stackie/DATN/bench/viz_s6.py": {
+    "mtime": 1780158594.6046686,
+    "ast_hash": "9cb531e74c6a37ebf14817b4229f4093",
+    "semantic_hash": "9cb531e74c6a37ebf14817b4229f4093"
+  },
+  "/home/stackie/DATN/bench/viz_state_mb.py": {
+    "mtime": 1781233256.4096684,
+    "ast_hash": "4b2b1d3ff660714380d3cf26d4eecfa4",
+    "semantic_hash": "4b2b1d3ff660714380d3cf26d4eecfa4"
+  },
+  "/home/stackie/DATN/bench/viz_thesis.py": {
+    "mtime": 1781233937.8846686,
+    "ast_hash": "29007bb712aae0cc34588f4f73c43d25",
+    "semantic_hash": "29007bb712aae0cc34588f4f73c43d25"
+  },
+  "/home/stackie/DATN/bm_kafka_spark/bench_doris.py": {
+    "mtime": 1780149645.0706685,
+    "ast_hash": "ae67761d4bd5ca88ca1db06f904f2ea0",
+    "semantic_hash": "ae67761d4bd5ca88ca1db06f904f2ea0"
+  },
+  "/home/stackie/DATN/bm_kafka_spark/bench_kafka.py": {
+    "mtime": 1781325064.4046686,
+    "ast_hash": "a8eaa30ca4dfcdd7bfd14144e221a876",
+    "semantic_hash": "a8eaa30ca4dfcdd7bfd14144e221a876"
+  },
+  "/home/stackie/DATN/bm_kafka_spark/bench_spark.py": {
+    "mtime": 1781325064.4126685,
+    "ast_hash": "8ff350ea9442352a1ffad8b7e1fda935",
+    "semantic_hash": "8ff350ea9442352a1ffad8b7e1fda935"
+  },
+  "/home/stackie/DATN/bm_kafka_spark/export_to_csv.py": {
+    "mtime": 1781325064.4156685,
+    "ast_hash": "5249e4baa75b5fa0087c1136a99e2f1a",
+    "semantic_hash": "5249e4baa75b5fa0087c1136a99e2f1a"
+  },
+  "/home/stackie/DATN/bm_kafka_spark/run_thesis.sh": {
+    "mtime": 1781325193.5356686,
+    "ast_hash": "2f7aa10d24de50b6ee4e2940ca90a4c0",
+    "semantic_hash": "2f7aa10d24de50b6ee4e2940ca90a4c0"
+  },
+  "/home/stackie/DATN/bm_kafka_spark/run_thesis_kafka_realistic.sh": {
+    "mtime": 1779634264.406,
+    "ast_hash": "5e9a9469ee12ffcc6b4255708ef66951",
+    "semantic_hash": "5e9a9469ee12ffcc6b4255708ef66951"
+  },
+  "/home/stackie/DATN/bm_kafka_spark/run_thesis_spark.sh": {
+    "mtime": 1781325193.5376685,
+    "ast_hash": "7f755fd57d231f26707e80a980ee9427",
+    "semantic_hash": "7f755fd57d231f26707e80a980ee9427"
+  },
+  "/home/stackie/DATN/bm_kafka_spark/run_thesis_spark_t1s.sh": {
+    "mtime": 1779638413.15,
+    "ast_hash": "667860d6062d15d2bb2a24a85ddd53d8",
+    "semantic_hash": "667860d6062d15d2bb2a24a85ddd53d8"
+  },
+  "/home/stackie/DATN/bm_kafka_spark/smoke_test.py": {
+    "mtime": 1781325064.4186685,
+    "ast_hash": "238c588e8452d3677c43f006c04585b6",
+    "semantic_hash": "238c588e8452d3677c43f006c04585b6"
+  },
+  "/home/stackie/DATN/bm_kafka_spark/viz_results.py": {
+    "mtime": 1779638464.78,
+    "ast_hash": "193b581fa1fc5e693cdeab12933e55a4",
+    "semantic_hash": "193b581fa1fc5e693cdeab12933e55a4"
+  },
+  "/home/stackie/DATN/cluster/check_infection.sh": {
+    "mtime": 1781323224.1126685,
+    "ast_hash": "318974a91129b9b8daec0ec21f18ed59",
+    "semantic_hash": "318974a91129b9b8daec0ec21f18ed59"
+  },
+  "/home/stackie/DATN/cluster/grafana_bus_domain_dashboard.json": {
+    "mtime": 1781235794.4726686,
+    "ast_hash": "b1a65d95c30f08c72b6c1794c50d87ff",
+    "semantic_hash": "b1a65d95c30f08c72b6c1794c50d87ff"
+  },
+  "/home/stackie/DATN/cluster/grafana_realtime_dashboard.json": {
+    "mtime": 1781254893.3326685,
+    "ast_hash": "eea43c0001a67886f1924e26188fea24",
+    "semantic_hash": "eea43c0001a67886f1924e26188fea24"
+  },
+  "/home/stackie/DATN/cluster/live_demo.sh": {
+    "mtime": 1781325098.2946684,
+    "ast_hash": "6dcbacb21f2dd5fcf3789dac7ce9c836",
+    "semantic_hash": "6dcbacb21f2dd5fcf3789dac7ce9c836"
+  },
+  "/home/stackie/DATN/cost/compute_costs.py": {
+    "mtime": 1780408781.7746685,
+    "ast_hash": "be6867c2a92345bd4f67d5278ab55350",
+    "semantic_hash": "be6867c2a92345bd4f67d5278ab55350"
+  },
+  "/home/stackie/DATN/cost/ddl_cost_results.sql": {
+    "mtime": 1780327338.0046685,
+    "ast_hash": "8403f8f17384b8363ace75edd39c5d9e",
+    "semantic_hash": "8403f8f17384b8363ace75edd39c5d9e"
+  },
+  "/home/stackie/DATN/cost/viz_cost_per_event.py": {
+    "mtime": 1781234071.3836684,
+    "ast_hash": "91f32ed2d83eef14291be57c28d2dba0",
+    "semantic_hash": "91f32ed2d83eef14291be57c28d2dba0"
+  },
+  "/home/stackie/DATN/cost/viz_pareto.py": {
+    "mtime": 1780412420.4606686,
+    "ast_hash": "4c6bcb77591feb82be1a08a678b81c3c",
+    "semantic_hash": "4c6bcb77591feb82be1a08a678b81c3c"
+  },
+  "/home/stackie/DATN/cost/viz_projection.py": {
+    "mtime": 1780412380.6016686,
+    "ast_hash": "daa43c6dd7bcf3bba17616929749a651",
+    "semantic_hash": "daa43c6dd7bcf3bba17616929749a651"
+  },
+  "/home/stackie/DATN/cost/viz_sketch_roi.py": {
+    "mtime": 1780412371.4086685,
+    "ast_hash": "b341e2620b2bd30bc09de7f30bcb659e",
+    "semantic_hash": "b341e2620b2bd30bc09de7f30bcb659e"
+  },
+  "/home/stackie/DATN/dashboard/live_app.py": {
+    "mtime": 1781261947.2586684,
+    "ast_hash": "a7547a12d383e301c8e076129da16176",
+    "semantic_hash": "a7547a12d383e301c8e076129da16176"
+  },
+  "/home/stackie/DATN/doris/create_tables.sql": {
+    "mtime": 1778943980.8,
+    "ast_hash": "ce01ed95637d12ccc38e7d15de9b1491",
+    "semantic_hash": "ce01ed95637d12ccc38e7d15de9b1491"
+  },
+  "/home/stackie/DATN/engines/__init__.py": {
+    "mtime": 1781325003.5556686,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "/home/stackie/DATN/engines/dask/topk.py": {
+    "mtime": 1781325064.4416685,
+    "ast_hash": "5b3669db9e6cbfc2477d534aa556ef14",
+    "semantic_hash": "5b3669db9e6cbfc2477d534aa556ef14"
+  },
+  "/home/stackie/DATN/engines/flink/__init__.py": {
+    "mtime": 1778943985.368,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "/home/stackie/DATN/engines/flink/java/NumTest.java": {
+    "mtime": 1780452473.9866686,
+    "ast_hash": "5b520c93241a09c142a7a6f6576aaa3d",
+    "semantic_hash": "5b520c93241a09c142a7a6f6576aaa3d"
+  },
+  "/home/stackie/DATN/engines/flink/java/topk/Sketches.java": {
+    "mtime": 1780451629.3276684,
+    "ast_hash": "3b62198cee97f3e1d93e8d56a3a079c0",
+    "semantic_hash": "3b62198cee97f3e1d93e8d56a3a079c0"
+  },
+  "/home/stackie/DATN/engines/flink/java/topk/TopKJob.java": {
+    "mtime": 1780460772.6396685,
+    "ast_hash": "85b3cee11c67b5db5969ee2646a324e6",
+    "semantic_hash": "85b3cee11c67b5db5969ee2646a324e6"
+  },
+  "/home/stackie/DATN/engines/flink/topk.py": {
+    "mtime": 1781325064.4456685,
+    "ast_hash": "5bcff8e7c5608115b1fd80308a0a910a",
+    "semantic_hash": "5bcff8e7c5608115b1fd80308a0a910a"
+  },
+  "/home/stackie/DATN/engines/oracle/__init__.py": {
+    "mtime": 1778943983.641,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "/home/stackie/DATN/engines/oracle/generate_oracle.py": {
+    "mtime": 1781325193.5606685,
+    "ast_hash": "91670ff13377a78f555b56d98f342ce7",
+    "semantic_hash": "91670ff13377a78f555b56d98f342ce7"
+  },
+  "/home/stackie/DATN/engines/producer/__init__.py": {
+    "mtime": 1778943983.197,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "/home/stackie/DATN/engines/producer/producer.py": {
+    "mtime": 1781325098.2966685,
+    "ast_hash": "e79d86cea321c6f907e5020aee546a01",
+    "semantic_hash": "e79d86cea321c6f907e5020aee546a01"
+  },
+  "/home/stackie/DATN/engines/python/__init__.py": {
+    "mtime": 1778943984.039,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "/home/stackie/DATN/engines/python/topk.py": {
+    "mtime": 1781325193.5666685,
+    "ast_hash": "b2eaa79e7b671b0f3447aaa569ed9f37",
+    "semantic_hash": "b2eaa79e7b671b0f3447aaa569ed9f37"
+  },
+  "/home/stackie/DATN/engines/spark/__init__.py": {
+    "mtime": 1778943985.215,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "/home/stackie/DATN/engines/spark/live_demo.py": {
+    "mtime": 1781325130.6026685,
+    "ast_hash": "81e923b783f91b5d8d134543827e2cad",
+    "semantic_hash": "81e923b783f91b5d8d134543827e2cad"
+  },
+  "/home/stackie/DATN/engines/spark/topk.py": {
+    "mtime": 1781325109.0066686,
+    "ast_hash": "1c1fc291a94e516a9846be4d99c380c7",
+    "semantic_hash": "1c1fc291a94e516a9846be4d99c380c7"
+  },
+  "/home/stackie/DATN/ingest/debug_s3.py": {
+    "mtime": 1778054548.959,
+    "ast_hash": "ffc72650765f9f4d85e1d986c64fb0b8",
+    "semantic_hash": "ffc72650765f9f4d85e1d986c64fb0b8"
+  },
+  "/home/stackie/DATN/ingest/duckdb_s3.py": {
+    "mtime": 1778142999.966,
+    "ast_hash": "f3ad02974db60548ee6e21b8d16dcc9a",
+    "semantic_hash": "f3ad02974db60548ee6e21b8d16dcc9a"
+  },
+  "/home/stackie/DATN/ingest/to_use.py": {
+    "mtime": 1781325064.4586685,
+    "ast_hash": "1d6e2b46de8035ccfca921a8f19da036",
+    "semantic_hash": "1d6e2b46de8035ccfca921a8f19da036"
+  },
+  "/home/stackie/DATN/ingest/upload_to_s3.py": {
+    "mtime": 1778072211.235,
+    "ast_hash": "5e12c6450bf30e4797980b503bf4ae46",
+    "semantic_hash": "5e12c6450bf30e4797980b503bf4ae46"
+  },
+  "/home/stackie/DATN/src/stackie/__init__.py": {
+    "mtime": 1781324970.4386685,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "/home/stackie/DATN/src/stackie/common.py": {
+    "mtime": 1780150243.9336686,
+    "ast_hash": "89464616130b21675f59d3c1a5d93732",
+    "semantic_hash": "89464616130b21675f59d3c1a5d93732"
+  },
+  "/home/stackie/DATN/src/stackie/sketches/__init__.py": {
+    "mtime": 1778943968.445,
+    "ast_hash": "9d84b407270a2f6b862df1bff3ddab1b",
+    "semantic_hash": "9d84b407270a2f6b862df1bff3ddab1b"
+  },
+  "/home/stackie/DATN/src/stackie/sketches/count_min.py": {
+    "mtime": 1778943942.857,
+    "ast_hash": "542385293b8faf83dc3dee78f201f1a8",
+    "semantic_hash": "542385293b8faf83dc3dee78f201f1a8"
+  },
+  "/home/stackie/DATN/src/stackie/sketches/exact.py": {
+    "mtime": 1778943962.766,
+    "ast_hash": "e92072268586c13dbd9153b2b63bbbdf",
+    "semantic_hash": "e92072268586c13dbd9153b2b63bbbdf"
+  },
+  "/home/stackie/DATN/src/stackie/sketches/lossy_counting.py": {
+    "mtime": 1778943954.484,
+    "ast_hash": "52e49c07fc4cb378d9406b7ad5a2b1c2",
+    "semantic_hash": "52e49c07fc4cb378d9406b7ad5a2b1c2"
+  },
+  "/home/stackie/DATN/src/stackie/sketches/misra_gries.py": {
+    "mtime": 1778943928.329,
+    "ast_hash": "1252c591f29ba10d9fe1411b07055f6b",
+    "semantic_hash": "1252c591f29ba10d9fe1411b07055f6b"
+  },
+  "/home/stackie/DATN/src/stackie/sketches/space_saving.py": {
+    "mtime": 1778943919.937,
+    "ast_hash": "1a3c2c04c110085cc7c7ccca8428be84",
+    "semantic_hash": "1a3c2c04c110085cc7c7ccca8428be84"
+  },
+  "/home/stackie/DATN/src/stackie/ufms_pb2.py": {
+    "mtime": 1778063772.01,
+    "ast_hash": "ef4f4eb5c55edc0e505f162a9167d1b6",
+    "semantic_hash": "ef4f4eb5c55edc0e505f162a9167d1b6"
+  },
+  "/home/stackie/DATN/src/stackie/utils.py": {
+    "mtime": 1778332541.384,
+    "ast_hash": "b40fa1dcc861d7eaedc452cbecb89d53",
+    "semantic_hash": "b40fa1dcc861d7eaedc452cbecb89d53"
+  },
+  "/home/stackie/DATN/start-jupyter.sh": {
+    "mtime": 1777991893.057,
+    "ast_hash": "c05dd5c702068ed9df96596246deb89d",
+    "semantic_hash": "c05dd5c702068ed9df96596246deb89d"
+  },
+  "/home/stackie/DATN/thesis_report/hcmut-thesis.cls": {
+    "mtime": 1779988187.138,
+    "ast_hash": "0333093450a814cb96ca0c23f9ade84f",
+    "semantic_hash": "0333093450a814cb96ca0c23f9ade84f"
+  },
+  "/home/stackie/DATN/tpcds/bench/parity_audit.py": {
+    "mtime": 1780289046.5276685,
+    "ast_hash": "6c5fccc9b026ed75cc2111251e1a78b1",
+    "semantic_hash": "6c5fccc9b026ed75cc2111251e1a78b1"
+  },
+  "/home/stackie/DATN/tpcds/bench/smoke.py": {
+    "mtime": 1780291251.9046686,
+    "ast_hash": "60f7438dc595783a250189605d0bf5ee",
+    "semantic_hash": "60f7438dc595783a250189605d0bf5ee"
+  },
+  "/home/stackie/DATN/tpcds/ddl/clickhouse/schema.sql": {
+    "mtime": 1780290560.1836686,
+    "ast_hash": "991f3aac8f68eb876ec808f55c09dffa",
+    "semantic_hash": "991f3aac8f68eb876ec808f55c09dffa"
+  },
+  "/home/stackie/DATN/tpcds/ddl/doris/schema.sql": {
+    "mtime": 1780290517.2126684,
+    "ast_hash": "02b8ce4343b9125130d2921179c60d63",
+    "semantic_hash": "02b8ce4343b9125130d2921179c60d63"
+  },
+  "/home/stackie/DATN/tpcds/ddl/spark_iceberg/schema.sql": {
+    "mtime": 1780290311.4896686,
+    "ast_hash": "2d733a68de57f09008bdccd6b3d85616",
+    "semantic_hash": "2d733a68de57f09008bdccd6b3d85616"
+  },
+  "/home/stackie/DATN/tpcds/ddl/spark_iceberg/schema_qualified.sql": {
+    "mtime": 1780291296.7426686,
+    "ast_hash": "1861fe0f18439dfbeb698fef149d5900",
+    "semantic_hash": "1861fe0f18439dfbeb698fef149d5900"
+  },
+  "/home/stackie/DATN/tpcds/prep/load_clickhouse.py": {
+    "mtime": 1780292139.6846685,
+    "ast_hash": "5bcd947a69ea3f56cebe6c899f630b84",
+    "semantic_hash": "5bcd947a69ea3f56cebe6c899f630b84"
+  },
+  "/home/stackie/DATN/tpcds/prep/load_doris.py": {
+    "mtime": 1780291759.1526685,
+    "ast_hash": "401df2d501c7c098452f17cb57a5b074",
+    "semantic_hash": "401df2d501c7c098452f17cb57a5b074"
+  },
+  "/home/stackie/DATN/tpcds/prep/load_iceberg.py": {
+    "mtime": 1780298108.3076684,
+    "ast_hash": "300d3c45cfc54cb3ce0ada1bc04195a6",
+    "semantic_hash": "300d3c45cfc54cb3ce0ada1bc04195a6"
+  },
+  "/home/stackie/DATN/tpcds/prep/load_iceberg_mini.py": {
+    "mtime": 1780298101.4076686,
+    "ast_hash": "3affc94fb446553739b1e9d0df80a2e5",
+    "semantic_hash": "3affc94fb446553739b1e9d0df80a2e5"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q1.sql": {
+    "mtime": 1780289012.9756684,
+    "ast_hash": "d0af58a730f8d6460449b5f04771170f",
+    "semantic_hash": "d0af58a730f8d6460449b5f04771170f"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q10.sql": {
+    "mtime": 1780289012.9756684,
+    "ast_hash": "c4a4c95143210673ea7c9d48ff04daf6",
+    "semantic_hash": "c4a4c95143210673ea7c9d48ff04daf6"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q10a.sql": {
+    "mtime": 1780289139.2496686,
+    "ast_hash": "c4a4c95143210673ea7c9d48ff04daf6",
+    "semantic_hash": "c4a4c95143210673ea7c9d48ff04daf6"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q11.sql": {
+    "mtime": 1780289012.9756684,
+    "ast_hash": "f18d7145d525ceb4eae94b58e70c5e43",
+    "semantic_hash": "f18d7145d525ceb4eae94b58e70c5e43"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q12.sql": {
+    "mtime": 1780289012.9756684,
+    "ast_hash": "49ada86acedfcbd8d18c323a333e0be5",
+    "semantic_hash": "49ada86acedfcbd8d18c323a333e0be5"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q13.sql": {
+    "mtime": 1780289012.9766686,
+    "ast_hash": "c8cdc72d3265cdeefae740b74daa26a6",
+    "semantic_hash": "c8cdc72d3265cdeefae740b74daa26a6"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q14.sql": {
+    "mtime": 1780289012.9766686,
+    "ast_hash": "dfa8eae33da75f05062c3ce5aa332896",
+    "semantic_hash": "dfa8eae33da75f05062c3ce5aa332896"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q14a.sql": {
+    "mtime": 1780289139.2486684,
+    "ast_hash": "dfa8eae33da75f05062c3ce5aa332896",
+    "semantic_hash": "dfa8eae33da75f05062c3ce5aa332896"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q15.sql": {
+    "mtime": 1780289012.9766686,
+    "ast_hash": "f4707954e0e217ef9e3402f3be164f4e",
+    "semantic_hash": "f4707954e0e217ef9e3402f3be164f4e"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q16.sql": {
+    "mtime": 1780289012.9766686,
+    "ast_hash": "8233a14371726d79bfc1de4a05029fc0",
+    "semantic_hash": "8233a14371726d79bfc1de4a05029fc0"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q17.sql": {
+    "mtime": 1780289012.9766686,
+    "ast_hash": "0630d7ae0c8544bfb2ffda5318849bdc",
+    "semantic_hash": "0630d7ae0c8544bfb2ffda5318849bdc"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q18.sql": {
+    "mtime": 1780289012.9766686,
+    "ast_hash": "a446d33743ab52a5fdcfbc1df5770fa6",
+    "semantic_hash": "a446d33743ab52a5fdcfbc1df5770fa6"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q18a.sql": {
+    "mtime": 1780289139.2486684,
+    "ast_hash": "a446d33743ab52a5fdcfbc1df5770fa6",
+    "semantic_hash": "a446d33743ab52a5fdcfbc1df5770fa6"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q19.sql": {
+    "mtime": 1780289012.9766686,
+    "ast_hash": "716ee8506a6f2f2d30b6e9349922e633",
+    "semantic_hash": "716ee8506a6f2f2d30b6e9349922e633"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q2.sql": {
+    "mtime": 1780289012.9766686,
+    "ast_hash": "d3d2eaa58d3a1a9a37ac1bf4c164272e",
+    "semantic_hash": "d3d2eaa58d3a1a9a37ac1bf4c164272e"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q20.sql": {
+    "mtime": 1780289012.9776685,
+    "ast_hash": "6eff20d9248dd15e3ac9357c80e13546",
+    "semantic_hash": "6eff20d9248dd15e3ac9357c80e13546"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q21.sql": {
+    "mtime": 1780289012.9776685,
+    "ast_hash": "f7f4736d8238543990768713c3003a69",
+    "semantic_hash": "f7f4736d8238543990768713c3003a69"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q22.sql": {
+    "mtime": 1780289012.9776685,
+    "ast_hash": "9f3ebc4a20b3d62e6dfa5bafed73800e",
+    "semantic_hash": "9f3ebc4a20b3d62e6dfa5bafed73800e"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q22a.sql": {
+    "mtime": 1780289139.2486684,
+    "ast_hash": "9f3ebc4a20b3d62e6dfa5bafed73800e",
+    "semantic_hash": "9f3ebc4a20b3d62e6dfa5bafed73800e"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q23.sql": {
+    "mtime": 1780289012.9776685,
+    "ast_hash": "7ea61db10381b0bf142d01ff0029d7a9",
+    "semantic_hash": "7ea61db10381b0bf142d01ff0029d7a9"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q23a.sql": {
+    "mtime": 1780289139.2486684,
+    "ast_hash": "7ea61db10381b0bf142d01ff0029d7a9",
+    "semantic_hash": "7ea61db10381b0bf142d01ff0029d7a9"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q24.sql": {
+    "mtime": 1780289012.9776685,
+    "ast_hash": "8b632b8aebadb7f75b2a262ebe7d5d21",
+    "semantic_hash": "8b632b8aebadb7f75b2a262ebe7d5d21"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q24a.sql": {
+    "mtime": 1780289139.2496686,
+    "ast_hash": "8b632b8aebadb7f75b2a262ebe7d5d21",
+    "semantic_hash": "8b632b8aebadb7f75b2a262ebe7d5d21"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q25.sql": {
+    "mtime": 1780289012.9776685,
+    "ast_hash": "e7a8b30f4dd8bfc6b21eb2047897fc01",
+    "semantic_hash": "e7a8b30f4dd8bfc6b21eb2047897fc01"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q26.sql": {
+    "mtime": 1780289012.9786685,
+    "ast_hash": "d97f79bc4201efc022b1d1463da2c7b6",
+    "semantic_hash": "d97f79bc4201efc022b1d1463da2c7b6"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q27.sql": {
+    "mtime": 1780289012.9786685,
+    "ast_hash": "f9a953543391f5b99a5308603fc086ab",
+    "semantic_hash": "f9a953543391f5b99a5308603fc086ab"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q27a.sql": {
+    "mtime": 1780289139.2486684,
+    "ast_hash": "f9a953543391f5b99a5308603fc086ab",
+    "semantic_hash": "f9a953543391f5b99a5308603fc086ab"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q28.sql": {
+    "mtime": 1780289012.9786685,
+    "ast_hash": "cd80fca4fef753497edee8a9eb2bbc2a",
+    "semantic_hash": "cd80fca4fef753497edee8a9eb2bbc2a"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q29.sql": {
+    "mtime": 1780289012.9786685,
+    "ast_hash": "7f771e5859e303eaf25a2001378e1284",
+    "semantic_hash": "7f771e5859e303eaf25a2001378e1284"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q3.sql": {
+    "mtime": 1780289012.9786685,
+    "ast_hash": "6d40ed14fa276ed35877402c89385230",
+    "semantic_hash": "6d40ed14fa276ed35877402c89385230"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q30.sql": {
+    "mtime": 1780289012.9786685,
+    "ast_hash": "5e90308c3ce6e6898cd1672802e33ef7",
+    "semantic_hash": "5e90308c3ce6e6898cd1672802e33ef7"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q31.sql": {
+    "mtime": 1780289012.9786685,
+    "ast_hash": "fdb498f159eaa8a97f7ad15d81336fa7",
+    "semantic_hash": "fdb498f159eaa8a97f7ad15d81336fa7"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q32.sql": {
+    "mtime": 1780289012.9786685,
+    "ast_hash": "b5a8c1eae3cc206698619ab90f6d3cc6",
+    "semantic_hash": "b5a8c1eae3cc206698619ab90f6d3cc6"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q33.sql": {
+    "mtime": 1780289012.9796686,
+    "ast_hash": "81855972fc1a9a54072fdf28cadfab4d",
+    "semantic_hash": "81855972fc1a9a54072fdf28cadfab4d"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q34.sql": {
+    "mtime": 1780289012.9796686,
+    "ast_hash": "d19c5ec48d78faa572123e0fc3ce0562",
+    "semantic_hash": "d19c5ec48d78faa572123e0fc3ce0562"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q35.sql": {
+    "mtime": 1780289012.9796686,
+    "ast_hash": "8683cc829ac9a103108d844930f33a7d",
+    "semantic_hash": "8683cc829ac9a103108d844930f33a7d"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q35a.sql": {
+    "mtime": 1780289139.2476685,
+    "ast_hash": "8683cc829ac9a103108d844930f33a7d",
+    "semantic_hash": "8683cc829ac9a103108d844930f33a7d"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q36.sql": {
+    "mtime": 1780289012.9796686,
+    "ast_hash": "4979324f0144bb75590fcc9bc37d485e",
+    "semantic_hash": "4979324f0144bb75590fcc9bc37d485e"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q36a.sql": {
+    "mtime": 1780289139.2506685,
+    "ast_hash": "4979324f0144bb75590fcc9bc37d485e",
+    "semantic_hash": "4979324f0144bb75590fcc9bc37d485e"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q37.sql": {
+    "mtime": 1780289012.9796686,
+    "ast_hash": "62f1f6c9c5f25a0d097238ed68d16fca",
+    "semantic_hash": "62f1f6c9c5f25a0d097238ed68d16fca"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q38.sql": {
+    "mtime": 1780289012.9796686,
+    "ast_hash": "3979b8e7604a811973dfcba9f3886e85",
+    "semantic_hash": "3979b8e7604a811973dfcba9f3886e85"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q39.sql": {
+    "mtime": 1780289012.9796686,
+    "ast_hash": "a971540d6e3a779d62e7b683ecb981a0",
+    "semantic_hash": "a971540d6e3a779d62e7b683ecb981a0"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q39a.sql": {
+    "mtime": 1780289139.2496686,
+    "ast_hash": "a971540d6e3a779d62e7b683ecb981a0",
+    "semantic_hash": "a971540d6e3a779d62e7b683ecb981a0"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q4.sql": {
+    "mtime": 1780289012.9796686,
+    "ast_hash": "225ac96418cf02ea9b339cdf885b11c8",
+    "semantic_hash": "225ac96418cf02ea9b339cdf885b11c8"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q40.sql": {
+    "mtime": 1780289012.9806685,
+    "ast_hash": "8dd2127a0e297a5eda2cc74d1e1ff513",
+    "semantic_hash": "8dd2127a0e297a5eda2cc74d1e1ff513"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q41.sql": {
+    "mtime": 1780289012.9806685,
+    "ast_hash": "2a7ba6a374ce5ed893efb54ddf753988",
+    "semantic_hash": "2a7ba6a374ce5ed893efb54ddf753988"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q42.sql": {
+    "mtime": 1780289012.9806685,
+    "ast_hash": "6933d249863bca24f2d41cc1b02d73ab",
+    "semantic_hash": "6933d249863bca24f2d41cc1b02d73ab"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q43.sql": {
+    "mtime": 1780289012.9806685,
+    "ast_hash": "52177cd500b83da00063d5d846af886c",
+    "semantic_hash": "52177cd500b83da00063d5d846af886c"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q44.sql": {
+    "mtime": 1780289012.9806685,
+    "ast_hash": "23cbaa3180f879f2cac69c9d2e599040",
+    "semantic_hash": "23cbaa3180f879f2cac69c9d2e599040"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q45.sql": {
+    "mtime": 1780289012.9806685,
+    "ast_hash": "1f74ee9229afad6d94c94e74e5776441",
+    "semantic_hash": "1f74ee9229afad6d94c94e74e5776441"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q46.sql": {
+    "mtime": 1780289012.9806685,
+    "ast_hash": "a0489ab1bb4e9f0557ab9b289b051311",
+    "semantic_hash": "a0489ab1bb4e9f0557ab9b289b051311"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q47.sql": {
+    "mtime": 1780289012.9806685,
+    "ast_hash": "6240e0e602b39862fca87dd305e810aa",
+    "semantic_hash": "6240e0e602b39862fca87dd305e810aa"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q48.sql": {
+    "mtime": 1780289012.9816685,
+    "ast_hash": "66b4de8cd0b8d3db9c436007b4803751",
+    "semantic_hash": "66b4de8cd0b8d3db9c436007b4803751"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q49.sql": {
+    "mtime": 1780289012.9816685,
+    "ast_hash": "d793650324b7bd2ecf453435ae6592aa",
+    "semantic_hash": "d793650324b7bd2ecf453435ae6592aa"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q5.sql": {
+    "mtime": 1780289012.9816685,
+    "ast_hash": "36734db3d50f6d4838606f42ffb98174",
+    "semantic_hash": "36734db3d50f6d4838606f42ffb98174"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q50.sql": {
+    "mtime": 1780289012.9816685,
+    "ast_hash": "faa6749be84de8217c01add46bd3d248",
+    "semantic_hash": "faa6749be84de8217c01add46bd3d248"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q51.sql": {
+    "mtime": 1780289012.9816685,
+    "ast_hash": "6b91178869373544859251ea12407e8b",
+    "semantic_hash": "6b91178869373544859251ea12407e8b"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q51a.sql": {
+    "mtime": 1780289139.2476685,
+    "ast_hash": "6b91178869373544859251ea12407e8b",
+    "semantic_hash": "6b91178869373544859251ea12407e8b"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q52.sql": {
+    "mtime": 1780289012.9816685,
+    "ast_hash": "73ac9c43a303a84b8c05034ae49d38c2",
+    "semantic_hash": "73ac9c43a303a84b8c05034ae49d38c2"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q53.sql": {
+    "mtime": 1780289012.9816685,
+    "ast_hash": "02fbc780403ff503fd16af0cd74cb70f",
+    "semantic_hash": "02fbc780403ff503fd16af0cd74cb70f"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q54.sql": {
+    "mtime": 1780289012.9816685,
+    "ast_hash": "ed2b7216c00c8f47dcdf69d134ea11d6",
+    "semantic_hash": "ed2b7216c00c8f47dcdf69d134ea11d6"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q55.sql": {
+    "mtime": 1780289012.9826686,
+    "ast_hash": "a76b49e23be9dc7746f8662b09e6bcfb",
+    "semantic_hash": "a76b49e23be9dc7746f8662b09e6bcfb"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q56.sql": {
+    "mtime": 1780289012.9826686,
+    "ast_hash": "d38ae9708be6a3ec2b7ba9ed7b875d8e",
+    "semantic_hash": "d38ae9708be6a3ec2b7ba9ed7b875d8e"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q57.sql": {
+    "mtime": 1780289012.9826686,
+    "ast_hash": "f179d1f02e97541b87b7651ba3bed704",
+    "semantic_hash": "f179d1f02e97541b87b7651ba3bed704"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q58.sql": {
+    "mtime": 1780289012.9826686,
+    "ast_hash": "e5e792c72fb24aab6c9099e7d0045aaf",
+    "semantic_hash": "e5e792c72fb24aab6c9099e7d0045aaf"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q59.sql": {
+    "mtime": 1780289012.9826686,
+    "ast_hash": "5299b7a7d4d21e062d95080cf50a5d5a",
+    "semantic_hash": "5299b7a7d4d21e062d95080cf50a5d5a"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q5a.sql": {
+    "mtime": 1780289139.2506685,
+    "ast_hash": "36734db3d50f6d4838606f42ffb98174",
+    "semantic_hash": "36734db3d50f6d4838606f42ffb98174"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q6.sql": {
+    "mtime": 1780289012.9826686,
+    "ast_hash": "15ee2a508d8dc0eed788ddb70cfcb4fe",
+    "semantic_hash": "15ee2a508d8dc0eed788ddb70cfcb4fe"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q60.sql": {
+    "mtime": 1780289012.9826686,
+    "ast_hash": "5101e8c8433842886edcb03926676771",
+    "semantic_hash": "5101e8c8433842886edcb03926676771"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q61.sql": {
+    "mtime": 1780289012.9826686,
+    "ast_hash": "c1a2dc4522207564309b3974c409fe13",
+    "semantic_hash": "c1a2dc4522207564309b3974c409fe13"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q62.sql": {
+    "mtime": 1780289012.9836686,
+    "ast_hash": "f1cccfaa996ea6ba44266ba4b031ecce",
+    "semantic_hash": "f1cccfaa996ea6ba44266ba4b031ecce"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q63.sql": {
+    "mtime": 1780289012.9836686,
+    "ast_hash": "f72d39b7543c6952fb533c46da236b79",
+    "semantic_hash": "f72d39b7543c6952fb533c46da236b79"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q64.sql": {
+    "mtime": 1780289012.9836686,
+    "ast_hash": "77c2702bd930b1d05fa1bf5f1d78ee44",
+    "semantic_hash": "77c2702bd930b1d05fa1bf5f1d78ee44"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q65.sql": {
+    "mtime": 1780289012.9836686,
+    "ast_hash": "625429569821da32449718f2b0403ef1",
+    "semantic_hash": "625429569821da32449718f2b0403ef1"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q66.sql": {
+    "mtime": 1780289012.9836686,
+    "ast_hash": "33ccae30527a1e7e084aba36c15cd52b",
+    "semantic_hash": "33ccae30527a1e7e084aba36c15cd52b"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q67.sql": {
+    "mtime": 1780289012.9836686,
+    "ast_hash": "2ffcc180bb6dcbfa1af788d7a358dd76",
+    "semantic_hash": "2ffcc180bb6dcbfa1af788d7a358dd76"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q67a.sql": {
+    "mtime": 1780289139.2476685,
+    "ast_hash": "2ffcc180bb6dcbfa1af788d7a358dd76",
+    "semantic_hash": "2ffcc180bb6dcbfa1af788d7a358dd76"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q68.sql": {
+    "mtime": 1780289012.9836686,
+    "ast_hash": "2b138a6f8d2b508e0240d2b7e7fb1489",
+    "semantic_hash": "2b138a6f8d2b508e0240d2b7e7fb1489"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q69.sql": {
+    "mtime": 1780289012.9846685,
+    "ast_hash": "a13e83034f87d2a8509e7f167fd38ac6",
+    "semantic_hash": "a13e83034f87d2a8509e7f167fd38ac6"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q7.sql": {
+    "mtime": 1780289012.9846685,
+    "ast_hash": "a7142c09d746034a2e33c1de6c58f2d7",
+    "semantic_hash": "a7142c09d746034a2e33c1de6c58f2d7"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q70.sql": {
+    "mtime": 1780289012.9846685,
+    "ast_hash": "e9bf34f10caf59954214c30e6c51a5b1",
+    "semantic_hash": "e9bf34f10caf59954214c30e6c51a5b1"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q70a.sql": {
+    "mtime": 1780289139.2476685,
+    "ast_hash": "e9bf34f10caf59954214c30e6c51a5b1",
+    "semantic_hash": "e9bf34f10caf59954214c30e6c51a5b1"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q71.sql": {
+    "mtime": 1780289012.9846685,
+    "ast_hash": "c65433c72ffc95d9b971205627d48373",
+    "semantic_hash": "c65433c72ffc95d9b971205627d48373"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q72.sql": {
+    "mtime": 1780289012.9846685,
+    "ast_hash": "4cc932733632adb5f2552f1a4fd38000",
+    "semantic_hash": "4cc932733632adb5f2552f1a4fd38000"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q73.sql": {
+    "mtime": 1780289012.9846685,
+    "ast_hash": "a1a19d7a9ca47464142365b3f8c07940",
+    "semantic_hash": "a1a19d7a9ca47464142365b3f8c07940"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q74.sql": {
+    "mtime": 1780289012.9846685,
+    "ast_hash": "cd573ac262a199d914cd6c0fc58e0043",
+    "semantic_hash": "cd573ac262a199d914cd6c0fc58e0043"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q75.sql": {
+    "mtime": 1780289012.9846685,
+    "ast_hash": "fa2fd76c0b022647cf615ecb0308c2c6",
+    "semantic_hash": "fa2fd76c0b022647cf615ecb0308c2c6"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q76.sql": {
+    "mtime": 1780289012.9856684,
+    "ast_hash": "1281debc36d17cc1e411fe55ba8ed7b3",
+    "semantic_hash": "1281debc36d17cc1e411fe55ba8ed7b3"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q77.sql": {
+    "mtime": 1780289012.9856684,
+    "ast_hash": "91288695a3497f5ec963b64651ddd646",
+    "semantic_hash": "91288695a3497f5ec963b64651ddd646"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q77a.sql": {
+    "mtime": 1780289139.2496686,
+    "ast_hash": "91288695a3497f5ec963b64651ddd646",
+    "semantic_hash": "91288695a3497f5ec963b64651ddd646"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q78.sql": {
+    "mtime": 1780289012.9856684,
+    "ast_hash": "8cd8bbd98b40e035281b3c950b630389",
+    "semantic_hash": "8cd8bbd98b40e035281b3c950b630389"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q79.sql": {
+    "mtime": 1780289012.9856684,
+    "ast_hash": "f0b4b8e8546934d8ca85724b7d026a27",
+    "semantic_hash": "f0b4b8e8546934d8ca85724b7d026a27"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q8.sql": {
+    "mtime": 1780289012.9856684,
+    "ast_hash": "2c8576ed8a3019a83633e7cc5f317c04",
+    "semantic_hash": "2c8576ed8a3019a83633e7cc5f317c04"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q80.sql": {
+    "mtime": 1780289012.9856684,
+    "ast_hash": "7bf874c6dd83345c34a83a30ef4f571e",
+    "semantic_hash": "7bf874c6dd83345c34a83a30ef4f571e"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q80a.sql": {
+    "mtime": 1780289139.2506685,
+    "ast_hash": "7bf874c6dd83345c34a83a30ef4f571e",
+    "semantic_hash": "7bf874c6dd83345c34a83a30ef4f571e"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q81.sql": {
+    "mtime": 1780289012.9856684,
+    "ast_hash": "27844f6eb20e782d1af2b54f55c6d052",
+    "semantic_hash": "27844f6eb20e782d1af2b54f55c6d052"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q82.sql": {
+    "mtime": 1780289012.9856684,
+    "ast_hash": "3f54b44084a7e22bfe8131de01fb0a6e",
+    "semantic_hash": "3f54b44084a7e22bfe8131de01fb0a6e"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q83.sql": {
+    "mtime": 1780289012.9866686,
+    "ast_hash": "2646e9fd1af2c93da54a4fffd324d7c9",
+    "semantic_hash": "2646e9fd1af2c93da54a4fffd324d7c9"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q84.sql": {
+    "mtime": 1780289012.9866686,
+    "ast_hash": "c25982ef445bebe4ebc114ccac7cd592",
+    "semantic_hash": "c25982ef445bebe4ebc114ccac7cd592"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q85.sql": {
+    "mtime": 1780289012.9866686,
+    "ast_hash": "8bb49b73f4bf95834e332b9f1eb2e27a",
+    "semantic_hash": "8bb49b73f4bf95834e332b9f1eb2e27a"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q86.sql": {
+    "mtime": 1780289012.9866686,
+    "ast_hash": "28b2e93dd2026e3babc4204b055a0367",
+    "semantic_hash": "28b2e93dd2026e3babc4204b055a0367"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q86a.sql": {
+    "mtime": 1780289139.2496686,
+    "ast_hash": "28b2e93dd2026e3babc4204b055a0367",
+    "semantic_hash": "28b2e93dd2026e3babc4204b055a0367"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q87.sql": {
+    "mtime": 1780289012.9866686,
+    "ast_hash": "8933175b460ee1f5b0781485127d3b3a",
+    "semantic_hash": "8933175b460ee1f5b0781485127d3b3a"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q88.sql": {
+    "mtime": 1780289012.9866686,
+    "ast_hash": "3da5dd1cfe206c4daeb5a483da612a1b",
+    "semantic_hash": "3da5dd1cfe206c4daeb5a483da612a1b"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q89.sql": {
+    "mtime": 1780289012.9866686,
+    "ast_hash": "6289de0f43d410adeb5470c17820c326",
+    "semantic_hash": "6289de0f43d410adeb5470c17820c326"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q9.sql": {
+    "mtime": 1780289012.9866686,
+    "ast_hash": "a72fe7345995528d2408384ffeaec1ba",
+    "semantic_hash": "a72fe7345995528d2408384ffeaec1ba"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q90.sql": {
+    "mtime": 1780289012.9876685,
+    "ast_hash": "34a18e2641ae6d8f34cff846ac786c95",
+    "semantic_hash": "34a18e2641ae6d8f34cff846ac786c95"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q91.sql": {
+    "mtime": 1780289012.9876685,
+    "ast_hash": "b137b9eab65db3f32012ef9a05d81c53",
+    "semantic_hash": "b137b9eab65db3f32012ef9a05d81c53"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q92.sql": {
+    "mtime": 1780289012.9876685,
+    "ast_hash": "22da1f3737357647ce8f6ebb2f786048",
+    "semantic_hash": "22da1f3737357647ce8f6ebb2f786048"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q93.sql": {
+    "mtime": 1780289012.9876685,
+    "ast_hash": "56c997540d1273b4ddd6a23155498795",
+    "semantic_hash": "56c997540d1273b4ddd6a23155498795"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q94.sql": {
+    "mtime": 1780289012.9876685,
+    "ast_hash": "ecb1714d1d52aba2ab5413829661fd10",
+    "semantic_hash": "ecb1714d1d52aba2ab5413829661fd10"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q95.sql": {
+    "mtime": 1780289012.9876685,
+    "ast_hash": "461e6383decf11501135fce76c602392",
+    "semantic_hash": "461e6383decf11501135fce76c602392"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q96.sql": {
+    "mtime": 1780289012.9876685,
+    "ast_hash": "d99f92aecb3d8478b66c2f3f7a114fc7",
+    "semantic_hash": "d99f92aecb3d8478b66c2f3f7a114fc7"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q97.sql": {
+    "mtime": 1780289012.9876685,
+    "ast_hash": "336e0d8ed51d869023a9ad865584a9b5",
+    "semantic_hash": "336e0d8ed51d869023a9ad865584a9b5"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q98.sql": {
+    "mtime": 1780289012.9886684,
+    "ast_hash": "e80b66f75386e5f0b10d8a52b8707e70",
+    "semantic_hash": "e80b66f75386e5f0b10d8a52b8707e70"
+  },
+  "/home/stackie/DATN/tpcds/queries/clickhouse/q99.sql": {
+    "mtime": 1780289012.9886684,
+    "ast_hash": "c63f53ce92b2726e12e6af6d58c3e215",
+    "semantic_hash": "c63f53ce92b2726e12e6af6d58c3e215"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q1.sql": {
+    "mtime": 1780289012.9616685,
+    "ast_hash": "0bf3f384bf81c06440f80fb0673e7425",
+    "semantic_hash": "0bf3f384bf81c06440f80fb0673e7425"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q10.sql": {
+    "mtime": 1780289012.9616685,
+    "ast_hash": "a8544b21b38c8931ccaa5c71c393a184",
+    "semantic_hash": "a8544b21b38c8931ccaa5c71c393a184"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q11.sql": {
+    "mtime": 1780289012.9616685,
+    "ast_hash": "b79cc115fb3c8334a536d5044862b753",
+    "semantic_hash": "b79cc115fb3c8334a536d5044862b753"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q12.sql": {
+    "mtime": 1780289012.9616685,
+    "ast_hash": "8d9b5416895ad8e98ecaaf5feabe5754",
+    "semantic_hash": "8d9b5416895ad8e98ecaaf5feabe5754"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q13.sql": {
+    "mtime": 1780289012.9616685,
+    "ast_hash": "b205cd91013ef985749ab541b7858c16",
+    "semantic_hash": "b205cd91013ef985749ab541b7858c16"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q14.sql": {
+    "mtime": 1780289012.9616685,
+    "ast_hash": "642726d8891eaa9dc9d4562ba8e19004",
+    "semantic_hash": "642726d8891eaa9dc9d4562ba8e19004"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q14a.sql": {
+    "mtime": 1780289012.9616685,
+    "ast_hash": "0967656545a2e301c64b95a73eb882f5",
+    "semantic_hash": "0967656545a2e301c64b95a73eb882f5"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q15.sql": {
+    "mtime": 1780289012.9626684,
+    "ast_hash": "be3b86408847a12c9f1b6598f001aede",
+    "semantic_hash": "be3b86408847a12c9f1b6598f001aede"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q16.sql": {
+    "mtime": 1780289012.9626684,
+    "ast_hash": "dff513ed920b4e25cc580e488f4fe1dc",
+    "semantic_hash": "dff513ed920b4e25cc580e488f4fe1dc"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q17.sql": {
+    "mtime": 1780289012.9626684,
+    "ast_hash": "35fa12e4738066b1a08864a58c12559c",
+    "semantic_hash": "35fa12e4738066b1a08864a58c12559c"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q18.sql": {
+    "mtime": 1780289012.9626684,
+    "ast_hash": "b25bb384655416ce97bdf47b7c1ac802",
+    "semantic_hash": "b25bb384655416ce97bdf47b7c1ac802"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q19.sql": {
+    "mtime": 1780289012.9626684,
+    "ast_hash": "0e9bcbd2d82d2e8f2b87cb601708730a",
+    "semantic_hash": "0e9bcbd2d82d2e8f2b87cb601708730a"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q2.sql": {
+    "mtime": 1780289012.9626684,
+    "ast_hash": "7ed370cbf05cca79ddd755720f3482f4",
+    "semantic_hash": "7ed370cbf05cca79ddd755720f3482f4"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q20.sql": {
+    "mtime": 1780289012.9636686,
+    "ast_hash": "8a5c66d13a16e7c60b6933e39d1b29ff",
+    "semantic_hash": "8a5c66d13a16e7c60b6933e39d1b29ff"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q21.sql": {
+    "mtime": 1780289012.9636686,
+    "ast_hash": "36daec9539026115071a952ea5ab8afe",
+    "semantic_hash": "36daec9539026115071a952ea5ab8afe"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q22.sql": {
+    "mtime": 1780289012.9636686,
+    "ast_hash": "a163f1ed942a1b5df956ff249ea83eb7",
+    "semantic_hash": "a163f1ed942a1b5df956ff249ea83eb7"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q23.sql": {
+    "mtime": 1780289012.9636686,
+    "ast_hash": "e35e13f7a7028d4ee0b2e399cfbb4a3f",
+    "semantic_hash": "e35e13f7a7028d4ee0b2e399cfbb4a3f"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q23a.sql": {
+    "mtime": 1780289012.9636686,
+    "ast_hash": "ea985875ea0aa66f3dd8c5440468fc20",
+    "semantic_hash": "ea985875ea0aa66f3dd8c5440468fc20"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q24.sql": {
+    "mtime": 1780289012.9636686,
+    "ast_hash": "65aedf9edfdf576cd56ea7fcdf9b7d27",
+    "semantic_hash": "65aedf9edfdf576cd56ea7fcdf9b7d27"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q24a.sql": {
+    "mtime": 1780289012.9636686,
+    "ast_hash": "a68f364eb90880030d70959a4ad849f5",
+    "semantic_hash": "a68f364eb90880030d70959a4ad849f5"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q25.sql": {
+    "mtime": 1780289012.9636686,
+    "ast_hash": "844b5ffd9808ab986ee5e3999bb1c21c",
+    "semantic_hash": "844b5ffd9808ab986ee5e3999bb1c21c"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q26.sql": {
+    "mtime": 1780289012.9646685,
+    "ast_hash": "55d1305b4bbc0177f4885569dd3ec2bc",
+    "semantic_hash": "55d1305b4bbc0177f4885569dd3ec2bc"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q27.sql": {
+    "mtime": 1780289012.9646685,
+    "ast_hash": "5810238e618aff545a1f2a05bb0b7d50",
+    "semantic_hash": "5810238e618aff545a1f2a05bb0b7d50"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q28.sql": {
+    "mtime": 1780289012.9646685,
+    "ast_hash": "b6ea1af2d31985e1eff41bfe6e1e8c6b",
+    "semantic_hash": "b6ea1af2d31985e1eff41bfe6e1e8c6b"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q29.sql": {
+    "mtime": 1780289012.9646685,
+    "ast_hash": "fe6b91d84a5ab31936fa1c1eca1bb8bf",
+    "semantic_hash": "fe6b91d84a5ab31936fa1c1eca1bb8bf"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q3.sql": {
+    "mtime": 1780289012.9646685,
+    "ast_hash": "3bf0fbdceefef132bf553822cad2754e",
+    "semantic_hash": "3bf0fbdceefef132bf553822cad2754e"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q30.sql": {
+    "mtime": 1780289012.9646685,
+    "ast_hash": "cdd06e8fe1a50574853ccb990964a225",
+    "semantic_hash": "cdd06e8fe1a50574853ccb990964a225"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q31.sql": {
+    "mtime": 1780289012.9646685,
+    "ast_hash": "db2fb014fb66edee002a5bc6b70e2fe7",
+    "semantic_hash": "db2fb014fb66edee002a5bc6b70e2fe7"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q32.sql": {
+    "mtime": 1780289012.9646685,
+    "ast_hash": "a5b20ba243abeee89498a07335aee94a",
+    "semantic_hash": "a5b20ba243abeee89498a07335aee94a"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q33.sql": {
+    "mtime": 1780289012.9656684,
+    "ast_hash": "bfffbb88fd150373f56dd807a399d0cc",
+    "semantic_hash": "bfffbb88fd150373f56dd807a399d0cc"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q34.sql": {
+    "mtime": 1780289012.9656684,
+    "ast_hash": "3cb726cf2ce788cc8b7b0ce91fd0dab4",
+    "semantic_hash": "3cb726cf2ce788cc8b7b0ce91fd0dab4"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q35.sql": {
+    "mtime": 1780289012.9656684,
+    "ast_hash": "f6d5d87c4c27044ed5f9bc9b09dfa1a0",
+    "semantic_hash": "f6d5d87c4c27044ed5f9bc9b09dfa1a0"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q36.sql": {
+    "mtime": 1780289012.9656684,
+    "ast_hash": "8f88b4803b416fdd622c43578c2d58f5",
+    "semantic_hash": "8f88b4803b416fdd622c43578c2d58f5"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q37.sql": {
+    "mtime": 1780289012.9656684,
+    "ast_hash": "dc770df3a88ff37266c799becf2ca21b",
+    "semantic_hash": "dc770df3a88ff37266c799becf2ca21b"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q38.sql": {
+    "mtime": 1780289012.9656684,
+    "ast_hash": "e0df69647e2aea6a54006c94b2a324d5",
+    "semantic_hash": "e0df69647e2aea6a54006c94b2a324d5"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q39.sql": {
+    "mtime": 1780289012.9656684,
+    "ast_hash": "c58b989168d1a2e5ebef8c238111a54e",
+    "semantic_hash": "c58b989168d1a2e5ebef8c238111a54e"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q39a.sql": {
+    "mtime": 1780289012.9656684,
+    "ast_hash": "bcd38a444c40f7a9b424d43bde4a33f1",
+    "semantic_hash": "bcd38a444c40f7a9b424d43bde4a33f1"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q4.sql": {
+    "mtime": 1780289012.9666686,
+    "ast_hash": "bbd3ccec70a9a7d712991aa21ffb771b",
+    "semantic_hash": "bbd3ccec70a9a7d712991aa21ffb771b"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q40.sql": {
+    "mtime": 1780289012.9666686,
+    "ast_hash": "4bed7c77b78ee5644b47b675993f6ad5",
+    "semantic_hash": "4bed7c77b78ee5644b47b675993f6ad5"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q41.sql": {
+    "mtime": 1780289012.9666686,
+    "ast_hash": "0d67d5ab271e61095e4340f0e94a03c8",
+    "semantic_hash": "0d67d5ab271e61095e4340f0e94a03c8"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q42.sql": {
+    "mtime": 1780289012.9666686,
+    "ast_hash": "2011d44c9a506542a1caaf80f61b3166",
+    "semantic_hash": "2011d44c9a506542a1caaf80f61b3166"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q43.sql": {
+    "mtime": 1780289012.9666686,
+    "ast_hash": "28b88bcd9abd36e0c3bc165c751245e3",
+    "semantic_hash": "28b88bcd9abd36e0c3bc165c751245e3"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q44.sql": {
+    "mtime": 1780289012.9666686,
+    "ast_hash": "d78ef611424d8649925682ea557e1328",
+    "semantic_hash": "d78ef611424d8649925682ea557e1328"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q45.sql": {
+    "mtime": 1780289012.9666686,
+    "ast_hash": "a61d235f7fa733691738fe35d24d1081",
+    "semantic_hash": "a61d235f7fa733691738fe35d24d1081"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q46.sql": {
+    "mtime": 1780289012.9676685,
+    "ast_hash": "801786a7463918a93801cd17c989a620",
+    "semantic_hash": "801786a7463918a93801cd17c989a620"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q47.sql": {
+    "mtime": 1780289012.9676685,
+    "ast_hash": "31ce0d363c262e667e69e726e88641bc",
+    "semantic_hash": "31ce0d363c262e667e69e726e88641bc"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q48.sql": {
+    "mtime": 1780289012.9676685,
+    "ast_hash": "16cd601f959bc1eab4bb77ef06633857",
+    "semantic_hash": "16cd601f959bc1eab4bb77ef06633857"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q49.sql": {
+    "mtime": 1780289012.9676685,
+    "ast_hash": "a10109df061e49cc378a8ae435de8d4d",
+    "semantic_hash": "a10109df061e49cc378a8ae435de8d4d"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q5.sql": {
+    "mtime": 1780289012.9676685,
+    "ast_hash": "4552457644926640d567eff6c9c890b2",
+    "semantic_hash": "4552457644926640d567eff6c9c890b2"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q50.sql": {
+    "mtime": 1780289012.9676685,
+    "ast_hash": "b8dadc68f8ec5272675ab51c7f9b6193",
+    "semantic_hash": "b8dadc68f8ec5272675ab51c7f9b6193"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q51.sql": {
+    "mtime": 1780289012.9676685,
+    "ast_hash": "d43a3f17ff5a62b6ec954db7b9ba6035",
+    "semantic_hash": "d43a3f17ff5a62b6ec954db7b9ba6035"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q52.sql": {
+    "mtime": 1780289012.9676685,
+    "ast_hash": "9b878dc7e0a29ba92509450ae124712a",
+    "semantic_hash": "9b878dc7e0a29ba92509450ae124712a"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q53.sql": {
+    "mtime": 1780289012.9686685,
+    "ast_hash": "8c155ae7e61ab8e3557d2ba629fc7848",
+    "semantic_hash": "8c155ae7e61ab8e3557d2ba629fc7848"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q54.sql": {
+    "mtime": 1780289012.9686685,
+    "ast_hash": "2f87c2722e749406f50f2b05e281abaa",
+    "semantic_hash": "2f87c2722e749406f50f2b05e281abaa"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q55.sql": {
+    "mtime": 1780289012.9686685,
+    "ast_hash": "2f28941b76829d3615f09da767ee54da",
+    "semantic_hash": "2f28941b76829d3615f09da767ee54da"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q56.sql": {
+    "mtime": 1780289012.9686685,
+    "ast_hash": "85e65f685420b38be6bc4a550e637420",
+    "semantic_hash": "85e65f685420b38be6bc4a550e637420"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q57.sql": {
+    "mtime": 1780289012.9686685,
+    "ast_hash": "1c16a545c56db171665f74c89af28af9",
+    "semantic_hash": "1c16a545c56db171665f74c89af28af9"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q58.sql": {
+    "mtime": 1780289012.9686685,
+    "ast_hash": "1ed4288b75172cc36922058052007221",
+    "semantic_hash": "1ed4288b75172cc36922058052007221"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q59.sql": {
+    "mtime": 1780289012.9686685,
+    "ast_hash": "eb817422f4330912fa3c2f997013bb2d",
+    "semantic_hash": "eb817422f4330912fa3c2f997013bb2d"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q6.sql": {
+    "mtime": 1780289012.9686685,
+    "ast_hash": "c5c0841c7e9b566856706d0295a4c481",
+    "semantic_hash": "c5c0841c7e9b566856706d0295a4c481"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q60.sql": {
+    "mtime": 1780289012.9696686,
+    "ast_hash": "a8ed25f962cbdfb28f726673843d124a",
+    "semantic_hash": "a8ed25f962cbdfb28f726673843d124a"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q61.sql": {
+    "mtime": 1780289012.9696686,
+    "ast_hash": "8331c4229853527780ff63e98d7ecc39",
+    "semantic_hash": "8331c4229853527780ff63e98d7ecc39"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q62.sql": {
+    "mtime": 1780289012.9696686,
+    "ast_hash": "8abf9e0defba9557557d2cb721fe953a",
+    "semantic_hash": "8abf9e0defba9557557d2cb721fe953a"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q63.sql": {
+    "mtime": 1780289012.9696686,
+    "ast_hash": "3c5474dd855288c68413eb0cf7d9b174",
+    "semantic_hash": "3c5474dd855288c68413eb0cf7d9b174"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q64.sql": {
+    "mtime": 1780289012.9696686,
+    "ast_hash": "466eb9f92ef283f8acd1d1c125bcbc6e",
+    "semantic_hash": "466eb9f92ef283f8acd1d1c125bcbc6e"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q65.sql": {
+    "mtime": 1780289012.9696686,
+    "ast_hash": "ef9c05bfdc9d5de21d48110d607d3068",
+    "semantic_hash": "ef9c05bfdc9d5de21d48110d607d3068"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q66.sql": {
+    "mtime": 1780289012.9696686,
+    "ast_hash": "a9371e8c537dc4d71afa42abdae89f33",
+    "semantic_hash": "a9371e8c537dc4d71afa42abdae89f33"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q67.sql": {
+    "mtime": 1780289012.9696686,
+    "ast_hash": "e8560d7c4e119d076458863485fb7b04",
+    "semantic_hash": "e8560d7c4e119d076458863485fb7b04"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q68.sql": {
+    "mtime": 1780289012.9706686,
+    "ast_hash": "b24bca056b79c6584965df08da6bda5e",
+    "semantic_hash": "b24bca056b79c6584965df08da6bda5e"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q69.sql": {
+    "mtime": 1780289012.9706686,
+    "ast_hash": "ee3671d8edaaeccbe431d35f6c199e5e",
+    "semantic_hash": "ee3671d8edaaeccbe431d35f6c199e5e"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q7.sql": {
+    "mtime": 1780289012.9706686,
+    "ast_hash": "97b614df15bb8879622d932f95dad11e",
+    "semantic_hash": "97b614df15bb8879622d932f95dad11e"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q70.sql": {
+    "mtime": 1780289012.9706686,
+    "ast_hash": "518d4e811661ae9010accae1bdc17963",
+    "semantic_hash": "518d4e811661ae9010accae1bdc17963"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q71.sql": {
+    "mtime": 1780289012.9706686,
+    "ast_hash": "d41a407c20218f761aa05cdf2d6d108f",
+    "semantic_hash": "d41a407c20218f761aa05cdf2d6d108f"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q72.sql": {
+    "mtime": 1780289012.9706686,
+    "ast_hash": "b876e8621c8165eaa174952620409ad0",
+    "semantic_hash": "b876e8621c8165eaa174952620409ad0"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q73.sql": {
+    "mtime": 1780289012.9706686,
+    "ast_hash": "f78d66564dade1538e0a870a6f35c3b6",
+    "semantic_hash": "f78d66564dade1538e0a870a6f35c3b6"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q74.sql": {
+    "mtime": 1780289012.9706686,
+    "ast_hash": "3deb0186090c6f0d30820b17b38dd723",
+    "semantic_hash": "3deb0186090c6f0d30820b17b38dd723"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q75.sql": {
+    "mtime": 1780289012.9716685,
+    "ast_hash": "0596d505bb069cfccb98646212e4ad2d",
+    "semantic_hash": "0596d505bb069cfccb98646212e4ad2d"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q76.sql": {
+    "mtime": 1780289012.9716685,
+    "ast_hash": "2b156932cca7c1d7891fb693e785a585",
+    "semantic_hash": "2b156932cca7c1d7891fb693e785a585"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q77.sql": {
+    "mtime": 1780289012.9716685,
+    "ast_hash": "1edfa41ed12e9be97408eb1627705388",
+    "semantic_hash": "1edfa41ed12e9be97408eb1627705388"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q78.sql": {
+    "mtime": 1780289012.9716685,
+    "ast_hash": "931682c67a22f37acd53b19304e679ff",
+    "semantic_hash": "931682c67a22f37acd53b19304e679ff"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q79.sql": {
+    "mtime": 1780289012.9716685,
+    "ast_hash": "30760cdd58ad407599546b47bba1be8d",
+    "semantic_hash": "30760cdd58ad407599546b47bba1be8d"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q8.sql": {
+    "mtime": 1780289012.9716685,
+    "ast_hash": "5de1c6545d0699d1067518e26b057ad5",
+    "semantic_hash": "5de1c6545d0699d1067518e26b057ad5"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q80.sql": {
+    "mtime": 1780289012.9716685,
+    "ast_hash": "fc1abf76130423336f32a2ef1b05d157",
+    "semantic_hash": "fc1abf76130423336f32a2ef1b05d157"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q81.sql": {
+    "mtime": 1780289012.9716685,
+    "ast_hash": "dbe16f002df2823a6fdb905e6c1de4ae",
+    "semantic_hash": "dbe16f002df2823a6fdb905e6c1de4ae"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q82.sql": {
+    "mtime": 1780289012.9726686,
+    "ast_hash": "0f15a7d1090cf4e416a733597b57da10",
+    "semantic_hash": "0f15a7d1090cf4e416a733597b57da10"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q83.sql": {
+    "mtime": 1780289012.9726686,
+    "ast_hash": "80d22117c1a53b68ccd839b1401dc93a",
+    "semantic_hash": "80d22117c1a53b68ccd839b1401dc93a"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q84.sql": {
+    "mtime": 1780289012.9726686,
+    "ast_hash": "6593feb8f0f18a95f00eff5ffa5177ee",
+    "semantic_hash": "6593feb8f0f18a95f00eff5ffa5177ee"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q85.sql": {
+    "mtime": 1780289012.9726686,
+    "ast_hash": "c631f8523cf57eb847ab150897d41b84",
+    "semantic_hash": "c631f8523cf57eb847ab150897d41b84"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q86.sql": {
+    "mtime": 1780289012.9726686,
+    "ast_hash": "c3fcf0e9025d44c18c1677e6a5736fb8",
+    "semantic_hash": "c3fcf0e9025d44c18c1677e6a5736fb8"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q87.sql": {
+    "mtime": 1780289012.9726686,
+    "ast_hash": "91f2a2ab56830a309308d644eeb1b779",
+    "semantic_hash": "91f2a2ab56830a309308d644eeb1b779"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q88.sql": {
+    "mtime": 1780289012.9726686,
+    "ast_hash": "2839469c34cb45f9cbffacfdd5915fec",
+    "semantic_hash": "2839469c34cb45f9cbffacfdd5915fec"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q89.sql": {
+    "mtime": 1780289012.9736686,
+    "ast_hash": "5ce0405de09f25c9b2d95aeeb4fccd02",
+    "semantic_hash": "5ce0405de09f25c9b2d95aeeb4fccd02"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q9.sql": {
+    "mtime": 1780289012.9736686,
+    "ast_hash": "f2ed73f0569cea545fbdbbfcbadad8f4",
+    "semantic_hash": "f2ed73f0569cea545fbdbbfcbadad8f4"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q90.sql": {
+    "mtime": 1780289012.9736686,
+    "ast_hash": "3ef76d84d0c1d38d8a87b74d8195cc66",
+    "semantic_hash": "3ef76d84d0c1d38d8a87b74d8195cc66"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q91.sql": {
+    "mtime": 1780289012.9736686,
+    "ast_hash": "9fed45163cf99d8606b68aabd0b72886",
+    "semantic_hash": "9fed45163cf99d8606b68aabd0b72886"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q92.sql": {
+    "mtime": 1780289012.9736686,
+    "ast_hash": "969af2ca07615a42ead217d632ae8ad3",
+    "semantic_hash": "969af2ca07615a42ead217d632ae8ad3"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q93.sql": {
+    "mtime": 1780289012.9736686,
+    "ast_hash": "8c275ae6d1a7803fae97c42167a38cf3",
+    "semantic_hash": "8c275ae6d1a7803fae97c42167a38cf3"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q94.sql": {
+    "mtime": 1780289012.9736686,
+    "ast_hash": "b920672308cff38e2ed16fa80ead796e",
+    "semantic_hash": "b920672308cff38e2ed16fa80ead796e"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q95.sql": {
+    "mtime": 1780289012.9736686,
+    "ast_hash": "5bae0445ec00f0bcd8c76e9b2e516c60",
+    "semantic_hash": "5bae0445ec00f0bcd8c76e9b2e516c60"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q96.sql": {
+    "mtime": 1780289012.9746685,
+    "ast_hash": "7dea16ef4654234b8b50a8e3a41d041a",
+    "semantic_hash": "7dea16ef4654234b8b50a8e3a41d041a"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q97.sql": {
+    "mtime": 1780289012.9746685,
+    "ast_hash": "41badf25ad5057bc435e26bbdb00517b",
+    "semantic_hash": "41badf25ad5057bc435e26bbdb00517b"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q98.sql": {
+    "mtime": 1780289012.9746685,
+    "ast_hash": "75df20ae11fe473ca1ef770f30f44602",
+    "semantic_hash": "75df20ae11fe473ca1ef770f30f44602"
+  },
+  "/home/stackie/DATN/tpcds/queries/doris/q99.sql": {
+    "mtime": 1780289012.9746685,
+    "ast_hash": "17beeff66a6cc4b6c74df5bc2771ed74",
+    "semantic_hash": "17beeff66a6cc4b6c74df5bc2771ed74"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q1.sql": {
+    "mtime": 1780289012.9406686,
+    "ast_hash": "b04d4001e086c2e8a538c7a957f9d8eb",
+    "semantic_hash": "b04d4001e086c2e8a538c7a957f9d8eb"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q10.sql": {
+    "mtime": 1780289012.9406686,
+    "ast_hash": "29cd2e6e4750561f6e88a682bfd43bd2",
+    "semantic_hash": "29cd2e6e4750561f6e88a682bfd43bd2"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q10a.sql": {
+    "mtime": 1780289012.9406686,
+    "ast_hash": "a1ffe5b7ca208729962af2d8fbc35c35",
+    "semantic_hash": "a1ffe5b7ca208729962af2d8fbc35c35"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q11.sql": {
+    "mtime": 1780289012.9406686,
+    "ast_hash": "ddd5c02c036c3307d09fb30c0c681820",
+    "semantic_hash": "ddd5c02c036c3307d09fb30c0c681820"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q12.sql": {
+    "mtime": 1780289012.9406686,
+    "ast_hash": "618dc7843ba17d352fdd72625d063397",
+    "semantic_hash": "618dc7843ba17d352fdd72625d063397"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q13.sql": {
+    "mtime": 1780289012.9416685,
+    "ast_hash": "249b1cb4b9ddb1d2d1b88ff632632296",
+    "semantic_hash": "249b1cb4b9ddb1d2d1b88ff632632296"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q14.sql": {
+    "mtime": 1780289012.9416685,
+    "ast_hash": "a5bbd2bbfcaad465d68d00af8abf7c10",
+    "semantic_hash": "a5bbd2bbfcaad465d68d00af8abf7c10"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q14a.sql": {
+    "mtime": 1780289012.9416685,
+    "ast_hash": "d14b012846f1d74357f6784909d0ac48",
+    "semantic_hash": "d14b012846f1d74357f6784909d0ac48"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q15.sql": {
+    "mtime": 1780289012.9416685,
+    "ast_hash": "f68c8b67ab33340673246ab83addfa42",
+    "semantic_hash": "f68c8b67ab33340673246ab83addfa42"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q16.sql": {
+    "mtime": 1780289012.9416685,
+    "ast_hash": "068bf7b1311d4332f0c0a6a98402fec2",
+    "semantic_hash": "068bf7b1311d4332f0c0a6a98402fec2"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q17.sql": {
+    "mtime": 1780289012.9416685,
+    "ast_hash": "4d51b34bb30f4d2da2edc57ff326c9da",
+    "semantic_hash": "4d51b34bb30f4d2da2edc57ff326c9da"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q18.sql": {
+    "mtime": 1780289012.9426684,
+    "ast_hash": "cacbe7648c2999d6e89d6ea34c309ad9",
+    "semantic_hash": "cacbe7648c2999d6e89d6ea34c309ad9"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q18a.sql": {
+    "mtime": 1780289012.9426684,
+    "ast_hash": "fa5ff56608adae1469283a5a2faee4f7",
+    "semantic_hash": "fa5ff56608adae1469283a5a2faee4f7"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q19.sql": {
+    "mtime": 1780289012.9426684,
+    "ast_hash": "c9c4824343b31f3a2166d218755ef941",
+    "semantic_hash": "c9c4824343b31f3a2166d218755ef941"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q2.sql": {
+    "mtime": 1780289012.9426684,
+    "ast_hash": "05444e9c80833357a9be0994f8b3305d",
+    "semantic_hash": "05444e9c80833357a9be0994f8b3305d"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q20.sql": {
+    "mtime": 1780289012.9426684,
+    "ast_hash": "9914c0e07d058fd18f92466c1b646b87",
+    "semantic_hash": "9914c0e07d058fd18f92466c1b646b87"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q21.sql": {
+    "mtime": 1780289012.9426684,
+    "ast_hash": "f198b2078c715c0f87cfc7a8eb83f997",
+    "semantic_hash": "f198b2078c715c0f87cfc7a8eb83f997"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q22.sql": {
+    "mtime": 1780289012.9426684,
+    "ast_hash": "ce879d908ed186396963a9e88c311d24",
+    "semantic_hash": "ce879d908ed186396963a9e88c311d24"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q22a.sql": {
+    "mtime": 1780289012.9436686,
+    "ast_hash": "380d124bc83701dc1309f60cfdb65d58",
+    "semantic_hash": "380d124bc83701dc1309f60cfdb65d58"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q23a.sql": {
+    "mtime": 1780289012.9436686,
+    "ast_hash": "10f6e151bb9cd29f497115f32f618b5d",
+    "semantic_hash": "10f6e151bb9cd29f497115f32f618b5d"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q24.sql": {
+    "mtime": 1780289012.9436686,
+    "ast_hash": "17df6ada650515c93942d30f6bccf366",
+    "semantic_hash": "17df6ada650515c93942d30f6bccf366"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q24a.sql": {
+    "mtime": 1780289012.9436686,
+    "ast_hash": "18917c3953ca8cd4e6441b6daf50a73a",
+    "semantic_hash": "18917c3953ca8cd4e6441b6daf50a73a"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q25.sql": {
+    "mtime": 1780289012.9436686,
+    "ast_hash": "16afde570bc2d25209ebdfcaa017dbc7",
+    "semantic_hash": "16afde570bc2d25209ebdfcaa017dbc7"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q26.sql": {
+    "mtime": 1780289012.9436686,
+    "ast_hash": "d92fd2559f2b6130c383a1e2c9f1e40f",
+    "semantic_hash": "d92fd2559f2b6130c383a1e2c9f1e40f"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q27.sql": {
+    "mtime": 1780289012.9436686,
+    "ast_hash": "e0de4e59e95c1ff529f00cbb05fda1de",
+    "semantic_hash": "e0de4e59e95c1ff529f00cbb05fda1de"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q27a.sql": {
+    "mtime": 1780289012.9436686,
+    "ast_hash": "e0e73fdf2dd948c89d065f208b558f35",
+    "semantic_hash": "e0e73fdf2dd948c89d065f208b558f35"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q28.sql": {
+    "mtime": 1780289012.9446685,
+    "ast_hash": "2efa2af827c914768d071bf2cb6e1973",
+    "semantic_hash": "2efa2af827c914768d071bf2cb6e1973"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q29.sql": {
+    "mtime": 1780289012.9446685,
+    "ast_hash": "5d5b864bfd0707a277c25246333acf7a",
+    "semantic_hash": "5d5b864bfd0707a277c25246333acf7a"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q3.sql": {
+    "mtime": 1780289012.9446685,
+    "ast_hash": "92142959734222ae7f201b01ebcaa11a",
+    "semantic_hash": "92142959734222ae7f201b01ebcaa11a"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q30.sql": {
+    "mtime": 1780289012.9446685,
+    "ast_hash": "386ca26ec68e82e6168b6d92d5059cab",
+    "semantic_hash": "386ca26ec68e82e6168b6d92d5059cab"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q31.sql": {
+    "mtime": 1780289012.9446685,
+    "ast_hash": "82c1f6e712ea6688e599999706b595c7",
+    "semantic_hash": "82c1f6e712ea6688e599999706b595c7"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q32.sql": {
+    "mtime": 1780289012.9446685,
+    "ast_hash": "4099c9965383a42bfe61ede438166090",
+    "semantic_hash": "4099c9965383a42bfe61ede438166090"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q33.sql": {
+    "mtime": 1780289012.9446685,
+    "ast_hash": "df7bdd314a314ed39d13a5fc121c9543",
+    "semantic_hash": "df7bdd314a314ed39d13a5fc121c9543"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q34.sql": {
+    "mtime": 1780289012.9446685,
+    "ast_hash": "7698c1be7cb6cb90e85c9cfea937481d",
+    "semantic_hash": "7698c1be7cb6cb90e85c9cfea937481d"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q35.sql": {
+    "mtime": 1780289012.9456685,
+    "ast_hash": "699b275d4d2af531991b570f156073d2",
+    "semantic_hash": "699b275d4d2af531991b570f156073d2"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q35a.sql": {
+    "mtime": 1780289012.9456685,
+    "ast_hash": "692d0486c3020533e88c3579091225a1",
+    "semantic_hash": "692d0486c3020533e88c3579091225a1"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q36.sql": {
+    "mtime": 1780289012.9456685,
+    "ast_hash": "c2d8e2d77977ff257863b65e316811a8",
+    "semantic_hash": "c2d8e2d77977ff257863b65e316811a8"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q36a.sql": {
+    "mtime": 1780289012.9456685,
+    "ast_hash": "6309ce6cc63e8c716a2a8fd9e6ac9033",
+    "semantic_hash": "6309ce6cc63e8c716a2a8fd9e6ac9033"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q37.sql": {
+    "mtime": 1780289012.9456685,
+    "ast_hash": "fc814a774d2a20b90d1182eb146fd7a5",
+    "semantic_hash": "fc814a774d2a20b90d1182eb146fd7a5"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q38.sql": {
+    "mtime": 1780289012.9456685,
+    "ast_hash": "e1eb5b92c0e7cfeb2041006c18bd4049",
+    "semantic_hash": "e1eb5b92c0e7cfeb2041006c18bd4049"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q39a.sql": {
+    "mtime": 1780289012.9456685,
+    "ast_hash": "433d4b9bbeeee27bd7a46d626efa26b7",
+    "semantic_hash": "433d4b9bbeeee27bd7a46d626efa26b7"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q4.sql": {
+    "mtime": 1780289012.9466686,
+    "ast_hash": "7038fb889147b926f3a9d4cf98d4d890",
+    "semantic_hash": "7038fb889147b926f3a9d4cf98d4d890"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q40.sql": {
+    "mtime": 1780289012.9466686,
+    "ast_hash": "36bcd10a72f4e635c3c894ba060013b5",
+    "semantic_hash": "36bcd10a72f4e635c3c894ba060013b5"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q41.sql": {
+    "mtime": 1780289012.9466686,
+    "ast_hash": "91a32de57e423c3c6b7fc0014c44f86e",
+    "semantic_hash": "91a32de57e423c3c6b7fc0014c44f86e"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q42.sql": {
+    "mtime": 1780289012.9466686,
+    "ast_hash": "fa4941da0bbd4f170a2e08091effbc6c",
+    "semantic_hash": "fa4941da0bbd4f170a2e08091effbc6c"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q43.sql": {
+    "mtime": 1780289012.9466686,
+    "ast_hash": "9d367706365833680ec2f8c938fee435",
+    "semantic_hash": "9d367706365833680ec2f8c938fee435"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q44.sql": {
+    "mtime": 1780289012.9476686,
+    "ast_hash": "e47a0543a65a0396bfdf6184b5df4675",
+    "semantic_hash": "e47a0543a65a0396bfdf6184b5df4675"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q45.sql": {
+    "mtime": 1780289012.9476686,
+    "ast_hash": "7092dd1827ac2b32be5425be359d148a",
+    "semantic_hash": "7092dd1827ac2b32be5425be359d148a"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q46.sql": {
+    "mtime": 1780289012.9476686,
+    "ast_hash": "e48c5ad3b7a091dc130ba1aee8e76b70",
+    "semantic_hash": "e48c5ad3b7a091dc130ba1aee8e76b70"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q47.sql": {
+    "mtime": 1780289012.9476686,
+    "ast_hash": "f9dd8488b4fb129ff00e74ff088aa798",
+    "semantic_hash": "f9dd8488b4fb129ff00e74ff088aa798"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q48.sql": {
+    "mtime": 1780289012.9476686,
+    "ast_hash": "bd2ccc01f85b389e7b7d77dfabeb62e5",
+    "semantic_hash": "bd2ccc01f85b389e7b7d77dfabeb62e5"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q49.sql": {
+    "mtime": 1780289012.9476686,
+    "ast_hash": "b82b101002159c33706293bda429a57c",
+    "semantic_hash": "b82b101002159c33706293bda429a57c"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q5.sql": {
+    "mtime": 1780289012.9476686,
+    "ast_hash": "e55a8dccfac460e52df442698de5ed26",
+    "semantic_hash": "e55a8dccfac460e52df442698de5ed26"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q50.sql": {
+    "mtime": 1780289012.9486685,
+    "ast_hash": "ea82450cd5f4e0a52fe5896ece65a83b",
+    "semantic_hash": "ea82450cd5f4e0a52fe5896ece65a83b"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q51.sql": {
+    "mtime": 1780289012.9486685,
+    "ast_hash": "6cbcfec173d52ec9833399a7c39c80d6",
+    "semantic_hash": "6cbcfec173d52ec9833399a7c39c80d6"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q51a.sql": {
+    "mtime": 1780289012.9486685,
+    "ast_hash": "3c9bc7b03e3f96d6d4615dcbf5adc942",
+    "semantic_hash": "3c9bc7b03e3f96d6d4615dcbf5adc942"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q52.sql": {
+    "mtime": 1780289012.9486685,
+    "ast_hash": "670ec53c638800a6d0e6e53089f45eca",
+    "semantic_hash": "670ec53c638800a6d0e6e53089f45eca"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q53.sql": {
+    "mtime": 1780289012.9486685,
+    "ast_hash": "caf5c89cf7d834464d304805c8006702",
+    "semantic_hash": "caf5c89cf7d834464d304805c8006702"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q54.sql": {
+    "mtime": 1780289012.9486685,
+    "ast_hash": "14acb120d851f938005625b8aea7511b",
+    "semantic_hash": "14acb120d851f938005625b8aea7511b"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q55.sql": {
+    "mtime": 1780289012.9496686,
+    "ast_hash": "7d7fb3fff1c0529c99042c2985198eb6",
+    "semantic_hash": "7d7fb3fff1c0529c99042c2985198eb6"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q56.sql": {
+    "mtime": 1780289012.9496686,
+    "ast_hash": "d61a73f340b0c770adc287e14263f039",
+    "semantic_hash": "d61a73f340b0c770adc287e14263f039"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q57.sql": {
+    "mtime": 1780289012.9496686,
+    "ast_hash": "68a8cbee356c908f10d328b7577c7ba7",
+    "semantic_hash": "68a8cbee356c908f10d328b7577c7ba7"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q58.sql": {
+    "mtime": 1780289012.9496686,
+    "ast_hash": "b2a861f9fbadf5038488f982e05e6977",
+    "semantic_hash": "b2a861f9fbadf5038488f982e05e6977"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q59.sql": {
+    "mtime": 1780289012.9496686,
+    "ast_hash": "0098f2ea4f5f27d5d3531fbeca0e4f46",
+    "semantic_hash": "0098f2ea4f5f27d5d3531fbeca0e4f46"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q5a.sql": {
+    "mtime": 1780289012.9506686,
+    "ast_hash": "363da0718ac8f781b1507a9f0c97735b",
+    "semantic_hash": "363da0718ac8f781b1507a9f0c97735b"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q6.sql": {
+    "mtime": 1780289012.9506686,
+    "ast_hash": "1ebd5b2338b0bc759f8df13fb4d2da61",
+    "semantic_hash": "1ebd5b2338b0bc759f8df13fb4d2da61"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q60.sql": {
+    "mtime": 1780289012.9506686,
+    "ast_hash": "08fc4d7e948d7f8dc1879a2dbd2e6e11",
+    "semantic_hash": "08fc4d7e948d7f8dc1879a2dbd2e6e11"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q61.sql": {
+    "mtime": 1780289012.9506686,
+    "ast_hash": "8cfd68bb15ef08910b000e3b94b3632e",
+    "semantic_hash": "8cfd68bb15ef08910b000e3b94b3632e"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q62.sql": {
+    "mtime": 1780289012.9506686,
+    "ast_hash": "2ad63d61f83a85722531f4d0a6d729d5",
+    "semantic_hash": "2ad63d61f83a85722531f4d0a6d729d5"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q63.sql": {
+    "mtime": 1780289012.9516685,
+    "ast_hash": "6495f39c1ce5fd1139ca1322da4d3ab3",
+    "semantic_hash": "6495f39c1ce5fd1139ca1322da4d3ab3"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q64.sql": {
+    "mtime": 1780289012.9516685,
+    "ast_hash": "da2629630b1afb262f8b9072adb2f694",
+    "semantic_hash": "da2629630b1afb262f8b9072adb2f694"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q65.sql": {
+    "mtime": 1780289012.9516685,
+    "ast_hash": "1cae6c4589f1ca28d5a350a70b855058",
+    "semantic_hash": "1cae6c4589f1ca28d5a350a70b855058"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q66.sql": {
+    "mtime": 1780289012.9516685,
+    "ast_hash": "94562b31a70b9bb41b6b8d026796d406",
+    "semantic_hash": "94562b31a70b9bb41b6b8d026796d406"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q67.sql": {
+    "mtime": 1780289012.9526684,
+    "ast_hash": "0d3d458c8103c34b724105f6181c4a4a",
+    "semantic_hash": "0d3d458c8103c34b724105f6181c4a4a"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q67a.sql": {
+    "mtime": 1780289012.9526684,
+    "ast_hash": "1a207a86078d334c8fd23625fbf296d2",
+    "semantic_hash": "1a207a86078d334c8fd23625fbf296d2"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q68.sql": {
+    "mtime": 1780289012.9526684,
+    "ast_hash": "6ee94ff572ff75e6b3d77adcc8b06ccc",
+    "semantic_hash": "6ee94ff572ff75e6b3d77adcc8b06ccc"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q69.sql": {
+    "mtime": 1780289012.9526684,
+    "ast_hash": "5df89d9964ed147e21833f0ff5c89c16",
+    "semantic_hash": "5df89d9964ed147e21833f0ff5c89c16"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q7.sql": {
+    "mtime": 1780289012.9526684,
+    "ast_hash": "f0237596d5d5a9883460a3092db3bd7a",
+    "semantic_hash": "f0237596d5d5a9883460a3092db3bd7a"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q70.sql": {
+    "mtime": 1780289012.9536686,
+    "ast_hash": "667ad946e4808ae200f378ee095960ec",
+    "semantic_hash": "667ad946e4808ae200f378ee095960ec"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q70a.sql": {
+    "mtime": 1780289012.9536686,
+    "ast_hash": "9a895aa918db7394aa7960d79b337803",
+    "semantic_hash": "9a895aa918db7394aa7960d79b337803"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q71.sql": {
+    "mtime": 1780289012.9536686,
+    "ast_hash": "89671a80800f5292314aea3f8b443ce0",
+    "semantic_hash": "89671a80800f5292314aea3f8b443ce0"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q72.sql": {
+    "mtime": 1780289012.9536686,
+    "ast_hash": "e844ae1d65b41ed30be5fcb6e634f948",
+    "semantic_hash": "e844ae1d65b41ed30be5fcb6e634f948"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q73.sql": {
+    "mtime": 1780289012.9536686,
+    "ast_hash": "80b9dc0c2f5fd198b2fc7f902b3ad4d4",
+    "semantic_hash": "80b9dc0c2f5fd198b2fc7f902b3ad4d4"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q74.sql": {
+    "mtime": 1780289012.9536686,
+    "ast_hash": "eaf4d696bf4ed152c9011832c8750a56",
+    "semantic_hash": "eaf4d696bf4ed152c9011832c8750a56"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q75.sql": {
+    "mtime": 1780289012.9546685,
+    "ast_hash": "5c1f83fe81900891563fb5e440ae84a7",
+    "semantic_hash": "5c1f83fe81900891563fb5e440ae84a7"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q76.sql": {
+    "mtime": 1780289012.9546685,
+    "ast_hash": "81c6824931fe9ff513517427019fc6b2",
+    "semantic_hash": "81c6824931fe9ff513517427019fc6b2"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q77.sql": {
+    "mtime": 1780289012.9546685,
+    "ast_hash": "0fd49c997c66a0854e7ebf48bfc14852",
+    "semantic_hash": "0fd49c997c66a0854e7ebf48bfc14852"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q77a.sql": {
+    "mtime": 1780289012.9546685,
+    "ast_hash": "12c560976e34ba1358077413b7de7d28",
+    "semantic_hash": "12c560976e34ba1358077413b7de7d28"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q78.sql": {
+    "mtime": 1780289012.9546685,
+    "ast_hash": "8913b20104e8a11bcdef310b1ea5cd23",
+    "semantic_hash": "8913b20104e8a11bcdef310b1ea5cd23"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q79.sql": {
+    "mtime": 1780289012.9556684,
+    "ast_hash": "44cca7a982a99616f534073aeb48d9a2",
+    "semantic_hash": "44cca7a982a99616f534073aeb48d9a2"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q8.sql": {
+    "mtime": 1780289012.9556684,
+    "ast_hash": "579c2d8753012e8f8f20234835187542",
+    "semantic_hash": "579c2d8753012e8f8f20234835187542"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q80.sql": {
+    "mtime": 1780289012.9556684,
+    "ast_hash": "de1f5ad254d4ce9eca965bd2da90cb29",
+    "semantic_hash": "de1f5ad254d4ce9eca965bd2da90cb29"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q80a.sql": {
+    "mtime": 1780289012.9556684,
+    "ast_hash": "13b5db7fe3237518c428e461c23b6fef",
+    "semantic_hash": "13b5db7fe3237518c428e461c23b6fef"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q81.sql": {
+    "mtime": 1780289012.9556684,
+    "ast_hash": "72e2b1b5c09103a5ebd56675767e2f33",
+    "semantic_hash": "72e2b1b5c09103a5ebd56675767e2f33"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q82.sql": {
+    "mtime": 1780289012.9566686,
+    "ast_hash": "0fd69dec1bef50aca936376333e5f28c",
+    "semantic_hash": "0fd69dec1bef50aca936376333e5f28c"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q83.sql": {
+    "mtime": 1780289012.9566686,
+    "ast_hash": "fec18ab63bea432424d50d91e4b3731e",
+    "semantic_hash": "fec18ab63bea432424d50d91e4b3731e"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q84.sql": {
+    "mtime": 1780289012.9566686,
+    "ast_hash": "97596ffdf796bf276d769fd3fd9e9787",
+    "semantic_hash": "97596ffdf796bf276d769fd3fd9e9787"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q85.sql": {
+    "mtime": 1780289012.9566686,
+    "ast_hash": "5d938b4648e91228256ae5fe4e68f122",
+    "semantic_hash": "5d938b4648e91228256ae5fe4e68f122"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q86.sql": {
+    "mtime": 1780289012.9566686,
+    "ast_hash": "7165ef08edfb420f5dd6b3524d0eabc1",
+    "semantic_hash": "7165ef08edfb420f5dd6b3524d0eabc1"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q86a.sql": {
+    "mtime": 1780289012.9576685,
+    "ast_hash": "6eb172679296146411bbd179c54f206c",
+    "semantic_hash": "6eb172679296146411bbd179c54f206c"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q87.sql": {
+    "mtime": 1780289012.9576685,
+    "ast_hash": "4fd4b87ad589c4d74934801635d92a9d",
+    "semantic_hash": "4fd4b87ad589c4d74934801635d92a9d"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q88.sql": {
+    "mtime": 1780289012.9576685,
+    "ast_hash": "f8af931a7869b76582536eff30c7e1ee",
+    "semantic_hash": "f8af931a7869b76582536eff30c7e1ee"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q89.sql": {
+    "mtime": 1780289012.9576685,
+    "ast_hash": "f9d53c855cfc7337fa8550334cf694ac",
+    "semantic_hash": "f9d53c855cfc7337fa8550334cf694ac"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q9.sql": {
+    "mtime": 1780289012.9576685,
+    "ast_hash": "8642e79284c4fa8d8df9e00442ba1647",
+    "semantic_hash": "8642e79284c4fa8d8df9e00442ba1647"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q90.sql": {
+    "mtime": 1780289012.9576685,
+    "ast_hash": "c3b5090373d3ae59aad676caff290617",
+    "semantic_hash": "c3b5090373d3ae59aad676caff290617"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q91.sql": {
+    "mtime": 1780289012.9586685,
+    "ast_hash": "3c1de5e6952e05a41f2f51ac19b8bf57",
+    "semantic_hash": "3c1de5e6952e05a41f2f51ac19b8bf57"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q92.sql": {
+    "mtime": 1780289012.9586685,
+    "ast_hash": "b5540a463f0b2f68e4b61374a057d587",
+    "semantic_hash": "b5540a463f0b2f68e4b61374a057d587"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q93.sql": {
+    "mtime": 1780289012.9586685,
+    "ast_hash": "de0cacf69a794f677ef506bd0785f20b",
+    "semantic_hash": "de0cacf69a794f677ef506bd0785f20b"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q94.sql": {
+    "mtime": 1780289012.9586685,
+    "ast_hash": "ad86279fc741e7ec53e09592b171114f",
+    "semantic_hash": "ad86279fc741e7ec53e09592b171114f"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q95.sql": {
+    "mtime": 1780289012.9586685,
+    "ast_hash": "8c3e565e6a8014d4399fa2c3aa81f5d0",
+    "semantic_hash": "8c3e565e6a8014d4399fa2c3aa81f5d0"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q96.sql": {
+    "mtime": 1780289012.9586685,
+    "ast_hash": "501abfd0127bc954ade11e5d179b793c",
+    "semantic_hash": "501abfd0127bc954ade11e5d179b793c"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q97.sql": {
+    "mtime": 1780289012.9586685,
+    "ast_hash": "1532e0c94ed5d9a24786c082a2358a77",
+    "semantic_hash": "1532e0c94ed5d9a24786c082a2358a77"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q98.sql": {
+    "mtime": 1780289012.9596686,
+    "ast_hash": "1b627dacef8d5876be641a9a7c680939",
+    "semantic_hash": "1b627dacef8d5876be641a9a7c680939"
+  },
+  "/home/stackie/DATN/tpcds/queries/spark_iceberg/q99.sql": {
+    "mtime": 1780289012.9596686,
+    "ast_hash": "956d1ea75ff687a2f8e83281cdfb498d",
+    "semantic_hash": "956d1ea75ff687a2f8e83281cdfb498d"
+  },
+  "/home/stackie/DATN/CLAUDE.md": {
+    "mtime": 1781325262.1156685,
+    "ast_hash": "2bd454187e7f63eab02cb007e7e2d56b",
+    "semantic_hash": "2bd454187e7f63eab02cb007e7e2d56b"
+  },
+  "/home/stackie/DATN/README.md": {
+    "mtime": 1777976828.317,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "/home/stackie/DATN/bm_kafka_spark/benchmark_kafka_spark_plan.md": {
+    "mtime": 1779622798.489,
+    "ast_hash": "59e0363639bf6d38214d3725c841434e",
+    "semantic_hash": "59e0363639bf6d38214d3725c841434e"
+  },
+  "/home/stackie/DATN/bm_kafka_spark/benchmark_steps.md": {
+    "mtime": 1779621430.43,
+    "ast_hash": "ea7675e8c175c408382be4c63f156f7b",
+    "semantic_hash": "ea7675e8c175c408382be4c63f156f7b"
+  },
+  "/home/stackie/DATN/checkpoint_dates.txt": {
+    "mtime": 1778243643.114,
+    "ast_hash": "8bcb29ba0d5d903c18e038a3b662237c",
+    "semantic_hash": "8bcb29ba0d5d903c18e038a3b662237c"
+  },
+  "/home/stackie/DATN/cost/cost_report.md": {
+    "mtime": 1780409229.3816686,
+    "ast_hash": "05ab5aba2ea04d2f5cbd091af4229e1e",
+    "semantic_hash": "05ab5aba2ea04d2f5cbd091af4229e1e"
+  },
+  "/home/stackie/DATN/cost/pricing_snapshot_2026-06-01.yaml": {
+    "mtime": 1780327322.7366686,
+    "ast_hash": "eaf179c17348b4a0becec4e0854623e4",
+    "semantic_hash": "eaf179c17348b4a0becec4e0854623e4"
+  },
+  "/home/stackie/DATN/docs/4_angles.md": {
+    "mtime": 1778898742.849,
+    "ast_hash": "fb1334d7023cad1cbccb17ec3fb70ca2",
+    "semantic_hash": "fb1334d7023cad1cbccb17ec3fb70ca2"
+  },
+  "/home/stackie/DATN/docs/COST_ANALYSIS_PLAN.md": {
+    "mtime": 1780327330.6356685,
+    "ast_hash": "14f9923dda5db4ee32e71cee0dcf6505",
+    "semantic_hash": "14f9923dda5db4ee32e71cee0dcf6505"
+  },
+  "/home/stackie/DATN/docs/INFRA_BENCHMARK_PLAN.md": {
+    "mtime": 1780136567.0016685,
+    "ast_hash": "64cbc3ee08437aba265d7b6b126dcee2",
+    "semantic_hash": "64cbc3ee08437aba265d7b6b126dcee2"
+  },
+  "/home/stackie/DATN/docs/THESIS_MASTER_PLAN.md": {
+    "mtime": 1780326595.1326685,
+    "ast_hash": "455cf4fc3336033219375b4e04db8dbd",
+    "semantic_hash": "455cf4fc3336033219375b4e04db8dbd"
+  },
+  "/home/stackie/DATN/docs/THESIS_SUMMARY.md": {
+    "mtime": 1779971622.459,
+    "ast_hash": "56d6a162d6c80cfce238342443b22292",
+    "semantic_hash": "56d6a162d6c80cfce238342443b22292"
+  },
+  "/home/stackie/DATN/docs/TPCDS_BENCHMARK_PLAN.md": {
+    "mtime": 1780285995.8406684,
+    "ast_hash": "0a8186e1b2917d516c7f029ba794f0db",
+    "semantic_hash": "0a8186e1b2917d516c7f029ba794f0db"
+  },
+  "/home/stackie/DATN/docs/idea6_topk_routes.md": {
+    "mtime": 1778943028.263,
+    "ast_hash": "3765816832cf686b61fd43c4b77bab8f",
+    "semantic_hash": "3765816832cf686b61fd43c4b77bab8f"
+  },
+  "/home/stackie/DATN/docs/thesis_figures_plan.md": {
+    "mtime": 1779635440.819,
+    "ast_hash": "ff9978f8d4edc26880af7da9c90c05f4",
+    "semantic_hash": "ff9978f8d4edc26880af7da9c90c05f4"
+  },
+  "/home/stackie/DATN/docs/thesis_req.md": {
+    "mtime": 1781234452.2656686,
+    "ast_hash": "fd836467bad4b7eb3d7338804cdbfbcd",
+    "semantic_hash": "fd836467bad4b7eb3d7338804cdbfbcd"
+  },
+  "/home/stackie/DATN/thesis_report/LICENSE.txt": {
+    "mtime": 1779988187.261,
+    "ast_hash": "a76c6c99e91c88c28e1dde63ffc149bf",
+    "semantic_hash": "a76c6c99e91c88c28e1dde63ffc149bf"
+  },
+  "/home/stackie/DATN/thesis_report/README.txt": {
+    "mtime": 1779988187.36,
+    "ast_hash": "cc2af3e3837772a446bc7c2eb3577272",
+    "semantic_hash": "cc2af3e3837772a446bc7c2eb3577272"
+  },
+  "/home/stackie/DATN/tpcds/queries/parity_report.md": {
+    "mtime": 1780289144.5816686,
+    "ast_hash": "02887414368b55f01c4d3d40928fca87",
+    "semantic_hash": "02887414368b55f01c4d3d40928fca87"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/COST/fig_cost_1_per_event.pdf": {
+    "mtime": 1781234079.2256684,
+    "ast_hash": "9677125eb690abb5cb66d0a4ca8b1ace",
+    "semantic_hash": "9677125eb690abb5cb66d0a4ca8b1ace"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/COST/fig_cost_2_breakdown.pdf": {
+    "mtime": 1781234079.7586684,
+    "ast_hash": "bc28b0f2f6c7ff4ff5a8dfb6eda91de3",
+    "semantic_hash": "bc28b0f2f6c7ff4ff5a8dfb6eda91de3"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/COST/fig_cost_3_roi_heatmap.pdf": {
+    "mtime": 1780561842.4296684,
+    "ast_hash": "1105e1b29c2065cae63f378c42933f5c",
+    "semantic_hash": "1105e1b29c2065cae63f378c42933f5c"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/COST/fig_cost_3b_state_mb.pdf": {
+    "mtime": 1780561843.8136685,
+    "ast_hash": "9a7f329822e6e46242589335994e489c",
+    "semantic_hash": "9a7f329822e6e46242589335994e489c"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/COST/fig_cost_4_pareto.pdf": {
+    "mtime": 1780561866.0226686,
+    "ast_hash": "eefd11bcae87cf88c74bf1bc02dfdcde",
+    "semantic_hash": "eefd11bcae87cf88c74bf1bc02dfdcde"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/COST/fig_cost_5_projection.pdf": {
+    "mtime": 1780561854.4916685,
+    "ast_hash": "b7858788743d3007c9bac9f579b4dd04",
+    "semantic_hash": "b7858788743d3007c9bac9f579b4dd04"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_algo_compare.pdf": {
+    "mtime": 1781233948.1536686,
+    "ast_hash": "4683dd57a307e53e941c5e7c16ed4f27",
+    "semantic_hash": "4683dd57a307e53e941c5e7c16ed4f27"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_capacity_vs_pk.pdf": {
+    "mtime": 1781233952.2606685,
+    "ast_hash": "c91a445d9b4f61ba50c5938008899ebb",
+    "semantic_hash": "c91a445d9b4f61ba50c5938008899ebb"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_doris_batch.pdf": {
+    "mtime": 1780149875.6086686,
+    "ast_hash": "aa2f8bea7753d77e5bb369aef92867de",
+    "semantic_hash": "aa2f8bea7753d77e5bb369aef92867de"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_doris_conc.pdf": {
+    "mtime": 1780149876.6906686,
+    "ast_hash": "4fd8a077d25068b3335e8854a64e1609",
+    "semantic_hash": "4fd8a077d25068b3335e8854a64e1609"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_engine_compare.pdf": {
+    "mtime": 1781233949.2966685,
+    "ast_hash": "16402ba4659f3ad08201da56d10e7393",
+    "semantic_hash": "16402ba4659f3ad08201da56d10e7393"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_eps_sweep.pdf": {
+    "mtime": 1781233946.5806684,
+    "ast_hash": "8db38c064bff71c7bc720d9722821e76",
+    "semantic_hash": "8db38c064bff71c7bc720d9722821e76"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_kafka_acks_comp.pdf": {
+    "mtime": 1780149142.8516686,
+    "ast_hash": "c9366062b43eb3eeaf96d67f149d6dd1",
+    "semantic_hash": "c9366062b43eb3eeaf96d67f149d6dd1"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_kafka_broker_kill.pdf": {
+    "mtime": 1780152063.0046685,
+    "ast_hash": "cfc64cc26b34daca68661676caba9890",
+    "semantic_hash": "cfc64cc26b34daca68661676caba9890"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_kafka_capacity.pdf": {
+    "mtime": 1780149142.6036685,
+    "ast_hash": "ee2c151c9ae93b71225cac15113daf2a",
+    "semantic_hash": "ee2c151c9ae93b71225cac15113daf2a"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_kafka_durability_codec.pdf": {
+    "mtime": 1780720216.5416684,
+    "ast_hash": "ac7beb7f90fe69e2828923223743214a",
+    "semantic_hash": "ac7beb7f90fe69e2828923223743214a"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_kafka_partitions.pdf": {
+    "mtime": 1780150702.4306686,
+    "ast_hash": "650866fd04015e4edb506c4ebf80e26c",
+    "semantic_hash": "650866fd04015e4edb506c4ebf80e26c"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_pk_vs_are_scatter.pdf": {
+    "mtime": 1781233950.4546685,
+    "ast_hash": "c04620f31c6b5ac7410ace921d576ab9",
+    "semantic_hash": "c04620f31c6b5ac7410ace921d576ab9"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_spark_cores.pdf": {
+    "mtime": 1780149143.3996685,
+    "ast_hash": "d164bfce285458b45546db87c731a842",
+    "semantic_hash": "d164bfce285458b45546db87c731a842"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_spark_throughput.pdf": {
+    "mtime": 1780149143.0556686,
+    "ast_hash": "0174f6f31e104d69949dfd8262c95dcc",
+    "semantic_hash": "0174f6f31e104d69949dfd8262c95dcc"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_spark_trigger.pdf": {
+    "mtime": 1780149143.2346685,
+    "ast_hash": "8def6467ae9f744ecf47e93181e61f0f",
+    "semantic_hash": "8def6467ae9f744ecf47e93181e61f0f"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_watermark_sweep.pdf": {
+    "mtime": 1780158599.4246686,
+    "ast_hash": "1aa669f9b7f385f13385618faa60d5a1",
+    "semantic_hash": "1aa669f9b7f385f13385618faa60d5a1"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/OLAP/fig_olap_mem_dist.pdf": {
+    "mtime": 1780717538.5136685,
+    "ast_hash": "a408b45e8e5dd3289d3f2fe5dcae65a4",
+    "semantic_hash": "a408b45e8e5dd3289d3f2fe5dcae65a4"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/OLAP/fig_olap_pareto.pdf": {
+    "mtime": 1780717537.9866686,
+    "ast_hash": "8697d5d78a2400a315b1b9cd8bd91409",
+    "semantic_hash": "8697d5d78a2400a315b1b9cd8bd91409"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/OLAP/fig_olap_query.pdf": {
+    "mtime": 1780717537.3556685,
+    "ast_hash": "d8247a9b586aaa9d3e342330e660dd66",
+    "semantic_hash": "d8247a9b586aaa9d3e342330e660dd66"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/OLAP/fig_olap_storage.pdf": {
+    "mtime": 1780717537.5536685,
+    "ast_hash": "b98537920f07da3a42019576702ad225",
+    "semantic_hash": "b98537920f07da3a42019576702ad225"
+  },
+  "/home/stackie/DATN/thesis_report/thesis.pdf": {
+    "mtime": 1781252999.5966685,
+    "ast_hash": "c4e13ae98a8b04eae6e3e2283e9daa66",
+    "semantic_hash": "c4e13ae98a8b04eae6e3e2283e9daa66"
+  },
+  "/home/stackie/DATN/archive/sketches_demo.png": {
+    "mtime": 1779980928.269,
+    "ast_hash": "0ca7fb6fa082cd4d2d105fe590cef7ec",
+    "semantic_hash": "0ca7fb6fa082cd4d2d105fe590cef7ec"
+  },
+  "/home/stackie/DATN/thesis_report/druid.png": {
+    "mtime": 1779988187.013,
+    "ast_hash": "1d218078f971433df88d54c70c6675cf",
+    "semantic_hash": "1d218078f971433df88d54c70c6675cf"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Background/lakehouse.png": {
+    "mtime": 1779988184.774,
+    "ast_hash": "5c1208cc1ae8f62127451e2dc3bf393c",
+    "semantic_hash": "5c1208cc1ae8f62127451e2dc3bf393c"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Domain/domain_bus_stops.png": {
+    "mtime": 1781235517.0826685,
+    "ast_hash": "1ea6ecb9b5fce12da57bc471fbc4e1c5",
+    "semantic_hash": "1ea6ecb9b5fce12da57bc471fbc4e1c5"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Domain/domain_hotcells_routes.png": {
+    "mtime": 1781235515.6186686,
+    "ast_hash": "707675389a3e023d50858218dfc032d3",
+    "semantic_hash": "707675389a3e023d50858218dfc032d3"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Domain/domain_top_routes.png": {
+    "mtime": 1781235516.3486686,
+    "ast_hash": "5c4fb6a5e5eeb8edb7977e566c050876",
+    "semantic_hash": "5c4fb6a5e5eeb8edb7977e566c050876"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_algo_compare.png": {
+    "mtime": 1781233948.6176686,
+    "ast_hash": "1318ca6c59b91fef4ea23bd60cf1a277",
+    "semantic_hash": "1318ca6c59b91fef4ea23bd60cf1a277"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_capacity_vs_pk.png": {
+    "mtime": 1781233952.8576686,
+    "ast_hash": "2c62161a4575f2912998d44c3886d259",
+    "semantic_hash": "2c62161a4575f2912998d44c3886d259"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_doris_batch.png": {
+    "mtime": 1780149876.0996685,
+    "ast_hash": "753059792f37f6aaf51b9d0b8124c537",
+    "semantic_hash": "753059792f37f6aaf51b9d0b8124c537"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_doris_conc.png": {
+    "mtime": 1780149877.0476685,
+    "ast_hash": "a09a028bc82b0731caeb3946aeecf987",
+    "semantic_hash": "a09a028bc82b0731caeb3946aeecf987"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_engine_compare.png": {
+    "mtime": 1781233949.5206685,
+    "ast_hash": "5c2bdce691858a78230cca8ab1e33251",
+    "semantic_hash": "5c2bdce691858a78230cca8ab1e33251"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_eps_sweep.png": {
+    "mtime": 1781233947.2646685,
+    "ast_hash": "fa98b2208cf57927e99214e63628508e",
+    "semantic_hash": "fa98b2208cf57927e99214e63628508e"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_kafka_broker_kill.png": {
+    "mtime": 1780152063.3056686,
+    "ast_hash": "f5670062d9df62a7d6bbd0ef5eb659e8",
+    "semantic_hash": "f5670062d9df62a7d6bbd0ef5eb659e8"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_kafka_partitions.png": {
+    "mtime": 1780150702.8566685,
+    "ast_hash": "fcf6279a3171608653486e7b54ae5252",
+    "semantic_hash": "fcf6279a3171608653486e7b54ae5252"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_pk_vs_are_scatter.png": {
+    "mtime": 1781233950.9576685,
+    "ast_hash": "9b36c0ecd51f1ccb855bf894a252417d",
+    "semantic_hash": "9b36c0ecd51f1ccb855bf894a252417d"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Evaluation/eval_watermark_sweep.png": {
+    "mtime": 1780158599.7996686,
+    "ast_hash": "2f63aa8ce7c00850719f5dcbd9b76988",
+    "semantic_hash": "2f63aa8ce7c00850719f5dcbd9b76988"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/OverallArchitecture/overall_architecture.png": {
+    "mtime": 1779988186.381,
+    "ast_hash": "159ad1f473115e0b26651fefb4640560",
+    "semantic_hash": "159ad1f473115e0b26651fefb4640560"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Technology Stack/gravitino.png": {
+    "mtime": 1779988186.082,
+    "ast_hash": "bbaf18fe29fe124ddb805c1cc128f6c3",
+    "semantic_hash": "bbaf18fe29fe124ddb805c1cc128f6c3"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Technology Stack/iceberg.png": {
+    "mtime": 1779988185.237,
+    "ast_hash": "c782763de90adb90bbab586c4d149970",
+    "semantic_hash": "c782763de90adb90bbab586c4d149970"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Technology Stack/kafka.png": {
+    "mtime": 1779988185.309,
+    "ast_hash": "8714f28dfe8cad3eb102273c62e8826b",
+    "semantic_hash": "8714f28dfe8cad3eb102273c62e8826b"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Technology Stack/minio.png": {
+    "mtime": 1779988186.24,
+    "ast_hash": "9d690e0173ea721b9ceb5efee99b8b08",
+    "semantic_hash": "9d690e0173ea721b9ceb5efee99b8b08"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Technology Stack/parquet.png": {
+    "mtime": 1779988185.549,
+    "ast_hash": "204967957d30ba22cc280a0fa4415f3c",
+    "semantic_hash": "204967957d30ba22cc280a0fa4415f3c"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/Technology Stack/spark.png": {
+    "mtime": 1779988185.549,
+    "ast_hash": "e2075726078fa29352b92e187d5df0ff",
+    "semantic_hash": "e2075726078fa29352b92e187d5df0ff"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/hcmut.png": {
+    "mtime": 1779988184.694,
+    "ast_hash": "9a5c2f273c4299604f6a1ce1a36a3be1",
+    "semantic_hash": "9a5c2f273c4299604f6a1ce1a36a3be1"
+  },
+  "/home/stackie/DATN/thesis_report/graphics/state_mb_validation.png": {
+    "mtime": 1781233263.3966684,
+    "ast_hash": "83e510c7eaa05295d255ba6afa71e3bd",
+    "semantic_hash": "83e510c7eaa05295d255ba6afa71e3bd"
+  }
+}
