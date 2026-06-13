@@ -31,11 +31,14 @@ thesis_report/      # LaTeX thesis (pdflatex; chapters/main/)
 docs/               # planning docs (4_angles.md, *_PLAN.md, thesis_req.md …)
 notebooks/          # exploratory notebooks (test_*, vehicle_route_spark)
 archive/            # superseded one-off scripts (simulate_*, sketches_demo, benchmark_compare)
-tpcds/              # separate TPC-DS benchmark suite
 data/ results/ result/   # git-ignored (large CSVs, benchmark outputs)
 ```
 
 **Imports:** core modules are the `stackie` package (`from stackie.common import …`, `from stackie.sketches import make_sketch`). It is editable-installed into the **shared** `.venv` by `uv sync`, so Spark/Flink workers (same venv path on all nodes) import it directly — the old `addPyFile`/zip-shipping hacks were removed. Run `uv sync` once after cloning. `pyproject.toml` has the `hatchling` build-system + `packages = ["src/stackie"]`.
+
+## Knowledge graph (graphify)
+
+`graphify-out/` (git-ignored) holds a [graphify](https://github.com/sponsors/safishamsi) knowledge graph of the repo: `graph.html` (interactive), `graph.json`, `GRAPH_REPORT.md`, plus an extraction `cache/`. Built from AST (code) + semantic extraction of docs + `thesis.pdf`; the vendored `tpcds/` suite is excluded. Rebuild with `/graphify .` (incremental: `/graphify . --update`), or query the existing graph with `/graphify query "<question>"`. Do not commit `graphify-out/`.
 
 ## Environment
 

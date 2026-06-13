@@ -59,3 +59,9 @@ ir_*.bak
 # ── OS ──────────────────────────────────────────────────
 .DS_Store
 Thumbs.db
+
+# ── graphify knowledge graph (generated) ──
+graphify-out/
+
+# ── vendored TPC-DS suite (excluded) ──
+tpcds/
