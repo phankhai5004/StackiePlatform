@@ -21,7 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from common import (
+from stackie.common import (
     KAFKA_BOOTSTRAP, KAFKA_TOPIC,
     DORIS_FE, DORIS_MYSQL_PORT, DORIS_USER, DORIS_PASS,
 )

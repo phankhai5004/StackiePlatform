@@ -5,8 +5,8 @@ using Spark (reads from Doris, computes h3_cell, assigns windows, GROUP BY).
 Output → ufms.topk_oracle via Doris Stream Load.
 
 Usage:
-    uv run python oracle/generate_oracle.py --slice medium --k 50
-    uv run python oracle/generate_oracle.py --start-date 2025-06-20 --end-date 2025-06-20
+    uv run python engines/oracle/generate_oracle.py --slice medium --k 50
+    uv run python engines/oracle/generate_oracle.py --start-date 2025-06-20 --end-date 2025-06-20
 """
 import argparse
 import os
@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from common import (
+from stackie.common import (
     DORIS_FE, DORIS_MYSQL_PORT, DORIS_USER, DORIS_PASS,
     WINDOW_SIZE_S, SLIDE_SIZE_S, H3_RESOLUTION, K,
     SLICES, get_windows,
@@ -43,16 +43,8 @@ def run(start_date: str, end_date: str, slice_name: str, k: int) -> None:
         .getOrCreate()
     )
     spark.sparkContext.setLogLevel("WARN")
-    # Ship common.py and sketches/ so workers can import them
-    spark.sparkContext.addPyFile("/home/stackie/DATN/common.py")
-    import zipfile, tempfile, os
-    _zip = tempfile.NamedTemporaryFile(suffix=".zip", delete=False)
-    with zipfile.ZipFile(_zip.name, "w") as zf:
-        base = "/home/stackie/DATN/sketches"
-        for fn in os.listdir(base):
-            if fn.endswith(".py"):
-                zf.write(os.path.join(base, fn), f"sketches/{fn}")
-    spark.sparkContext.addPyFile(_zip.name)
+    # `stackie` is editable-installed in the shared venv on every worker
+    # (uv sync), so `from stackie...` imports resolve without addPyFile shipping.
 
     # Self-contained UDFs: import h3 inline so workers don't need common on sys.path
     _res = H3_RESOLUTION

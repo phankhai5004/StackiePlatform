@@ -29,7 +29,7 @@ one_run(){  # algo epsilon seed
   sleep 2
 
   # the batch job
-  DASK_SCHEDULER="$DASK_SCHEDULER" uv run python jobs/dask/topk.py \
+  DASK_SCHEDULER="$DASK_SCHEDULER" uv run python engines/dask/topk.py \
       --algo "$algo" --epsilon "$eps" --k "$K" --run-id "$rid" \
       --slice "$SLICE" --mode batch > "${out}/job.log" 2>&1
   local ts_end; ts_end=$(date +%s)

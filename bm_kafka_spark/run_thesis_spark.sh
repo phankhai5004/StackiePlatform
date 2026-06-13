@@ -75,7 +75,7 @@ echo "[STEP 6/7] Correctness: row counts in Doris"
 uv run python - <<'PYEOF'
 import pymysql, sys
 sys.path.insert(0, ".")
-from common import DORIS_FE, DORIS_MYSQL_PORT, DORIS_USER, DORIS_PASS
+from stackie.common import DORIS_FE, DORIS_MYSQL_PORT, DORIS_USER, DORIS_PASS
 
 db = pymysql.connect(host=DORIS_FE, port=DORIS_MYSQL_PORT,
                      user=DORIS_USER, password=DORIS_PASS, database="ufms",

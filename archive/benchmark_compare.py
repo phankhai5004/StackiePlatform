@@ -18,12 +18,12 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, ".")
 
-from common import (
+from stackie.common import (
     DORIS_FE, DORIS_MYSQL_PORT, DORIS_USER, DORIS_PASS,
     WINDOW_SIZE_S, SLIDE_SIZE_S, WATERMARK_S,
     get_windows, geo_to_h3, ts_to_dt,
 )
-from sketches import make_sketch
+from stackie.sketches import make_sketch
 
 START_DATE = "2025-06-16"
 END_DATE   = "2025-06-22"
@@ -272,7 +272,7 @@ def run_spark(vehicles: list, capacity: int) -> dict:
         def sketch_fn(pdf, _a=_algo):
             import sys, os
             sys.path.insert(0, os.getcwd())
-            from sketches import make_sketch
+            from stackie.sketches import make_sketch
             from datetime import datetime, timezone
 
             # Sort by event arrival time — simulates streaming order

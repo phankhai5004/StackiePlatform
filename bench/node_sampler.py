@@ -10,7 +10,7 @@ saturated reports 800%. This maps directly to vcpu-hours:
     vcpu_hr = (cpu_pct_avg / 100) * runtime_hr
 
 Matching patterns (passed via --pattern):
-    python : python_baseline/topk.py
+    python : engines/python/topk.py
     spark  : CoarseGrainedExecutorBackend   (also driver if on this node)
     flink  : TaskManagerRunner
 

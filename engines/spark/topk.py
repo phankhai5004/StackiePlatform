@@ -12,11 +12,11 @@ with applyInPandasWithState (see comments below).
 Usage:
     spark-submit --master spark://stackie1:7077 \
         --conf spark.sql.shuffle.partitions=12 \
-        jobs/spark/topk.py \
+        engines/spark/topk.py \
         --algo ss --epsilon 0.01 --k 10 --run-id spark_ss_001
 
     # For exact baseline:
-    spark-submit ... jobs/spark/topk.py --algo exact --run-id spark_exact_001
+    spark-submit ... engines/spark/topk.py --algo exact --run-id spark_exact_001
 """
 import argparse
 import json
@@ -27,13 +27,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from common import (
+from stackie.common import (
     KAFKA_BOOTSTRAP, KAFKA_TOPIC,
     WINDOW_SIZE_S, SLIDE_SIZE_S, WATERMARK_S, K,
     DORIS_FE, DORIS_USER, DORIS_PASS,
     get_windows, geo_to_h3, ts_to_dt, stream_load,
 )
-from sketches import make_sketch
+from stackie.sketches import make_sketch
 
 
 def build_spark(app_name: str):
@@ -56,16 +56,8 @@ def run(algo: str, epsilon: float, k: int, run_id: str,
         topic: str, trigger_s: int) -> None:
     spark = build_spark(f"topk_{algo}_{run_id}")
     spark.sparkContext.setLogLevel("WARN")
-    # Ship local modules to workers
-    spark.sparkContext.addPyFile("/home/stackie/DATN/common.py")
-    import zipfile, tempfile, os as _os
-    _zip = tempfile.NamedTemporaryFile(suffix=".zip", delete=False)
-    with zipfile.ZipFile(_zip.name, "w") as zf:
-        base = "/home/stackie/DATN/sketches"
-        for fn in _os.listdir(base):
-            if fn.endswith(".py"):
-                zf.write(_os.path.join(base, fn), f"sketches/{fn}")
-    spark.sparkContext.addPyFile(_zip.name)
+    # `stackie` is editable-installed in the shared venv on every worker
+    # (uv sync), so `from stackie...` imports resolve without addPyFile shipping.
 
     from pyspark.sql import functions as F
     from pyspark.sql.types import StringType

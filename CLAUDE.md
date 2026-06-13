@@ -6,7 +6,36 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Thesis (DATN) on streaming GPS anomaly detection over UFMS bus telemetry. The repo is an exploratory scratchpad — Jupyter notebooks + standalone Python scripts that ingest, decode, stage, and analyze GPS data against a 3-node cluster (`stackie1`/`stackie2`/`stackie3`). The full experiment design lives in `4_angles.md` (4 benchmark angles comparing PySpark Structured Streaming, PyFlink DataStream, and a Python+confluent-kafka baseline).
 
-`README.md` is empty. `4_angles.md` is the authoritative design doc.
+`README.md` is empty. `docs/4_angles.md` is the authoritative design doc.
+
+## Repository layout (reorganized)
+
+```
+src/stackie/        # the installed package (editable via `uv sync`); import as `stackie.*`
+  common.py         #   central config + helpers (KAFKA/DORIS consts, stream_load, get_windows…)
+  utils.py          #   get_spark()/get_sedona() cluster session
+  ufms_pb2.py       #   generated protobuf bindings (do not hand-edit)
+  sketches/         #   make_sketch(algo,k,eps): ss/mg/cms/lc/exact  → import stackie.sketches
+engines/            # the streaming engines / workload generators
+  spark/            #   topk.py (benchmark), live_demo.py (real-time demo)
+  flink/            #   topk.py (PyFlink) + java/topkj.jar (native-JVM, the one used)
+  dask/  python/    #   dask topk; python/ = confluent-kafka single-process baseline
+  producer/         #   producer.py (Kafka producer: --csv-dir | --ordered-dir | --slice)
+  oracle/           #   generate_oracle.py → topk_oracle exact ground truth
+bench/              # benchmark harness (run.sh, oracle_build, compute_metrics, viz_*, extract_*)
+cost/               # cost-model analysis + figures
+dashboard/          # live_app.py (Streamlit + pydeck H3HexagonLayer)
+ingest/             # S3/parquet/decode scripts (to_use, upload_to_s3, duckdb_s3, debug_s3, *.ipynb)
+cluster/            # ops + IR: live_demo.sh, check_infection.sh, grafana_*.json, chrony/
+thesis_report/      # LaTeX thesis (pdflatex; chapters/main/)
+docs/               # planning docs (4_angles.md, *_PLAN.md, thesis_req.md …)
+notebooks/          # exploratory notebooks (test_*, vehicle_route_spark)
+archive/            # superseded one-off scripts (simulate_*, sketches_demo, benchmark_compare)
+tpcds/              # separate TPC-DS benchmark suite
+data/ results/ result/   # git-ignored (large CSVs, benchmark outputs)
+```
+
+**Imports:** core modules are the `stackie` package (`from stackie.common import …`, `from stackie.sketches import make_sketch`). It is editable-installed into the **shared** `.venv` by `uv sync`, so Spark/Flink workers (same venv path on all nodes) import it directly — the old `addPyFile`/zip-shipping hacks were removed. Run `uv sync` once after cloning. `pyproject.toml` has the `hatchling` build-system + `packages = ["src/stackie"]`.
 
 ## Environment
 
@@ -44,7 +73,7 @@ The **active thesis is top-K busy-cell detection** (heavy-hitter sketches over H
 - `bench_results` — per-run accuracy/throughput metrics. `bench_results_contaminated_20260609` (522 rows) is the **archived contaminated run** (cryptominer present during May22–Jun7); keep it, do not delete or merge into the clean re-run.
 - `cost_results` — measured per-run cost-instrumentation figures.
 - Domain-analysis tables (built by `bench/bus_domain_analysis.py`): `hot_cells`, `route_traffic`, `bus_stops`, `bus_routes`.
-- Live-demo tables (written by `jobs/spark/live_demo.py`): `live_cells`, `live_metrics`.
+- Live-demo tables (written by `engines/spark/live_demo.py`): `live_cells`, `live_metrics`.
 
 Repeatable slices (filter `gps_raw` by `event_date`):
 
@@ -58,17 +87,17 @@ Repeatable slices (filter `gps_raw` by `event_date`):
 
 `utils.py` defines `get_spark(app_name)` and `get_sedona()`. The session is pre-configured for the cluster: Doris catalog `doris` (FE `stackie1:8030`, query 9030, creds embedded), RustFS S3A endpoint `stackie1:9000` with path-style access, and `spark.pyspark.{driver,}python = sys.executable` so all nodes share the same venv path. The `SPARK_JARS_PACKAGES` list (Sedona 1.9.0, spark-doris-connector 26.0.0 for Spark 3.5, mysql-connector-j 9.7.0, hadoop-aws 3.3.4) is **defined but the `.config("spark.jars.packages", …)` line is commented out** — the cluster has the jars pre-installed. Re-enable the line if running against a fresh Spark.
 
-Always use `findspark.init()` before importing PySpark (already done in `utils.py` / `debug_s3.py`).
+Always use `findspark.init()` before importing PySpark (already done in `utils.py` / `ingest/debug_s3.py`).
 
 ## Streaming benchmark pipeline (thesis core)
 
 Central config + shared helpers live in `common.py`: `KAFKA_BOOTSTRAP`, `KAFKA_TOPIC=ufms.telemetry`, Doris connection consts, `WINDOW_SIZE_S=300`/`SLIDE_SIZE_S=10`/`WATERMARK_S`/`K=10`, the `SLICES` dict, `get_windows()`, `ts_to_dt()`, and `stream_load(table, rows)` (HTTP Stream Load that re-sends auth on the FE→BE 307 redirect). Import config from `common.py`, not by hardcoding.
 
 - `sketches/` — the five heavy-hitter algorithms behind `make_sketch(algo, k, epsilon)`: `space_saving` (ss), `misra_gries` (mg), `count_min` (cms), `lossy_counting` (lc), `exact`. All expose `.update(key)` and `.topk(k)`.
-- `producer/producer.py` — Kafka producer. `--csv-dir data/<slice>` (fast, threaded, one thread per `part-*.csv`) or legacy `--slice` (live Doris SSCursor). Keys by `vehicle` → stable partition. `PRODUCER_REALTIME=1` rewrites `event_t` to wall-clock ingest time (needed for any real-time latency measurement; accuracy is meaningless in that mode).
-- `jobs/spark/topk.py` — PySpark Structured Streaming benchmark job. Driver-side sketch state keyed by `(window_start, window_end)`, emitted on watermark; `foreachBatch` → `stream_load("topk_cells", …)`.
-- `jobs/flink/topk.py` (PyFlink) and `jobs/flink/java/topkj.jar` (native-JVM DataStream — the one actually used; PyFlink couldn't sustain the medium-slice fan-out through Beam).
-- `jobs/spark/live_demo.py` — processing-time live job (see Live demo below).
+- `engines/producer/producer.py` — Kafka producer. `--csv-dir data/<slice>` (fast, threaded, one thread per `part-*.csv`) or legacy `--slice` (live Doris SSCursor). Keys by `vehicle` → stable partition. `PRODUCER_REALTIME=1` rewrites `event_t` to wall-clock ingest time (needed for any real-time latency measurement; accuracy is meaningless in that mode).
+- `engines/spark/topk.py` — PySpark Structured Streaming benchmark job. Driver-side sketch state keyed by `(window_start, window_end)`, emitted on watermark; `foreachBatch` → `stream_load("topk_cells", …)`.
+- `engines/flink/topk.py` (PyFlink) and `engines/flink/java/topkj.jar` (native-JVM DataStream — the one actually used; PyFlink couldn't sustain the medium-slice fan-out through Beam).
+- `engines/spark/live_demo.py` — processing-time live job (see Live demo below).
 
 **spark-submit + venv:** the cluster's `spark-submit` defaults to system python (no `h3`/`requests`/`confluent-kafka`). Always run it with `PYSPARK_PYTHON` and `PYSPARK_DRIVER_PYTHON` set to `.venv/bin/python` so the H3 UDF and `stream_load` work on the workers. The jobs guard `import findspark` so they also run under bare `spark-submit`.
 
@@ -83,7 +112,7 @@ Central config + shared helpers live in `common.py`: `KAFKA_BOOTSTRAP`, `KAFKA_T
 
 ## Live demo pipeline (Kafka→Spark→Doris→Grafana, real-time)
 
-`cluster/live_demo.sh {start|stop|status|restart}` orchestrates a wall-clock demo: a looping `PRODUCER_REALTIME=1` producer over `data/medium` plus `jobs/spark/live_demo.py` (processing-time micro-batch, default trigger 5 s). Each batch aggregates by H3 cell → `stream_load` into `live_cells` (ts, cell_id, lat, lon, cnt, n_vehicles, avg_speed) and one summary row into `live_metrics` (events, active_vehicles, ingest_lag_ms, top_cell). Tune with `RATE=`/`TRIGGER=`. Logs in `result/live/`.
+`cluster/live_demo.sh {start|stop|status|restart}` orchestrates a wall-clock demo: a looping `PRODUCER_REALTIME=1` producer over `data/medium` plus `engines/spark/live_demo.py` (processing-time micro-batch, default trigger 5 s). Each batch aggregates by H3 cell → `stream_load` into `live_cells` (ts, cell_id, lat, lon, cnt, n_vehicles, avg_speed) and one summary row into `live_metrics` (events, active_vehicles, ingest_lag_ms, top_cell). Tune with `RATE=`/`TRIGGER=`. Logs in `result/live/`.
 
 ## Grafana
 
@@ -99,10 +128,10 @@ Server on `stackie1:3000` (start: `systemctl start grafana-server`). **Admin use
 
 ## Other scripts
 
-- `to_use.py` — decode base64-encoded UFMS protobuf shards under `/root/Downloads/base64/` into Parquet under `output/`. `MSG_TYPE` constant toggles `WayPoint` (msgType 100) vs `BusWayPoint` (msgType 102). Chunks at 500k rows/parquet. Depends on `ufms_pb2.py` (generated, do not hand-edit).
-- `upload_to_s3.py` — distribute `output/*.parquet` across N folders in RustFS bucket `stackie`. Usage: `python upload_to_s3.py <num_folders>`.
-- `duckdb_s3.py` — batch-download parquet from `s3://stackie/folder_{000,001,002}` and load into local `waypoints.duckdb`. `--batch N` controls files per temp dir (default 50).
-- `debug_s3.py` — three-stage diagnostic: DuckDB single-file read, PyArrow→Spark `mapPartitions` for 10 files, then all files. Use when verifying S3 connectivity / schema.
+- `ingest/to_use.py` — decode base64-encoded UFMS protobuf shards under `/root/Downloads/base64/` into Parquet under `output/`. `MSG_TYPE` constant toggles `WayPoint` (msgType 100) vs `BusWayPoint` (msgType 102). Chunks at 500k rows/parquet. Depends on `ufms_pb2.py` (generated, do not hand-edit).
+- `ingest/upload_to_s3.py` — distribute `output/*.parquet` across N folders in RustFS bucket `stackie`. Usage: `python upload_to_s3.py <num_folders>`.
+- `ingest/duckdb_s3.py` — batch-download parquet from `s3://stackie/folder_{000,001,002}` and load into local `waypoints.duckdb`. `--batch N` controls files per temp dir (default 50).
+- `ingest/debug_s3.py` — three-stage diagnostic: DuckDB single-file read, PyArrow→Spark `mapPartitions` for 10 files, then all files. Use when verifying S3 connectivity / schema.
 - `ufms_pb2.py` — protoc-generated UFMS protobuf bindings; regenerate from upstream `.proto`, do not edit by hand.
 - `checkpoint_dates.txt` — list of `event_date` values already processed end-to-end (resume marker for ingestion work).
 
@@ -116,7 +145,7 @@ Server on `stackie1:3000` (start: `systemctl start grafana-server`). **Admin use
 
 ## Conventions specific to this repo
 
-- Credentials and node hostnames (`stackie1`, etc.) are checked in across `utils.py`, `upload_to_s3.py`, `duckdb_s3.py`, `debug_s3.py`. This is a private thesis cluster — don't refactor them into env vars unless asked.
+- Credentials and node hostnames (`stackie1`, etc.) are checked in across `utils.py`, `ingest/upload_to_s3.py`, `ingest/duckdb_s3.py`, `ingest/debug_s3.py`. This is a private thesis cluster — don't refactor them into env vars unless asked.
 - When writing new code that reads telemetry, always use `x`/`y`/`datetime` column names (not `lon`/`lat`/`ts`) to match `gps_raw` and keep joins working.
 - Thesis benchmark outputs go to `results/<angle>/<engine>/<run_id>.csv` per `4_angles.md`; the current `result/` directory holds preliminary artifacts (e.g. `summary_spark.csv`).
 - The Doris MySQL port is 9030; HTTP Stream Load is 8030. Bulk inserts use Stream Load with ~1 s batch flush, never per-row inserts.

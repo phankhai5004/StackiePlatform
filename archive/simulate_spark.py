@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, ".")
 
-from common import (
+from stackie.common import (
     DORIS_FE, DORIS_MYSQL_PORT, DORIS_USER, DORIS_PASS,
     WINDOW_SIZE_S, SLIDE_SIZE_S, WATERMARK_S, K,
     H3_RESOLUTION, SLICES, ts_to_dt,
@@ -116,7 +116,7 @@ def make_sketch_fn(algo: str, k: int, run_id: str, emit_dt: str):
         # Import inside fn — runs on Spark workers
         import sys, os
         sys.path.insert(0, os.getcwd())
-        from sketches import make_sketch
+        from stackie.sketches import make_sketch
 
         sk = make_sketch(algo, k)
         for cell in pdf["h3_cell"]:

@@ -12,10 +12,10 @@ RocksDB state backend for resilience under memory pressure.
 
 Usage:
     # Direct Python execution (for dev / single-node):
-    uv run python jobs/flink/topk.py --algo ss --epsilon 0.01 --k 10 --run-id flink_ss_001
+    uv run python engines/flink/topk.py --algo ss --epsilon 0.01 --k 10 --run-id flink_ss_001
 
     # Via flink CLI (full cluster):
-    $FLINK_HOME/bin/flink run --python jobs/flink/topk.py --parallelism 12 \
+    $FLINK_HOME/bin/flink run --python engines/flink/topk.py --parallelism 12 \
         -- --algo ss --epsilon 0.01 --k 10 --run-id flink_ss_001
 """
 import argparse
@@ -53,12 +53,12 @@ except ImportError as e:
         f"Tried sys.path: {_py_path}"
     )
 
-from common import (
+from stackie.common import (
     KAFKA_BOOTSTRAP, KAFKA_TOPIC,
     WINDOW_SIZE_S, SLIDE_SIZE_S, WATERMARK_S, K,
     get_windows, geo_to_h3, ts_to_dt, stream_load,
 )
-from sketches import make_sketch
+from stackie.sketches import make_sketch
 
 
 class WindowSketchProcess(KeyedProcessFunction):

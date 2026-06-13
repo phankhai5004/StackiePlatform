@@ -4,8 +4,8 @@ Single process on stackie1. No distributed state.
 This establishes the ceiling: max throughput before this design breaks.
 
 Usage:
-    uv run python python_baseline/topk.py --algo ss --epsilon 0.01 --k 10 --run-id run001
-    uv run python python_baseline/topk.py --algo exact --run-id oracle_py
+    uv run python engines/python/topk.py --algo ss --epsilon 0.01 --k 10 --run-id run001
+    uv run python engines/python/topk.py --algo exact --run-id oracle_py
 """
 import argparse
 import json
@@ -19,12 +19,12 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from confluent_kafka import Consumer, KafkaException
 
-from common import (
+from stackie.common import (
     KAFKA_BOOTSTRAP, KAFKA_TOPIC,
     WINDOW_SIZE_S, SLIDE_SIZE_S, WATERMARK_S, K,
     get_windows, geo_to_h3, ts_to_dt, stream_load,
 )
-from sketches import make_sketch
+from stackie.sketches import make_sketch
 
 _running = True
 

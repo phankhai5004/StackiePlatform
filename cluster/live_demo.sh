@@ -26,7 +26,7 @@ start() {
   else
     nohup bash -c "
       while true; do
-        PRODUCER_REALTIME=1 '$PY' producer/producer.py --ordered-dir '$ORDERED_DIR' --rate-rps $RATE
+        PRODUCER_REALTIME=1 '$PY' engines/producer/producer.py --ordered-dir '$ORDERED_DIR' --rate-rps $RATE
         echo '[loop] producer cycle done, restarting' >&2
       done
     " >"$LOG/producer.log" 2>&1 &
@@ -45,7 +45,7 @@ start() {
       --master spark://stackie1:7077 \
       --conf spark.sql.shuffle.partitions=12 \
       --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.0 \
-      jobs/spark/live_demo.py --trigger-s "$TRIGGER" \
+      engines/spark/live_demo.py --trigger-s "$TRIGGER" \
       >"$LOG/spark.log" 2>&1 &
     echo $! >"$SPARK_PID"
     echo "spark live job started pid=$(cat "$SPARK_PID") trigger=${TRIGGER}s"
@@ -63,7 +63,7 @@ stop() {
     rm -f "$f"
   done
   # spark-submit child JVM
-  pkill -f "jobs/spark/live_demo.py" 2>/dev/null
+  pkill -f "engines/spark/live_demo.py" 2>/dev/null
   echo "stopped."
 }
 

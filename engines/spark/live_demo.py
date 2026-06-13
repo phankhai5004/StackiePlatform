@@ -1,7 +1,7 @@
 """
 Real-time demo pipeline: Kafka -> Spark Structured Streaming -> Doris.
 
-Unlike jobs/spark/topk.py (event-time windows closed on a watermark, for the
+Unlike engines/spark/topk.py (event-time windows closed on a watermark, for the
 benchmark), this job is wall-clock / processing-time oriented so Grafana always
 shows fresh data. Each micro-batch (trigger = --trigger-s, default 5 s) is
 treated as one live window:
@@ -15,12 +15,12 @@ Grafana (5 s auto-refresh) then queries the latest ts for a geomap + time-series
 
 Run the producer with PRODUCER_REALTIME=1 so event_t = wall-clock:
 
-    PRODUCER_REALTIME=1 uv run python producer/producer.py \
+    PRODUCER_REALTIME=1 uv run python engines/producer/producer.py \
         --csv-dir data/medium --rate-rps 3000
 
     spark-submit --master spark://stackie1:7077 \
         --conf spark.sql.shuffle.partitions=12 \
-        jobs/spark/live_demo.py --trigger-s 5
+        engines/spark/live_demo.py --trigger-s 5
 """
 import argparse
 import sys
@@ -30,7 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from common import KAFKA_BOOTSTRAP, KAFKA_TOPIC, stream_load
+from stackie.common import KAFKA_BOOTSTRAP, KAFKA_TOPIC, stream_load
 
 H3_RES = 8
 
@@ -55,7 +55,7 @@ def build_spark(app_name: str):
 def run(topic: str, trigger_s: int) -> None:
     spark = build_spark("live_demo_kafka_doris")
     spark.sparkContext.setLogLevel("WARN")
-    spark.sparkContext.addPyFile("/home/stackie/DATN/common.py")
+    # `stackie` is editable-installed in the shared venv on every worker (uv sync).
 
     from pyspark.sql import functions as F
     from pyspark.sql.types import StringType

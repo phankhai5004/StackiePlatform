@@ -77,7 +77,7 @@ def decode_parquet(parquet_path: Path, cfg: dict) -> tuple[list[dict], int]:
     """Decode one shard; return (matched_records, skipped_count)."""
     import base64
 
-    import ufms_pb2
+    from stackie import ufms_pb2
 
     df = pd.read_parquet(parquet_path)
     col = df.columns[0]

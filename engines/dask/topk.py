@@ -14,7 +14,7 @@ Modes:
   realtime — micro-batch loop reading Kafka, emit closed windows (latency).
 
 Usage:
-  uv run python jobs/dask/topk.py --algo ss --epsilon 0.01 --k 10 \
+  uv run python engines/dask/topk.py --algo ss --epsilon 0.01 --k 10 \
       --run-id dask001 --slice medium --scheduler stackie1:8786
 """
 import argparse
@@ -29,12 +29,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from common import (
+from stackie.common import (
     KAFKA_BOOTSTRAP, KAFKA_TOPIC,
     WINDOW_SIZE_S, SLIDE_SIZE_S, WATERMARK_S, K,
     get_windows, geo_to_h3, ts_to_dt, stream_load,
 )
-from sketches import make_sketch
+from stackie.sketches import make_sketch
 
 DATA_DIR = Path(__file__).parent.parent.parent / "data"
 
@@ -46,8 +46,8 @@ def process_rows(rows, algo: str, epsilon: float, k: int,
                  window_size: int, slide: int):
     """Worker task: rows=[(t,x,y),...] -> ({(ws,we): sketch}, peak_state_bytes)."""
     sys.path.insert(0, "/home/stackie/DATN")
-    from common import get_windows as _gw, geo_to_h3 as _h3
-    from sketches import make_sketch as _mk
+    from stackie.common import get_windows as _gw, geo_to_h3 as _h3
+    from stackie.sketches import make_sketch as _mk
 
     sk_by_win = {}
     for (t, x, y) in rows:
@@ -168,8 +168,8 @@ def run_realtime(algo, epsilon, k, run_id, scheduler, emit_interval_s):
 
     def map_batch(events, algo, epsilon, k, ws_, sl_):
         sys.path.insert(0, str(Path(__file__).parent.parent.parent))
-        from common import get_windows as _gw, geo_to_h3 as _h3
-        from sketches import make_sketch as _mk
+        from stackie.common import get_windows as _gw, geo_to_h3 as _h3
+        from stackie.sketches import make_sketch as _mk
         local = {}
         for (t, x, y) in events:
             cell = _h3(y, x)

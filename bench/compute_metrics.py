@@ -22,7 +22,7 @@ import pymysql
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from common import (
+from stackie.common import (
     DORIS_FE, DORIS_MYSQL_PORT, DORIS_USER, DORIS_PASS,
     WINDOW_SIZE_S, SLIDE_SIZE_S, WATERMARK_S,
     stream_load,

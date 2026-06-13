@@ -25,7 +25,7 @@ import pandas as pd
 import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from common import (
+from stackie.common import (
     WINDOW_SIZE_S, SLIDE_SIZE_S, H3_RESOLUTION,
     ts_to_dt, stream_load,
 )

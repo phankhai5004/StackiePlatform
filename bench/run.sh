@@ -236,7 +236,7 @@ json.dump({'partitions':parts,'version':1}, open('/tmp/_del.json','w'))
 
     case "$engine" in
         python)
-            nohup uv run python python_baseline/topk.py \
+            nohup uv run python engines/python/topk.py \
                 --algo "$algo" --epsilon "$epsilon" --k "$K" --run-id "$run_id" \
                 > "${out_dir}/engine.log" 2>&1 &
             engine_pid=$!
@@ -245,7 +245,7 @@ json.dump({'partitions':parts,'version':1}, open('/tmp/_del.json','w'))
             nohup spark-submit \
                 --master spark://stackie1:7077 \
                 --conf spark.sql.shuffle.partitions=12 \
-                jobs/spark/topk.py \
+                engines/spark/topk.py \
                 --algo "$algo" --epsilon "$epsilon" --k "$K" --run-id "$run_id" \
                 > "${out_dir}/engine.log" 2>&1 &
             engine_pid=$!
@@ -254,7 +254,7 @@ json.dump({'partitions':parts,'version':1}, open('/tmp/_del.json','w'))
             # Submit detached native-JVM job (no PyFlink/Beam); capture job ID.
             local submit_out
             submit_out=$("$FLINK_HOME/bin/flink" run -d \
-                -c topk.TopKJob jobs/flink/java/topkj.jar \
+                -c topk.TopKJob engines/flink/java/topkj.jar \
                 -p "$par" \
                 --algo "$algo" --epsilon "$epsilon" --k "$K" \
                 --run-id "$run_id" --parallelism "$par" \
@@ -281,7 +281,7 @@ json.dump({'partitions':parts,'version':1}, open('/tmp/_del.json','w'))
     [[ -d "$csv_dir" ]] || die "CSV dir $csv_dir not found; run export_to_csv.py first"
 
     log "starting producer: csv_dir=$csv_dir rate=$rate"
-    nohup uv run python producer/producer.py \
+    nohup uv run python engines/producer/producer.py \
         --csv-dir "$csv_dir" --rate-rps "$rate" \
         > "${out_dir}/producer.log" 2>&1 &
     local prod_pid=$!

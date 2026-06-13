@@ -13,10 +13,10 @@ Key by vehicle → same vehicle always lands on same Kafka partition.
 
 Usage:
     # CSV mode (fast, reproducible — use for benchmarks)
-    uv run python producer/producer.py --csv-dir data/medium --rate-rps 10000
+    uv run python engines/producer/producer.py --csv-dir data/medium --rate-rps 10000
 
     # Doris live mode (legacy)
-    uv run python producer/producer.py --slice medium --rate-rps 10000
+    uv run python engines/producer/producer.py --slice medium --rate-rps 10000
 """
 import argparse
 import csv
@@ -39,7 +39,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from confluent_kafka import Producer
 from tqdm import tqdm
 
-from common import KAFKA_BOOTSTRAP, KAFKA_TOPIC, SLICES
+from stackie.common import KAFKA_BOOTSTRAP, KAFKA_TOPIC, SLICES
 
 PRODUCER_CONFIG = {
     "bootstrap.servers": KAFKA_BOOTSTRAP,
@@ -212,7 +212,7 @@ def run_csv_ordered(csv_dir: Path, rate_rps: int, topic: str,
 def run_doris(start_date: str, end_date: str, vehicle_limit: int | None,
               rate_rps: int, topic: str, dry_run: bool = False) -> None:
     import pymysql
-    from common import DORIS_FE, DORIS_MYSQL_PORT, DORIS_USER, DORIS_PASS
+    from stackie.common import DORIS_FE, DORIS_MYSQL_PORT, DORIS_USER, DORIS_PASS
 
     QUERY = """
     SELECT vehicle, datetime, driver, speed, x, y, heading,

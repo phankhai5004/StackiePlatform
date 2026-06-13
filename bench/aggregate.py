@@ -26,7 +26,7 @@ import matplotlib.ticker as ticker
 import pandas as pd
 import pymysql
 
-from common import DORIS_FE, DORIS_MYSQL_PORT, DORIS_USER, DORIS_PASS
+from stackie.common import DORIS_FE, DORIS_MYSQL_PORT, DORIS_USER, DORIS_PASS
 
 FIGURES_DIR = Path(__file__).parent.parent / "figures"
 FIGURES_DIR.mkdir(exist_ok=True)

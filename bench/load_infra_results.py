@@ -2,7 +2,7 @@
 import csv, glob, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from common import stream_load
+from stackie.common import stream_load
 
 RESULTS = Path(__file__).parent.parent / "results"
 

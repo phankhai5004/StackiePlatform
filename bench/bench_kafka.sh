@@ -96,7 +96,7 @@ wait_doris_stable() {
 # ── step 1: produce ───────────────────────────────────────────────────────────
 if [[ $SKIP_PRODUCE -eq 0 ]]; then
     log "=== STEP 1: producing ${VEHICLES} vehicles to Kafka ==="
-    uv run python producer/producer.py \
+    uv run python engines/producer/producer.py \
         --slice "$SLICE" \
         --vehicle-limit "$VEHICLES" \
         --rate-rps 0 \
@@ -111,8 +111,8 @@ fi
 log "=== STEP 2: starting Python consumer (run_id=$RUN_PY) ==="
 
 # Override consumer group in topk.py via env — we patch the group via run_id
-# python_baseline/topk.py uses group.id = "topk-python-{run_id}"
-nohup uv run python python_baseline/topk.py \
+# engines/python/topk.py uses group.id = "topk-python-{run_id}"
+nohup uv run python engines/python/topk.py \
     --algo "$ALGO" \
     --epsilon "$EPSILON" \
     --k "$K" \
@@ -134,7 +134,7 @@ log "=== STEP 3: starting Spark consumer (run_id=$RUN_SP) ==="
 nohup spark-submit \
     --master "spark://stackie1:7077" \
     --conf "spark.sql.shuffle.partitions=12" \
-    jobs/spark/topk.py \
+    engines/spark/topk.py \
     --algo "$ALGO" \
     --epsilon "$EPSILON" \
     --k "$K" \
