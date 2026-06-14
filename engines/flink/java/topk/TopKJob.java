@@ -156,6 +156,7 @@ public class TopKJob {
         private final int watermark;
         private transient ValueState<Sketches.Sketch> sketchState;
         private transient ValueState<Double> maxEmitState;
+        private transient ValueState<Boolean> emittedState;
 
         WindowSketch(String algo, double eps, int k, String runId, int watermark) {
             this.algo = algo; this.eps = eps; this.k = k; this.runId = runId; this.watermark = watermark;
@@ -166,11 +167,18 @@ public class TopKJob {
                     new ValueStateDescriptor<>("sketch", Sketches.Sketch.class));
             maxEmitState = getRuntimeContext().getState(
                     new ValueStateDescriptor<>("maxEmit", Double.class));
+            emittedState = getRuntimeContext().getState(
+                    new ValueStateDescriptor<>("emitted", Boolean.class));
         }
 
         @Override public void processElement(Tuple3<Long, String, Double> v, Context ctx, Collector<String> out)
                 throws Exception {
             long we = v.f0; String cell = v.f1; double et = v.f2;
+            // Window already closed+emitted (timer fired): a late straggler would
+            // recreate state, register a new timer, and re-emit — overwriting the
+            // good rows via the topk_cells UNIQUE KEY. Drop it (past-watermark late).
+            Boolean done = emittedState.value();
+            if (done != null && done) return;
             Sketches.Sketch sk = sketchState.value();
             if (sk == null) sk = Sketches.make(algo, k, eps);
             sk.update(cell);
@@ -197,6 +205,7 @@ public class TopKJob {
             }
             sketchState.clear();
             maxEmitState.clear();
+            emittedState.update(Boolean.TRUE);
         }
 
         private static String jsonRow(String we, String algo, String runId, int rank,

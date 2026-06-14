@@ -31,7 +31,9 @@ class MisraGries:
             self._counters = new
 
     def topk(self, k: int) -> List[Tuple[str, int]]:
-        return sorted(self._counters.items(), key=lambda x: -x[1])[:k]
+        # Tie-break by key asc so rank order is deterministic regardless of
+        # arrival/insertion order (needed for reproducible accuracy).
+        return sorted(self._counters.items(), key=lambda x: (-x[1], x[0]))[:k]
 
     def estimate(self, key: str) -> int:
         return self._counters.get(key, 0)
@@ -43,7 +45,7 @@ class MisraGries:
         for k, c in other._counters.items():
             merged[k] = merged.get(k, 0) + c
         result = MisraGries(self.capacity)
-        for k, c in sorted(merged.items(), key=lambda x: -x[1])[: self.capacity]:
+        for k, c in sorted(merged.items(), key=lambda x: (-x[1], x[0]))[: self.capacity]:
             result._counters[k] = c
         return result
 

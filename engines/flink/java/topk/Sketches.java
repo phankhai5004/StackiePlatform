@@ -36,7 +36,10 @@ public final class Sketches {
 
     private static List<Map.Entry<String, Long>> topkOf(Map<String, Long> counts, int k) {
         List<Map.Entry<String, Long>> e = new ArrayList<>(counts.entrySet());
-        e.sort(Comparator.comparingLong((Map.Entry<String, Long> x) -> x.getValue()).reversed());
+        // count desc, then key asc — deterministic tie-break matching the Python
+        // sketches (key=lambda x: (-x[1], x[0])) so rank order is reproducible.
+        e.sort(Comparator.comparingLong((Map.Entry<String, Long> x) -> x.getValue()).reversed()
+                .thenComparing(Map.Entry::getKey));
         return e.subList(0, Math.min(k, e.size()));
     }
 
@@ -181,7 +184,9 @@ public final class Sketches {
             for (String key : candidates.keySet()) {
                 refreshed.add(new AbstractMap.SimpleEntry<>(key, query(key)));
             }
-            refreshed.sort(Comparator.comparingLong((Map.Entry<String, Long> x) -> x.getValue()).reversed());
+            // count desc, then key asc — matches Python CMS topk tie-break.
+            refreshed.sort(Comparator.comparingLong((Map.Entry<String, Long> x) -> x.getValue()).reversed()
+                    .thenComparing(Map.Entry::getKey));
             return refreshed.subList(0, Math.min(k, refreshed.size()));
         }
     }

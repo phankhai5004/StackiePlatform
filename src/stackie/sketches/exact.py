@@ -16,7 +16,9 @@ class Exact:
         self._counts[key] = self._counts.get(key, 0) + count
 
     def topk(self, k: int) -> List[Tuple[str, int]]:
-        return sorted(self._counts.items(), key=lambda x: -x[1])[:k]
+        # Tie-break by key asc so rank order is deterministic regardless of
+        # arrival/insertion order (needed for reproducible accuracy).
+        return sorted(self._counts.items(), key=lambda x: (-x[1], x[0]))[:k]
 
     def estimate(self, key: str) -> int:
         return self._counts.get(key, 0)

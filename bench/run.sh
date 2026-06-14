@@ -42,6 +42,15 @@ DRAIN_TIMEOUT_S=180
 RUNS=5
 SWEEP="all"
 
+# Accuracy mode: deterministic, reproducible accuracy runs. Drives a single-thread
+# time-ordered replay (producer --ordered-dir) into a SINGLE-partition topic with
+# engine parallelism 1, so every engine sees events in the same event-time order.
+# Same algo → same P@K/ARE across reps and comparable across engines. Throughput/
+# latency sweeps leave this off (parallel 12-partition path). Off by default.
+ACCURACY="${ACCURACY:-0}"
+ACC_TOPIC="ufms.telemetry.acc"
+ACC_ORDERED_DIR="data/medium_sorted"
+
 # OFAT baseline (master plan §5 Phase 2)
 BASELINE_ENGINE="flink"
 BASELINE_ALGO="ss"
@@ -57,6 +66,7 @@ while [[ $# -gt 0 ]]; do
         --dry-run) DRY_RUN=1;   shift   ;;
         --sweep)   SWEEP="$2";  shift 2 ;;
         --runs)    RUNS="$2";   shift 2 ;;
+        --accuracy) ACCURACY=1; shift   ;;
         *) echo "[run.sh] unknown arg $1"; exit 1 ;;
     esac
 done
@@ -67,6 +77,22 @@ mkdir -p "results/idea6" figures
 log() { echo "[run.sh] $(date '+%H:%M:%S') $*"; }
 
 die() { echo "[run.sh] ERROR: $*" >&2; exit 1; }
+
+# ── accuracy mode setup ───────────────────────────────────────────────────────
+if [[ "$ACCURACY" == "1" ]]; then
+    KAFKA_TOPIC="$ACC_TOPIC"                 # cascades to wipe + (passed) engines
+    [[ -d "$ACC_ORDERED_DIR" ]] || die \
+        "accuracy mode needs $ACC_ORDERED_DIR; run: uv run python bench/extract_medium_sorted.py"
+    # Single-partition topic so Kafka preserves total order (create if missing).
+    if ! /opt/kafka/bin/kafka-topics.sh --bootstrap-server stackie1:9092 \
+            --describe --topic "$KAFKA_TOPIC" >/dev/null 2>&1; then
+        log "creating single-partition accuracy topic $KAFKA_TOPIC"
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server stackie1:9092 \
+            --create --topic "$KAFKA_TOPIC" --partitions 1 --replication-factor 3 \
+            --config 'compression.type=zstd' 2>/dev/null || true
+    fi
+    log "ACCURACY MODE: topic=$KAFKA_TOPIC (1 partition), ordered replay, parallelism=1"
+fi
 
 wait_lag_zero() {
     local group="$1" timeout="$2"
@@ -167,6 +193,10 @@ ensure_services() {
 run_single() {
     local engine="$1" algo="$2" epsilon="$3" rate="$4" par="$5" seed="$6"
 
+    # Accuracy mode: pin parallelism to 1 so a single consumer task reads the
+    # single-partition topic in offset order (== event-time order under ordered replay).
+    if [[ "$ACCURACY" == "1" ]]; then par=1; fi
+
     local ts
     ts=$(date '+%Y%m%d_%H%M%S')
     local run_id="${engine}_${algo}_eps${epsilon//./p}_${rate}rps_k${K}_s${seed}_${ts}"
@@ -210,7 +240,7 @@ run_single() {
         if (( $(date +%s) - _wipe_start > 120 )); then
             python3 -c "
 import subprocess, json, sys
-out = subprocess.check_output(['/opt/kafka/bin/kafka-get-offsets.sh','--bootstrap-server','stackie1:9092','--topic','ufms.telemetry'], text=True)
+out = subprocess.check_output(['/opt/kafka/bin/kafka-get-offsets.sh','--bootstrap-server','stackie1:9092','--topic','${KAFKA_TOPIC}'], text=True)
 parts = [{'topic':t,'partition':int(p),'offset':int(o)} for t,p,o in (l.strip().split(':') for l in out.strip().split('\n') if l.strip())]
 json.dump({'partitions':parts,'version':1}, open('/tmp/_del.json','w'))
 " 2>/dev/null || true
@@ -238,6 +268,7 @@ json.dump({'partitions':parts,'version':1}, open('/tmp/_del.json','w'))
         python)
             nohup uv run python engines/python/topk.py \
                 --algo "$algo" --epsilon "$epsilon" --k "$K" --run-id "$run_id" \
+                --topic "$KAFKA_TOPIC" \
                 > "${out_dir}/engine.log" 2>&1 &
             engine_pid=$!
             ;;
@@ -247,6 +278,7 @@ json.dump({'partitions':parts,'version':1}, open('/tmp/_del.json','w'))
                 --conf spark.sql.shuffle.partitions=12 \
                 engines/spark/topk.py \
                 --algo "$algo" --epsilon "$epsilon" --k "$K" --run-id "$run_id" \
+                --topic "$KAFKA_TOPIC" \
                 > "${out_dir}/engine.log" 2>&1 &
             engine_pid=$!
             ;;
@@ -258,6 +290,7 @@ json.dump({'partitions':parts,'version':1}, open('/tmp/_del.json','w'))
                 -p "$par" \
                 --algo "$algo" --epsilon "$epsilon" --k "$K" \
                 --run-id "$run_id" --parallelism "$par" \
+                --topic "$KAFKA_TOPIC" \
                 --window-size "${WINDOW_SIZE_S:-300}" \
                 --slide-size "${SLIDE_SIZE_S:-10}" \
                 --watermark "${WATERMARK_S:-30}" \
@@ -276,15 +309,26 @@ json.dump({'partitions':parts,'version':1}, open('/tmp/_del.json','w'))
     log "warming up ${WARM_UP_S}s…"
     sleep "$WARM_UP_S"
 
-    # Step 4: start producer (CSV mode — reproducible, rate-accurate)
-    local csv_dir="data/${SLICE}"
-    [[ -d "$csv_dir" ]] || die "CSV dir $csv_dir not found; run export_to_csv.py first"
-
-    log "starting producer: csv_dir=$csv_dir rate=$rate"
-    nohup uv run python engines/producer/producer.py \
-        --csv-dir "$csv_dir" --rate-rps "$rate" \
-        > "${out_dir}/producer.log" 2>&1 &
-    local prod_pid=$!
+    # Step 4: start producer.
+    # Accuracy mode: single-thread time-ordered replay (--ordered-dir) so events
+    # reach the single-partition topic in chronological order → deterministic.
+    # Otherwise: parallel vehicle-partitioned CSV mode (reproducible, rate-accurate).
+    local prod_pid
+    if [[ "$ACCURACY" == "1" ]]; then
+        log "starting producer: ordered-dir=$ACC_ORDERED_DIR topic=$KAFKA_TOPIC rate=$rate"
+        nohup uv run python engines/producer/producer.py \
+            --ordered-dir "$ACC_ORDERED_DIR" --rate-rps "$rate" --topic "$KAFKA_TOPIC" \
+            > "${out_dir}/producer.log" 2>&1 &
+        prod_pid=$!
+    else
+        local csv_dir="data/${SLICE}"
+        [[ -d "$csv_dir" ]] || die "CSV dir $csv_dir not found; run export_to_csv.py first"
+        log "starting producer: csv_dir=$csv_dir rate=$rate"
+        nohup uv run python engines/producer/producer.py \
+            --csv-dir "$csv_dir" --rate-rps "$rate" --topic "$KAFKA_TOPIC" \
+            > "${out_dir}/producer.log" 2>&1 &
+        prod_pid=$!
+    fi
     log "producer pid=$prod_pid"
 
     # Step 4b: start cluster resource sampler (covers the steady-state load window)

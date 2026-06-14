@@ -53,7 +53,9 @@ class CountMinSketch:
     def topk(self, k: int) -> List[Tuple[str, int]]:
         # Refresh estimates for candidates then sort
         refreshed = {key: self.query(key) for key in self._candidates}
-        return sorted(refreshed.items(), key=lambda x: -x[1])[:k]
+        # Tie-break by key asc so rank order is deterministic regardless of
+        # arrival/insertion order (needed for reproducible accuracy).
+        return sorted(refreshed.items(), key=lambda x: (-x[1], x[0]))[:k]
 
     def merge(self, other: "CountMinSketch") -> "CountMinSketch":
         if self.w != other.w or self.d != other.d:

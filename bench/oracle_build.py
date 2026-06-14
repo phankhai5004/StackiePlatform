@@ -13,7 +13,6 @@ Writes to ufms.topk_oracle (UNIQUE KEY on window_end, slice, rank — safe to
 re-run; existing rows for the same slice are overwritten via MoW).
 """
 import argparse
-import heapq
 import time
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -107,7 +106,9 @@ def build_oracle(events: list[tuple[int, str]], slice_name: str,
             w_idx += 1
             continue
 
-        top = heapq.nlargest(k_store, counts.items(), key=lambda x: x[1])
+        # count desc, then cell_id asc — same deterministic tie-break as the
+        # sketches' topk() so the rank-K boundary aligns (exact must score P@K=1.0).
+        top = sorted(counts.items(), key=lambda x: (-x[1], x[0]))[:k_store]
         we_dt = ts_to_dt(we)
 
         for rank, (cell, cnt) in enumerate(top, 1):

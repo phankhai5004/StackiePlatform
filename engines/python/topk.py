@@ -72,6 +72,7 @@ def run(algo: str, epsilon: float, k: int, run_id: str,
     # window_key (ws, we) → sketch
     window_sketches: dict = {}
     window_max_emit: dict = {}   # window_key → max producer emit_t (s) seen, for e2e latency
+    window_emitted: set = set()  # closed+emitted windows: drop late stragglers
     max_event_t: int = 0
     n_events = 0
     n_emit = 0
@@ -103,13 +104,15 @@ def run(algo: str, epsilon: float, k: int, run_id: str,
 
             for ws, we in get_windows(t, WINDOW_SIZE_S, SLIDE_SIZE_S):
                 key = (ws, we)
+                # Already emitted in a prior flush: a late straggler would
+                # recreate the state with only itself and overwrite the good rows
+                # via the topk_cells UNIQUE KEY. Drop it (past-watermark late).
+                if key in window_emitted:
+                    continue
                 if key not in window_sketches:
                     window_sketches[key] = make_sketch(algo, k, epsilon)
                 sk = window_sketches[key]
-                if algo == "mg":
-                    sk.update(cell)
-                else:
-                    sk.update(cell)
+                sk.update(cell)
                 if et > window_max_emit.get(key, 0.0):
                     window_max_emit[key] = et
             n_events += 1
@@ -127,6 +130,7 @@ def run(algo: str, epsilon: float, k: int, run_id: str,
                 now_ms = time.time() * 1000.0
                 for ws, we in to_emit:
                     sk = window_sketches.pop((ws, we))
+                    window_emitted.add((ws, we))
                     # e2e latency = sink wall-clock − latest producer ingest time in window
                     max_emit = window_max_emit.pop((ws, we), 0.0)
                     lat_ms = round(now_ms - max_emit * 1000.0, 1) if max_emit > 0 else None

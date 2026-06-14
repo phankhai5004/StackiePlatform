@@ -1231,9 +1231,11 @@ Partition tuning     & sustain 30\,K\,rps                & 28.5\,K\,rps at 12 pa
   \item \textbf{Warm-up}: each engine receives a 60-second warm-up before
         measurements begin, amortising JVM JIT compilation and stream
         consumer assignment.
-  \item \textbf{Deterministic ordering}: the CSV-mode producer iterates
-        a frozen ordered file, ensuring identical event sequence across all
-        repetitions of the same configuration.
+  \item \textbf{Deterministic ordering}: the accuracy sweeps fix the event
+        ingest order so that every repetition and every engine processes the
+        identical event-time sequence (see \S\ref{sec:ttv-repro}). Throughput
+        and latency sweeps instead use the parallel, vehicle-partitioned
+        replay, for which ingest order does not affect the quantity measured.
   \item \textbf{LAN-only NTP}: the cluster cannot reach external NTP
         servers (firewall blocks UDP 123 returns); \texttt{chrony} is
         configured with \texttt{stackie1} as a local-stratum-8 source and
@@ -1245,6 +1247,44 @@ Partition tuning     & sustain 30\,K\,rps                & 28.5\,K\,rps at 12 pa
         wall-clock times reported in logs should not be compared across
         sessions.
 \end{itemize}
+
+\subsection{Accuracy Reproducibility and Event Ordering}
+\label{sec:ttv-repro}
+
+The approximate heavy-hitter sketches evaluated here are not all order
+independent. Space-Saving, Misra-Gries, and Lossy Counting track a bounded
+subset of keys whose membership and estimated counts depend on the order in
+which keys arrive, so the same window multiset can yield a different top-K under
+a different ingest order. Count-Min and the Exact counter accumulate
+order-independent counts, but the top-K ranking still depends on iteration order
+when several cells tie at the rank-K boundary. Under a streaming engine, ingest
+order is itself nondeterministic: a multi-threaded producer and parallel
+consumption across twelve Kafka partitions interleave records differently on
+each run, which would make the measured precision-at-K and average relative
+error vary between otherwise identical repetitions, and between engines, for
+reasons unrelated to the algorithms under study.
+
+To isolate algorithmic accuracy from this measurement artefact, the accuracy
+sweeps fix the ingest order. Events are replayed in event-time order by a single
+producer thread into a single-partition topic, and each engine runs at
+parallelism one, so every engine and every repetition consumes the identical
+sequence. A single deterministic tie-break (count descending, then cell
+identifier ascending) is applied uniformly in the Python and JVM sketch
+implementations and in the exact oracle, so the rank-K boundary is resolved
+consistently. Under this protocol the Exact, Count-Min, Space-Saving, and
+Misra-Gries results are bit-for-bit reproducible across repetitions and directly
+comparable across engines. Lossy Counting is likewise reproducible across
+repetitions, but its estimate depends on the position of each key relative to
+its bucket boundaries; this is a property of the algorithm rather than a
+measurement artefact, and it accounts for the residual accuracy gap between
+Lossy Counting and the other sketches. One residual remains for Space-Saving:
+when several keys share the minimum count, which one is evicted is decided by
+hash-map iteration order, which is not identical between the Python and JVM
+runtimes, so cross-engine Space-Saving accuracy can differ marginally at
+eviction ties. The throughput and latency sweeps deliberately retain the
+parallel, twelve-partition replay, because those metrics characterise the
+engines under realistic concurrent ingestion and are unaffected by the
+event order within a window.
 
 \subsection{External Validity}
 

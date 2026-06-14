@@ -32,7 +32,9 @@ class SpaceSaving:
             self._errors[key] = min_count
 
     def topk(self, k: int) -> List[Tuple[str, int]]:
-        return sorted(self._counts.items(), key=lambda x: -x[1])[:k]
+        # Tie-break by key asc so rank order is deterministic regardless of
+        # arrival/insertion order (needed for reproducible accuracy).
+        return sorted(self._counts.items(), key=lambda x: (-x[1], x[0]))[:k]
 
     def estimate(self, key: str) -> int:
         return self._counts.get(key, 0)
@@ -47,7 +49,7 @@ class SpaceSaving:
         for k, c in other._counts.items():
             merged[k] = merged.get(k, 0) + c
         result = SpaceSaving(self.capacity)
-        for k, c in sorted(merged.items(), key=lambda x: -x[1])[: self.capacity]:
+        for k, c in sorted(merged.items(), key=lambda x: (-x[1], x[0]))[: self.capacity]:
             result._counts[k] = c
             result._errors[k] = 0
         return result

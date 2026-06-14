@@ -38,9 +38,11 @@ class LossyCounting:
             }
 
     def topk(self, k: int) -> List[Tuple[str, int]]:
+        # Tie-break by key asc so rank order is deterministic regardless of
+        # arrival/insertion order (needed for reproducible accuracy).
         return sorted(
             ((key, v[0]) for key, v in self._entries.items()),
-            key=lambda x: -x[1],
+            key=lambda x: (-x[1], x[0]),
         )[:k]
 
     def estimate(self, key: str) -> int:

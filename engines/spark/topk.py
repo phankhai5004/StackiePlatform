@@ -100,6 +100,7 @@ def run(algo: str, epsilon: float, k: int, run_id: str,
     _state: dict = {}      # (ws, we) -> sketch
     _max_emit: dict = {}   # (ws, we) -> max producer emit_t (s) seen, for e2e latency
     _max_t: list = [0]     # mutable int via list
+    _emitted: set = set()  # (ws, we) already emitted: ignore stragglers (see below)
 
     def process_batch(batch_df, epoch_id):
         rows = batch_df.collect()
@@ -114,6 +115,11 @@ def run(algo: str, epsilon: float, k: int, run_id: str,
                 _max_t[0] = t
             for ws, we in get_windows(t, WINDOW_SIZE_S, SLIDE_SIZE_S):
                 key = (ws, we)
+                # Window already closed+emitted in a prior batch: a late straggler
+                # would recreate the state with only itself and overwrite the good
+                # rows via the topk_cells UNIQUE KEY. Drop it (past-watermark late).
+                if key in _emitted:
+                    continue
                 if key not in _state:
                     _state[key] = make_sketch(algo, k, epsilon)
                 sk = _state[key]
@@ -130,6 +136,7 @@ def run(algo: str, epsilon: float, k: int, run_id: str,
             now_ms = time.time() * 1000.0
             for ws, we in to_emit:
                 sk = _state.pop((ws, we))
+                _emitted.add((ws, we))
                 # e2e latency = sink wall-clock − latest producer ingest time in window
                 max_emit = _max_emit.pop((ws, we), 0.0)
                 lat_ms = round(now_ms - max_emit * 1000.0, 1) if max_emit > 0 else None
