@@ -36,9 +36,9 @@ KAFKA_BOOTSTRAP="stackie1:9092"
 SLICE="medium"
 K=10
 DRY_RUN=0
-WARM_UP_S=60
-STEADY_STATE_S=300
-DRAIN_TIMEOUT_S=180
+WARM_UP_S="${WARM_UP_S:-60}"
+STEADY_STATE_S="${STEADY_STATE_S:-300}"
+DRAIN_TIMEOUT_S="${DRAIN_TIMEOUT_S:-180}"
 RUNS=5
 SWEEP="all"
 
@@ -49,7 +49,7 @@ SWEEP="all"
 # latency sweeps leave this off (parallel 12-partition path). Off by default.
 ACCURACY="${ACCURACY:-0}"
 ACC_TOPIC="ufms.telemetry.acc"
-ACC_ORDERED_DIR="data/medium_sorted"
+ACC_ORDERED_DIR="${ACC_ORDERED_DIR:-data/medium_sorted}"
 
 # OFAT baseline (master plan §5 Phase 2)
 BASELINE_ENGINE="flink"
@@ -577,8 +577,23 @@ _run_flinktopup() {
     done
 }
 
+# Smoke: one rep per (engine, algo), no extra reps — for quick cross-engine
+# equality checks (best run with --accuracy). Configure via env:
+#   SMOKE_ENGINES (default "python spark flink"), SMOKE_ALGOS (default "exact").
+_run_smoke() {
+    local engines="${SMOKE_ENGINES:-python spark flink}"
+    local algos="${SMOKE_ALGOS:-exact}"
+    log "--- smoke: engines=[$engines] algos=[$algos] ε=$BASELINE_EPSILON ---"
+    for algo in $algos; do
+        for eng in $engines; do
+            run_single "$eng" "$algo" "$BASELINE_EPSILON" "$BASELINE_RATE" "$BASELINE_PAR" 1
+        done
+    done
+}
+
 case "$SWEEP" in
 all) _run_s1; _run_s2; _run_s3; _run_s4; _run_s5; _run_s6; _run_s7 ;;
+smoke) _run_smoke ;;
 s1)  _run_s1 ;;
 s2)  _run_s2 ;;
 s3)  _run_s3 ;;
@@ -596,6 +611,11 @@ s2topup) _run_s2topup ;;
 flinktopup) _run_flinktopup ;;
 *)   die "unknown --sweep value: $SWEEP (valid: all s1 s2 s3 s4 s5 s6 s7 s1f s2f s3f s1topup s2topup flinktopup)" ;;
 esac
+
+if [[ "$SWEEP" == "smoke" ]]; then
+    log "=== smoke sweep done (skipping figure aggregation) ==="
+    exit 0
+fi
 
 log "=== sweep done — generating figures ==="
 uv run python bench/aggregate.py --run-prefix ""
