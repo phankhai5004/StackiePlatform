@@ -70,9 +70,15 @@ def compute_accuracy(run_id: str, slice_name: str, k: int) -> dict:
                 AND o.rank      <= %s
             WHERE p.run_id = %s
               AND p.rank   <= %s
+              -- Score only fully-formed windows the oracle defines. The engines
+              -- also emit the leading/trailing partial windows (first/last
+              -- WINDOW_SIZE_S), which the oracle omits; counting those as misses
+              -- understated P@K (e.g. exact scored 0.9995 instead of 1.0).
+              AND p.window_end >= (SELECT MIN(window_end) FROM ufms.topk_oracle WHERE slice = %s)
+              AND p.window_end <= (SELECT MAX(window_end) FROM ufms.topk_oracle WHERE slice = %s)
             GROUP BY p.window_end
         ) t
-    """, (k, slice_name, k, run_id, k))
+    """, (k, slice_name, k, run_id, k, slice_name, slice_name))
 
     if not rows or rows[0]["precision_at_k"] is None:
         print(f"[metrics] WARNING: no topk_cells rows for run_id={run_id}", file=sys.stderr)
