@@ -1,0 +1,24 @@
+# Kafka 4.x KRaft — combined broker+controller. Per-node fields filled by
+# cluster/provision.sh: @@NODE_ID@@ (1/2/3) and @@ADVERTISED_IP@@ (that node IP).
+process.roles=broker,controller
+node.id=@@NODE_ID@@
+controller.quorum.voters=1@stackie1:9093,2@stackie2:9093,3@stackie3:9093
+listeners=PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+inter.broker.listener.name=PLAINTEXT
+advertised.listeners=PLAINTEXT://@@ADVERTISED_IP@@:9092
+controller.listener.names=CONTROLLER
+listener.security.protocol.map=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+log.dirs=@@KAFKA_DATA_DIR@@
+num.partitions=1
+num.recovery.threads.per.data.dir=1
+offsets.topic.replication.factor=3
+transaction.state.log.replication.factor=3
+transaction.state.log.min.isr=2
+log.retention.hours=168
+log.segment.bytes=1073741824
+log.retention.check.interval.ms=300000
+num.network.threads=6
+num.io.threads=8
+socket.send.buffer.bytes=102400
+socket.receive.buffer.bytes=102400
+socket.request.max.bytes=104857600

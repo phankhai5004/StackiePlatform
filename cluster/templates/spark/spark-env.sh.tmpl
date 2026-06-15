@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Spark env. Master uses the stackie1 alias (resolves via /etc/hosts). The
+# per-node memory branch relies on each node's OS hostname being stackie1/2/3
+# (provision.sh sets it via hostnamectl).
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+export SPARK_MASTER_HOST=stackie1
+export SPARK_MASTER_WEBUI_PORT=8090
+export SPARK_WORKER_WEBUI_PORT=8091
+export SPARK_LOG_DIR=/opt/spark/logs
+export SPARK_PID_DIR=/opt/spark/pids
+export SPARK_DAEMON_MEMORY=512m
+if [ "$(hostname)" = "stackie1" ]; then
+    export SPARK_WORKER_CORES=7
+    export SPARK_WORKER_MEMORY=11g
+else
+    export SPARK_WORKER_CORES=7
+    export SPARK_WORKER_MEMORY=10g
+fi

@@ -1,0 +1,37 @@
+# Flink 1.20.x config.yaml. Host refs use the stackie1 alias; bind-host 0.0.0.0.
+# provision.sh fills the FLINK_SLOTS placeholder (taskmanager.numberOfTaskSlots).
+jobmanager.rpc.address: stackie1
+jobmanager.rpc.port: 6123
+jobmanager.bind-host: 0.0.0.0
+jobmanager.memory.process.size: 2048m
+python.executable: /usr/bin/python3
+python.client.executable: /usr/bin/python3
+taskmanager.memory.framework.off-heap.size: 512m
+taskmanager.bind-host: 0.0.0.0
+taskmanager.memory.process.size: 4096m
+taskmanager.numberOfTaskSlots: @@FLINK_SLOTS@@
+parallelism.default: 21
+rest.address: stackie1
+rest.bind-address: 0.0.0.0
+rest.port: 8081
+state.backend: hashmap
+state.checkpoints.dir: file:///opt/flink/checkpoints
+restart-strategy.type: none
+heartbeat.timeout: 50000
+heartbeat.interval: 10000
+python.fn-execution.bundle.time: 30000
+python.fn-execution.bundle.size: 10000
+python.state.cache-size: 0
+taskmanager.memory.jvm-metaspace.size: 512mb
+env.java.opts.all: >-
+  --add-opens=java.base/java.util=ALL-UNNAMED
+  --add-opens=java.base/java.lang=ALL-UNNAMED
+  --add-opens=java.base/java.io=ALL-UNNAMED
+  --add-opens=java.base/java.net=ALL-UNNAMED
+  --add-opens=java.base/java.nio=ALL-UNNAMED
+  --add-opens=java.base/java.lang.invoke=ALL-UNNAMED
+  --add-opens=java.base/java.lang.reflect=ALL-UNNAMED
+  --add-opens=java.base/java.util.concurrent=ALL-UNNAMED
+  --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED
+  --add-opens=java.base/sun.nio.ch=ALL-UNNAMED
+taskmanager.memory.managed.size: 1g

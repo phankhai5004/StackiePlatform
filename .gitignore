@@ -69,3 +69,6 @@ graphify-out/.needs_update
 
 # ── vendored TPC-DS suite (excluded) ──
 tpcds/
+
+# provision.sh --dry-run output
+cluster/rendered/
