@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Real-Time Top-K Bus Detection — Defense</title>
+  <!-- reveal.js via CDN; needs internet to render. For offline, vendor reveal.js locally. -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/reveal.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/theme/white.css" id="theme">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/highlight/monokai.css">
+  <style>
+    :root { --stk:#285a96; }
+    .reveal h1,.reveal h2,.reveal h3 { color:var(--stk); text-transform:none; }
+    .reveal section { font-size:30px; }
+    .reveal .titlebox { text-align:center; }
+    .reveal table { font-size:0.7em; }
+    .reveal .small { font-size:0.7em; }
+    .reveal .footnote { font-size:0.55em; color:#666; }
+    .reveal .block { background:rgba(40,90,150,0.08); border-left:5px solid var(--stk);
+                     padding:0.5em 0.8em; border-radius:4px; text-align:left; }
+    .reveal .alert { background:rgba(200,60,60,0.08); border-left:5px solid #c83c3c;
+                     padding:0.5em 0.8em; border-radius:4px; text-align:left; }
+    .reveal .cols { display:flex; gap:1.2em; text-align:left; }
+    .reveal .cols > div { flex:1; }
+    .reveal .big { color:var(--stk); font-weight:700; }
+    .reveal .flow { display:flex; align-items:center; justify-content:center;
+                    gap:0.4em; flex-wrap:wrap; font-size:0.7em; }
+    .reveal .flow .n { border:2px solid var(--stk); border-radius:6px; padding:0.4em 0.6em;
+                       background:rgba(40,90,150,0.06); }
+    .reveal .flow .ar { color:var(--stk); font-weight:700; font-size:1.3em; }
+  </style>
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+  <!-- TITLE -->
+  <section class="titlebox">
+    <h2>Real-Time Top-K Busy-Route Detection<br>for the Ho Chi Minh City Bus Network</h2>
+    <p class="small">A Streaming Benchmark of Sketch Algorithms across<br>PySpark, Flink, and a Python Baseline</p>
+    <p><strong>Phan Quốc Khải</strong> · 2252339</p>
+    <p class="small">HCMUT · Faculty of Computer Science and Engineering<br>Final Thesis Defense · 2026</p>
+  </section>
+
+  <!-- PROBLEM -->
+  <section>
+    <h3>The problem</h3>
+    <div class="block"><em>Which regions are carrying the most vehicle load <strong>right now</strong>?</em></div>
+    <ul>
+      <li>Map HCMC to <strong>H3 res-8 cells</strong> (≈0.7 km² hexagons).</li>
+      <li>Over a <strong>5-min sliding window</strong> (10s slide), find the <strong>top-K=10</strong> busiest cells.</li>
+      <li>Continuous, near real time, as GPS streams in.</li>
+    </ul>
+    <div class="alert"><strong>Why hard:</strong> exact answer costs memory <strong>linear in distinct cells</strong>, per window, across thousands of overlapping windows. Does not fit at city scale.</div>
+  </section>
+
+  <!-- IDEA + RQ -->
+  <section>
+    <h3>Idea: trade accuracy for sub-linear memory</h3>
+    <ul>
+      <li><strong>Heavy-hitter sketches</strong> bound memory to <em>O(1/ε)</em> regardless of stream size.</li>
+      <li>Practitioner's question: <em>which sketch, which engine, which ε?</em></li>
+    </ul>
+    <div class="block">
+      <strong>Research questions</strong>
+      <ol>
+        <li>How accurate is each sketch (P@K, ARE, rank)?</li>
+        <li>How do PySpark, Flink, Python compare on throughput &amp; latency?</li>
+        <li>Recommended production config, at what cost?</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- CONTRIBUTIONS -->
+  <section>
+    <h3>Contributions</h3>
+    <ol>
+      <li>Reproducible <strong>streaming benchmark</strong>: 4 sketches (+ exact oracle) × 3 engines on a real billion-event dataset.</li>
+      <li><strong>Strict accuracy eval</strong> vs exact per-window oracle: P@K, ARE, Kendall's τ.</li>
+      <li><strong>Infrastructure benchmark</strong>: Kafka durability/codec/throughput; Spark trigger tuning.</li>
+      <li><strong>Cost model</strong> + OLAP serving comparison (Doris / ClickHouse / Iceberg-Spark).</li>
+      <li><strong>Bus-domain analysis</strong> + live Grafana/Streamlit demo.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h3>Background: the key concepts</h3>
+    <div class="cols">
+      <div>
+        <strong>Stream processing</strong>
+        <ul class="small">
+          <li>event-time vs processing-time</li>
+          <li><strong>watermark</strong> = "no more events older than this"</li>
+          <li><strong>sliding window</strong> 300 s, slide 10 s → each event in ≈30 windows</li>
+        </ul>
+        <strong>Top-K heavy hitters</strong>
+        <ul class="small"><li>items with f &gt; φN</li><li>exact = O(distinct) memory</li></ul>
+      </div>
+      <div>
+        <strong>H3 spatial index</strong>
+        <ul class="small">
+          <li>Uber's hexagonal grid</li>
+          <li><strong>resolution 8</strong> ≈ 0.7 km² per cell</li>
+          <li>turns (lat, lon) into a discrete key to count</li>
+        </ul>
+        <strong>The data</strong>
+        <ul class="small"><li>UFMS bus telemetry, 1 Hz GPS</li><li>1.002 B events / 3,077 vehicles</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h3>Related work</h3>
+    <ul>
+      <li><strong>Heavy-hitter sketches:</strong> Misra-Gries (1982), Lossy Counting (2002), Count-Min (2005), Space-Saving (2005) — the four compared.</li>
+      <li><strong>Sliding-window variants:</strong> exponential histograms, window heavy-hitters; here, emit-on-watermark per-window summary.</li>
+      <li><strong>Engine benchmarks:</strong> Nexmark, Yahoo Streaming Benchmark — compare engines, rarely <em>sketch accuracy</em> on real billion-event spatial data.</li>
+      <li><strong>Dataflow / stateful:</strong> Dataflow model + Flink keyed state / event-time timers underpin the designs.</li>
+    </ul>
+    <p class="footnote">Gap filled: sketch <em>accuracy</em> (not just throughput) across three engines on real city-scale GPS.</p>
+  </section>
+
+  <!-- DATA -->
+  <section>
+    <h3>The data</h3>
+    <div class="cols">
+      <div>
+        <strong>Source: UFMS telematics</strong>
+        <ul>
+          <li><span class="big">1.002 billion</span> GPS events</li>
+          <li><strong>3,077</strong> vehicles</li>
+          <li>Jan–Jun 2025</li>
+          <li>protobuf → Doris <code>gps_raw</code></li>
+        </ul>
+      </div>
+      <div>
+        <strong>Reproducible slices</strong>
+        <ul>
+          <li>small ≈ 86 K</li>
+          <li><strong>medium</strong> (headline): 1,095,348 events, 50 veh, 7 days → <strong>60,450 windows</strong></li>
+          <li>large ≈ 30 M</li>
+        </ul>
+      </div>
+    </div>
+    <p class="footnote">Convention: x=longitude, y=latitude (not GIS order); datetime=epoch seconds.</p>
+  </section>
+
+  <section>
+    <h3>Bus GPS domain analysis: from cells to operations</h3>
+    <div class="cols" style="align-items:center;">
+      <div>
+        <ul class="small">
+          <li>OSM geometry (hcmc_bus_routes.gpkg): <strong>353 routes</strong>, <strong>49 operators</strong>.</li>
+          <li><strong>260 hot cells</strong> carry <strong>23.96 M</strong> cumulative events; busiest single cell <strong>2.62 M</strong>.</li>
+          <li>Each hot cell matched to nearest route within 150 m (UTM 48N).</li>
+          <li>Stop detection from speed / ignition / door signals (2025-06-20).</li>
+        </ul>
+        <p class="footnote">Interactive Grafana geomap + Streamlit H3 layer.</p>
+      </div>
+      <div><img src="../figures/domain_hotcells_routes.png" style="max-height:62vh;" alt="hot cells on routes"></div>
+    </div>
+  </section>
+
+  <!-- ARCHITECTURE -->
+  <section>
+    <h3>System architecture</h3>
+    <img src="../figures/infra_architecture.png" style="max-height:72vh;" alt="infra architecture">
+    <p class="footnote">3-node cluster (16 vCPU / 15 GiB each). Kafka 4.1 KRaft, Doris 4.0, Spark 3.5, Flink 1.20, RustFS (S3).</p>
+  </section>
+
+  <section>
+    <h3>End-to-end pipeline</h3>
+    <img src="../figures/pipeline_flow.png" style="max-height:80vh;" alt="pipeline flow">
+  </section>
+
+  <!-- SKETCHES -->
+  <section>
+    <h3>Methodology</h3>
+    <ul>
+      <li><strong>Reproducible slices</strong> of a real billion-event dataset, filtered by date.</li>
+      <li><strong>Exact per-window oracle</strong> as ground truth; every sketch scored against it.</li>
+      <li><strong>Controlled sweeps</strong> over ε, algorithm, engine, rate, K, watermark, parallelism.</li>
+      <li><strong>n = 5–10 reps</strong> with distinct seeds → 95% confidence intervals.</li>
+      <li><strong>Per-engine service isolation</strong> + fresh Kafka topic per run.</li>
+      <li>Metrics: <strong>P@K, ARE, Kendall's τ</strong> + throughput / latency / cost.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h3>Technology stack</h3>
+    <table>
+      <thead><tr><th>Component</th><th>Role</th></tr></thead>
+      <tbody>
+        <tr><td>Apache Kafka 4.1.2 (KRaft)</td><td>transport, 3-broker, ufms.telemetry</td></tr>
+        <tr><td>Apache Doris 4.0.5 (MPP)</td><td>streaming sink + OLAP serving</td></tr>
+        <tr><td>PySpark 3.5 Structured Streaming</td><td>micro-batch engine</td></tr>
+        <tr><td>Flink 1.20.1 DataStream (JVM)</td><td>true-streaming engine (used)</td></tr>
+        <tr><td>Python + confluent-kafka</td><td>single-process baseline</td></tr>
+        <tr><td>H3 (res-8) + Apache Sedona</td><td>spatial indexing / geo joins</td></tr>
+        <tr><td>RustFS (S3) + Parquet/protobuf</td><td>object storage + ingest</td></tr>
+        <tr><td>Grafana + Streamlit (pydeck)</td><td>live dashboards</td></tr>
+      </tbody>
+    </table>
+    <p class="footnote">Cluster: 3 nodes, 16 vCPU / 15 GiB each. Managed with uv; stackie package editable-installed in a shared venv.</p>
+  </section>
+
+  <section>
+    <h3>The four sketches (+ exact oracle)</h3>
+    <table>
+      <thead><tr><th>Sketch</th><th>Structure</th><th>Error</th><th>Memory</th></tr></thead>
+      <tbody>
+        <tr><td>Space-Saving (SS)</td><td>C (key,count,err)</td><td>over-estimate</td><td>O(1/ε)</td></tr>
+        <tr><td>Misra-Gries (MG)</td><td>C counters</td><td>under-estimate</td><td>O(1/ε)</td></tr>
+        <tr><td>Count-Min (CMS)</td><td>w×d matrix</td><td>over-estimate</td><td>fixed (w·d)</td></tr>
+        <tr><td>Lossy Counting (LC)</td><td>buckets B=1/ε</td><td>under-estimate</td><td>O(¹⁄ε·log εN)</td></tr>
+        <tr><td>Exact (oracle)</td><td>full dict</td><td>none</td><td>O(distinct)</td></tr>
+      </tbody>
+    </table>
+    <p class="small">SS <em>steals</em> evicted count; MG <em>decrements all</em> on overflow; CMS reports <em>min</em> of d hashed counters; LC <em>prunes</em> stale keys at bucket boundaries.</p>
+    <p class="footnote">Mechanics + worked examples: docs/topk_algorithms.drawio</p>
+  </section>
+
+  <section>
+    <h3>Sketch landscape at a glance</h3>
+    <img src="../figures/topk_algorithms__0_overview.png" style="max-height:78vh;" alt="sketch overview">
+  </section>
+
+  <section>
+    <h3>Sketch mechanics: Space-Saving (worked example)</h3>
+    <img src="../figures/topk_algorithms__1_space_saving.png" style="max-height:78vh;" alt="space-saving">
+  </section>
+
+  <section>
+    <h3>Sketch mechanics: Misra-Gries (worked example)</h3>
+    <img src="../figures/topk_algorithms__2_misra_gries.png" style="max-height:78vh;" alt="misra-gries">
+  </section>
+
+  <section>
+    <h3>Sketch mechanics: Count-Min (matrix &amp; min query)</h3>
+    <img src="../figures/topk_algorithms__3_count_min.png" style="max-height:78vh;" alt="count-min">
+  </section>
+
+  <section>
+    <h3>Sketch mechanics: Lossy Counting (bucket pruning)</h3>
+    <img src="../figures/topk_algorithms__4_lossy_counting.png" style="max-height:78vh;" alt="lossy-counting">
+  </section>
+
+  <!-- ENGINES -->
+  <section>
+    <h3>Engines</h3>
+    <div class="cols">
+      <div><strong>PySpark</strong><br>Structured Streaming
+        <ul class="small"><li>driver-side sketch state per window</li><li>foreachBatch → Stream Load</li></ul></div>
+      <div><strong>Flink</strong><br>native-JVM DataStream
+        <ul class="small"><li>event-time, watermarks</li><li>PyFlink couldn't sustain fan-out → JVM jar used</li></ul></div>
+      <div><strong>Python</strong><br>confluent-kafka
+        <ul class="small"><li>single process</li><li>baseline / lower bound</li></ul></div>
+    </div>
+    <div class="block"><strong>Fair-comparison harness (bench/run.sh):</strong> per-engine service isolation, fresh Kafka topic per run, n=5–10 reps with distinct seeds for 95% CI.</div>
+  </section>
+
+  <section>
+    <h3>How each engine runs the sketch</h3>
+    <img src="../figures/engine_execution__0_engines_compared.png" style="max-height:78vh;" alt="engines compared">
+  </section>
+
+  <section>
+    <h3>Spark: micro-batch, driver-centralized state</h3>
+    <img src="../figures/engine_execution__1_spark_execution.png" style="max-height:72vh;" alt="spark execution">
+    <p class="footnote">Parse + H3 distributed on executors; collect() pulls each batch to the driver, where one dict of sketches keyed by (window_start, window_end) is updated and emitted on the inferred watermark.</p>
+  </section>
+
+  <section>
+    <h3>Flink: true streaming, distributed keyed state + timers</h3>
+    <img src="../figures/engine_execution__2_flink_execution.png" style="max-height:72vh;" alt="flink execution">
+    <p class="footnote">keyBy(window_end) shards each window's sketch across 21 task slots in ValueState; a per-window event-time timer fires the top-K emit. Native Java sketch (no Python in the hot path).</p>
+  </section>
+
+  <section>
+    <h3>Python: single process, single core</h3>
+    <img src="../figures/engine_execution__3_python_execution.png" style="max-height:72vh;" alt="python execution">
+    <p class="footnote">Same Python sketch code as Spark, run serially in one poll loop. No shuffle, no driver, no executors: the throughput ceiling of the simplest design.</p>
+  </section>
+
+  <!-- BENCHMARK DESIGN -->
+  <section>
+    <h3>Benchmark design</h3>
+    <div class="cols">
+      <div><strong>Sweeps</strong> (cell × reps)
+        <ul class="small">
+          <li>S1/S1f: ε ∈ {.001,.005,.01,.02,.05}</li>
+          <li>S2/S2f: algo ∈ {exact,ss,mg,cms,lc}</li>
+          <li>S3: engine comparison</li>
+          <li>S4 rate · S5 K · S6 watermark · S7 parallelism</li>
+        </ul>
+      </div>
+      <div><strong>Scoring vs oracle</strong>
+        <ul class="small">
+          <li><strong>P@K</strong> — top-K membership</li>
+          <li><strong>ARE</strong> — avg relative count error</li>
+          <li><strong>Kendall's τ</strong> — rank order</li>
+        </ul>
+      </div>
+    </div>
+    <p class="footnote">Oracle: bench/oracle_build.py → topk_oracle. Metrics: bench/compute_metrics.py</p>
+  </section>
+
+  <section>
+    <h3>Benchmark sweep &amp; run isolation</h3>
+    <img src="../figures/benchmark_sweep.png" style="max-height:80vh;" alt="benchmark sweep">
+  </section>
+
+  <!-- RESULT: ACCURACY -->
+  <section>
+    <h3>Headline result: accuracy</h3>
+    <div class="block">
+      <strong>Best config:</strong> Spark + Space-Saving, ε = 0.005 →
+      P@10 = <span class="big">0.856</span>, ARE = <span class="big">0.103</span>
+    </div>
+    <ul>
+      <li>Beats Python baseline (P@10 = 0.458) by <strong>≈87%</strong>.</li>
+      <li>Over <strong>60,450</strong> sliding windows (medium slice).</li>
+      <li>Smaller ε (more capacity) improves accuracy until returns flatten.</li>
+    </ul>
+    <div class="alert"><strong>Count-Min underperforms:</strong> hash-collision bias <em>inflates</em> counts and corrupts the top-K ranking, despite never undercounting. Wrong tool for ranked top-K.</div>
+  </section>
+
+  <!-- RESULT: INFRA -->
+  <section>
+    <h3>Infrastructure: throughput &amp; latency</h3>
+    <ul>
+      <li><strong>Kafka:</strong> 3,000 veh @ 1 Hz (3k events/s) → <strong>p99 &lt; 40 ms, zero lag</strong>. Realistic JSON ceiling ≈ 30k events/s.</li>
+      <li>Durability (full ISR ack): free on throughput at 30k; cost is tail latency (p99 39 → 87 ms).</li>
+      <li>Codec p99: none 60 → lz4 46 → zstd 39 ms (zstd default).</li>
+      <li><strong>Spark:</strong> 1 s micro-batch trigger lifts input throughput <strong>22k → 47k rps (2×)</strong>, at higher p99 batch latency.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h3>Resilience: broker kill &amp; partition count</h3>
+    <div class="cols" style="align-items:center;">
+      <div><img src="../figures/eval_kafka_broker_kill.png" style="max-height:60vh;" alt="broker kill">
+        <p class="footnote">Broker (stackie2) killed mid-run.</p></div>
+      <div><img src="../figures/eval_kafka_partitions.png" style="max-height:60vh;" alt="partitions">
+        <p class="footnote">Throughput/latency vs partition count.</p></div>
+    </div>
+    <p class="footnote">Broker kill spikes under-replicated partitions (peak 86); cluster keeps serving but full re-sync tails beyond 240 s. On 3 brokers, 24+ partitions saturate metadata — 12 is the sweet spot.</p>
+  </section>
+
+  <section>
+    <h3>Watermark slack &amp; latency decomposition</h3>
+    <img src="../figures/eval_watermark_sweep.png" style="max-height:60vh;" alt="watermark sweep">
+    <p class="footnote">Watermark slack trades completeness for latency. The Doris sink adds ≈27 s p99 over the no-sink path; shorter Spark trigger reduces it. Watermark slack is the dominant tunable for the accuracy/latency balance.</p>
+  </section>
+
+  <section>
+    <h3>Operational cost</h3>
+    <div class="cols" style="align-items:center;">
+      <div><img src="../figures/cost_1_per_event.png" style="max-height:62vh;" alt="cost per event"></div>
+      <div>
+        <ul class="small">
+          <li>Post-hoc cloud cost model (AWS r5.4xlarge / GCP n2-highmem-16) over all runs.</li>
+          <li><strong>Python 3.4–3.8× cheaper</strong> than JVM clusters across On-Demand / Spot / GCP.</li>
+          <li>AWS On-Demand per 1 M events: <strong>Python $9.6e-5</strong> vs Flink $3.3e-4 vs Spark $3.6e-4.</li>
+          <li>Driver: JVM resident set ~9 GB vs ~0.6 GB for one Python process.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- BEYOND -->
+  <section>
+    <h3>Beyond the core benchmark</h3>
+    <ul>
+      <li><strong>Cost model:</strong> per-run cost instrumented, projected onto AWS/GCP pricing.</li>
+      <li><strong>OLAP serving:</strong> Doris vs ClickHouse vs Iceberg-Spark.</li>
+      <li><strong>Bus-domain analysis:</strong> busiest routes, stop detection, hot-cell heatmaps.</li>
+      <li><strong>Live demo:</strong> Kafka → Spark → Doris → Grafana/Streamlit (5 s refresh, pydeck H3).</li>
+    </ul>
+  </section>
+
+  <!-- TPC-DS -->
+  <section>
+    <h3>Serving layer: a TPC-DS comparison</h3>
+    <img src="../figures/tpcds_benchmark.png" style="max-height:78vh;" alt="tpcds benchmark">
+  </section>
+
+  <section>
+    <h3>TPC-DS: query speed &amp; memory–time frontier</h3>
+    <div class="cols" style="align-items:center;">
+      <div><img src="../figures/olap_query.png" style="max-height:62vh;" alt="olap query speed">
+        <p class="footnote">Total wall time, 118 queries (log).</p></div>
+      <div><img src="../figures/olap_pareto.png" style="max-height:62vh;" alt="olap pareto">
+        <p class="footnote">Peak memory vs total time; lower-left wins.</p></div>
+    </div>
+    <p class="footnote">Doris ≈15.7× faster than ClickHouse, ≈39× faster than Iceberg/Spark; alone in the lower-left of the Pareto plane.</p>
+  </section>
+
+  <section>
+    <h3>TPC-DS: peak memory distribution &amp; storage</h3>
+    <div class="cols" style="align-items:center;">
+      <div><img src="../figures/olap_mem_dist.png" style="max-height:62vh;" alt="olap memory dist">
+        <p class="footnote">Per-query peak memory (ZSTD, log).</p></div>
+      <div><img src="../figures/olap_storage.png" style="max-height:62vh;" alt="olap storage">
+        <p class="footnote">On-disk footprint per engine and codec.</p></div>
+    </div>
+    <p class="footnote">Doris most predictable (≤21 GiB band) and smallest on disk with ZSTD (24.1 GiB). Same store ingests the top-K stream and serves analytics → no second system.</p>
+  </section>
+
+  <!-- CONCLUSION -->
+  <section>
+    <h3>Conclusion</h3>
+    <div class="block">
+      <strong>Recommended config:</strong> Spark Structured Streaming + Space-Saving, ε = 0.005, K = 10.<br>
+      Best accuracy/memory trade-off; CMS not advised for ranked top-K.
+    </div>
+    <ul>
+      <li>Sketches make city-scale continuous top-K feasible in bounded memory.</li>
+      <li>Engine choice matters: Spark wins accuracy stability; Flink leads p95 latency; Python is the lower bound.</li>
+    </ul>
+  </section>
+
+  <!-- THREATS / FUTURE -->
+  <section>
+    <h3>Threats to validity &amp; future work</h3>
+    <div class="cols">
+      <div><strong>Threats</strong>
+        <ul class="small">
+          <li>3-node + 1 Gbps LAN caps throughput curves.</li>
+          <li>Absolute UTC may drift (chrony local stratum); LAN coherence only.</li>
+          <li>One contaminated run (cryptominer) archived separately; clean re-run reported.</li>
+        </ul>
+      </div>
+      <div><strong>Future work</strong>
+        <ul class="small">
+          <li>Cloud (8–16 nodes) beyond LAN ceiling.</li>
+          <li>Adaptive ε per load.</li>
+          <li>Multi-resolution H3 drill-down.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- THANKS -->
+  <section class="titlebox">
+    <h1>Thank you</h1>
+    <p>Questions?</p>
+    <p class="small">Phan Quốc Khải (2252339) · HCMUT</p>
+  </section>
+
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/notes/notes.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5/plugin/highlight/highlight.js"></script>
+<script>
+  Reveal.initialize({
+    hash: true,
+    slideNumber: 'c/t',
+    transition: 'slide',
+    plugins: [ RevealNotes, RevealHighlight ]
+  });
+</script>
+</body>
+</html>

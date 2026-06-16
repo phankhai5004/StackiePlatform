@@ -1,0 +1,489 @@
+% Final-defense deck -- HCMUT_Slide template.
+% COMPILE: xelatex defense_beamer.tex  (run twice for TOC).  xelatex needed for the Vietnamese name.
+% Background PDFs + BK logo live in ./images (copied from docs/templates/HCMUT_Slide).
+\documentclass[aspectratio=169]{beamer}
+
+\usetheme{Madrid}
+\usefonttheme{structurebold}
+\usefonttheme[onlymath]{serif}
+
+% --- HCMUT template identity -------------------------------------------------
+\definecolor{BKTemplate}{rgb}{0.11765, 0.30588, 0.47451}
+\usecolortheme[named=BKTemplate]{structure}
+\setbeamercolor{title}{fg=BKTemplate,bg=}
+\setbeamertemplate{caption}[numbered]
+
+\usepackage{fontspec}   % requires xelatex/lualatex (handles Vietnamese diacritics)
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamercovered{transparent}
+\renewcommand{\footnotesize}{\tiny}
+\colorlet{stk}{BKTemplate}
+
+% --- Title block (HCMUT GRADUATE THESIS format) ------------------------------
+\title[Top-K Bus Detection]{\vspace*{0.4cm}\\\textbf{GRADUATE THESIS}\\[2mm]\textbf{Real-Time Top-K Busy-Route Detection for the Ho Chi Minh City Bus Network}}
+\subtitle{A Streaming Benchmark of Sketch Algorithms across PySpark, Flink, and a Python Baseline}
+\author[Phan Quốc Khải]{Supervisor: \\ Student: Phan Quốc Khải -- 2252339}
+\institute[HCMUT]{Faculty of Computer Science and Engineering\\Ho Chi Minh City University of Technology\\Vietnam National University Ho Chi Minh City}
+\date[2026]{Final Thesis Defense, 2026}
+
+% TOC at each section
+\AtBeginSection[]{
+  \begin{frame}
+    \frametitle{Table of Contents}
+    \tableofcontents[currentsection]
+  \end{frame}
+}
+
+\begin{document}
+
+% Title page: full-bleed front background
+\setbeamertemplate{background canvas}{%
+  \includegraphics[width=\paperwidth,height=\paperheight]{images/FrontBackground.pdf}}
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+% Every other page: standard HCMUT background
+\setbeamertemplate{background canvas}{%
+  \includegraphics[width=\paperwidth,height=\paperheight]{images/Background.pdf}}
+
+\begin{frame}{Table of Contents}
+  \tableofcontents
+\end{frame}
+
+% =====================================================
+\section{Motivation}
+\begin{frame}{The problem}
+  \begin{block}{The dispatcher's question}
+    \emph{Which geographic regions are carrying the most vehicle load \textbf{right now}?}
+  \end{block}
+  \begin{itemize}
+    \item Map HCMC to \textbf{H3 resolution-8 cells} (hexagons, $\approx$0.7 km$^2$).
+    \item Over a \textbf{5-minute sliding window} (10s slide), find the \textbf{top-K = 10 busiest cells}.
+    \item Answer must be continuous and near real time as GPS streams in.
+  \end{itemize}
+  \pause
+  \begin{alertblock}{Why it is hard}
+    Answering \emph{exactly} costs memory \textbf{linear in the number of distinct cells}, per window. At city scale, over thousands of overlapping windows, that does not fit.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{The idea: trade a little accuracy for sub-linear memory}
+  \begin{itemize}
+    \item \textbf{Heavy-hitter sketches} bound memory to $O(1/\varepsilon)$ regardless of stream size.
+    \item Question for a practitioner: \emph{which sketch, on which engine, at which $\varepsilon$?}
+  \end{itemize}
+  \vfill
+  \begin{block}{Research questions}
+    \begin{enumerate}
+      \item How accurate is each sketch for streaming top-K cells (P@K, ARE, rank)?
+      \item How do PySpark, Flink, and a Python baseline compare on throughput and latency?
+      \item What is the recommended production configuration, and at what cost?
+    \end{enumerate}
+  \end{block}
+\end{frame}
+
+\begin{frame}{Contributions}
+  \begin{enumerate}
+    \item A reproducible \textbf{streaming benchmark} of four sketches (+ exact oracle) across three engines on a real billion-event dataset.
+    \item \textbf{Strict accuracy evaluation} against an exact per-window oracle: Precision@K, ARE, Kendall's $\tau$.
+    \item \textbf{Infrastructure benchmark} (Kafka durability/codec/throughput; Spark trigger tuning).
+    \item An \textbf{operational cost model} and an OLAP serving-layer comparison (Doris / ClickHouse / Iceberg-Spark).
+    \item A \textbf{bus-domain analysis}: busiest routes, stop detection, hot-cell heatmaps + a live Grafana/Streamlit demo.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Background: the key concepts}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+      \textbf{Stream processing}
+      \begin{itemize}\small
+        \item event-time vs processing-time
+        \item \textbf{watermark} = "no more events older than this"
+        \item \textbf{sliding window} 300 s, slide 10 s $\rightarrow$ each event in $\approx$30 windows
+      \end{itemize}
+      \textbf{Top-K heavy hitters}
+      \begin{itemize}\small
+        \item find items with frequency $f > \varphi N$
+        \item exact = $O(\text{distinct})$ memory
+      \end{itemize}
+    \column{0.5\textwidth}
+      \textbf{H3 spatial index}
+      \begin{itemize}\small
+        \item Uber's hexagonal grid
+        \item \textbf{resolution 8} $\approx$ 0.7 km$^2$ per cell
+        \item turns (lat, lon) into a discrete key to count
+      \end{itemize}
+      \textbf{The data}
+      \begin{itemize}\small
+        \item UFMS bus telemetry, 1 Hz GPS
+        \item 1.002 B events / 3,077 vehicles
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Related work}
+  \begin{itemize}
+    \item \textbf{Heavy-hitter sketches:} Misra-Gries (1982), Lossy Counting (Manku \& Motwani 2002), Count-Min (Cormode \& Muthukrishnan 2005), Space-Saving (Metwally 2005) -- the four compared here.
+    \item \textbf{Sliding-window variants:} exponential histograms and window heavy-hitter algorithms; this work uses an emit-on-watermark per-window summary.
+    \item \textbf{Streaming-engine benchmarks:} Nexmark, Yahoo Streaming Benchmark and similar compare engines, but rarely \emph{sketch accuracy} on a real billion-event spatial workload.
+    \item \textbf{Dataflow / stateful processing:} the Dataflow model and Flink's keyed state / event-time timers underpin the engine designs.
+  \end{itemize}
+  \footnotesize Gap this thesis fills: sketch \emph{accuracy} (not just throughput) across three engines on real city-scale GPS.
+\end{frame}
+
+% =====================================================
+\section{Data \& System}
+\begin{frame}{The data}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+      \textbf{Source: UFMS telematics}
+      \begin{itemize}
+        \item \textbf{1.002 billion} GPS events
+        \item \textbf{3,077} vehicles
+        \item Jan--Jun 2025
+        \item Decoded from protobuf $\rightarrow$ Doris \texttt{gps\_raw}
+      \end{itemize}
+    \column{0.5\textwidth}
+      \textbf{Reproducible slices}
+      \begin{itemize}
+        \item small: $\approx$86 K events
+        \item \textbf{medium} (headline): 1,095,348 events, 50 vehicles, 7 days $\rightarrow$ \textbf{60,450 windows}
+        \item large: $\approx$30 M
+      \end{itemize}
+  \end{columns}
+  \vfill
+  \footnotesize Convention: \texttt{x}=longitude, \texttt{y}=latitude (not GIS order); \texttt{datetime}=epoch seconds.
+\end{frame}
+
+\begin{frame}{Bus GPS domain analysis: from cells to operations}
+  \begin{columns}[c]
+    \column{0.46\textwidth}
+      \begin{itemize}\small
+        \item Reference geometry (OSM \texttt{hcmc\_bus\_routes.gpkg}): \textbf{353 routes}, \textbf{49 operators}.
+        \item \textbf{260 hot cells} in the HCMC box carry \textbf{23.96 M} cumulative events; busiest single cell \textbf{2.62 M}.
+        \item Each hot cell matched to its nearest route within 150 m (UTM 48N).
+        \item Stop detection from speed / ignition / door signals on a busy day (2025-06-20).
+      \end{itemize}
+      \footnotesize Interactive Grafana geomap + Streamlit H3 layer.
+    \column{0.54\textwidth}\centering
+      \includegraphics[width=\linewidth]{../figures/domain_hotcells_routes.png}\\
+      \footnotesize Hot cells mapped onto bus-route geography.
+  \end{columns}
+\end{frame}
+
+\begin{frame}{System architecture}
+  \centering
+  \includegraphics[height=0.78\textheight]{../figures/infra_architecture.png}\\
+  \footnotesize 3-node cluster (16 vCPU / 15 GiB each). Kafka 4.1 KRaft, Doris 4.0, Spark 3.5, Flink 1.20, RustFS (S3).
+\end{frame}
+
+\begin{frame}{End-to-end pipeline}
+  \centering
+  \includegraphics[height=0.82\textheight]{../figures/pipeline_flow.png}
+\end{frame}
+
+% =====================================================
+\section{Method}
+\begin{frame}{Methodology}
+  \begin{itemize}
+    \item \textbf{Reproducible slices} of a real billion-event dataset (small / medium / large) filtered by date.
+    \item \textbf{Exact per-window oracle} as ground truth; every sketch scored against it.
+    \item \textbf{Controlled sweeps} over $\varepsilon$, algorithm, engine, rate, K, watermark, parallelism.
+    \item \textbf{n = 5--10 repetitions} with distinct seeds $\rightarrow$ 95\% confidence intervals.
+    \item \textbf{Per-engine service isolation} + fresh Kafka topic per run for fair comparison.
+    \item Metrics: \textbf{P@K, ARE, Kendall's $\tau$} (accuracy) and throughput / latency / cost (systems).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Technology stack}
+  \small
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    Component & Role \\
+    \midrule
+    Apache Kafka 4.1.2 (KRaft) & transport, 3-broker, topic \texttt{ufms.telemetry} \\
+    Apache Doris 4.0.5 (MPP)   & streaming sink + OLAP serving layer \\
+    PySpark 3.5 Structured Streaming & micro-batch engine \\
+    Flink 1.20.1 DataStream (JVM)    & true-streaming engine (the one used) \\
+    Python + confluent-kafka         & single-process baseline \\
+    H3 (res-8) + Apache Sedona       & spatial indexing / geo joins \\
+    RustFS (S3) + Parquet/protobuf   & object storage + ingest format \\
+    Grafana + Streamlit (pydeck)     & live dashboards \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \footnotesize Cluster: 3 nodes, 16 vCPU / 15 GiB each. Managed with \texttt{uv}; \texttt{stackie} package editable-installed in a shared venv.
+\end{frame}
+
+\begin{frame}{The four sketches (+ exact oracle)}
+  \small
+  \begin{tabular}{@{}lll l@{}}
+    \toprule
+    Sketch & Structure & Error & Memory \\
+    \midrule
+    Space-Saving (SS) & $C$ (key,count,err) & over-estimate & $O(1/\varepsilon)$ \\
+    Misra-Gries (MG)  & $C$ counters        & under-estimate & $O(1/\varepsilon)$ \\
+    Count-Min (CMS)   & $w\times d$ matrix   & over-estimate & fixed ($w\,d$) \\
+    Lossy Counting (LC) & buckets $B=1/\varepsilon$ & under-estimate & $O(\tfrac1\varepsilon\log\varepsilon N)$ \\
+    Exact (oracle)    & full dict           & none & $O(\text{distinct})$ \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \begin{itemize}
+    \item SS \emph{steals} the evicted item's count; MG \emph{decrements all} on overflow.
+    \item CMS keeps $d$ hashed counters, reports their \emph{min}; LC \emph{prunes} stale low-frequency keys at bucket boundaries.
+  \end{itemize}
+  \footnotesize Mechanics with worked examples: \texttt{docs/topk\_algorithms.drawio}.
+\end{frame}
+
+\begin{frame}{Sketch landscape at a glance}
+  \centering
+  \includegraphics[height=0.80\textheight]{../figures/topk_algorithms__0_overview.png}
+\end{frame}
+
+\begin{frame}{Sketch mechanics: Space-Saving (worked example)}
+  \centering
+  \includegraphics[height=0.80\textheight]{../figures/topk_algorithms__1_space_saving.png}
+\end{frame}
+
+\begin{frame}{Sketch mechanics: Misra-Gries (worked example)}
+  \centering
+  \includegraphics[height=0.80\textheight]{../figures/topk_algorithms__2_misra_gries.png}
+\end{frame}
+
+\begin{frame}{Sketch mechanics: Count-Min (matrix \& min query)}
+  \centering
+  \includegraphics[height=0.80\textheight]{../figures/topk_algorithms__3_count_min.png}
+\end{frame}
+
+\begin{frame}{Sketch mechanics: Lossy Counting (bucket pruning)}
+  \centering
+  \includegraphics[height=0.80\textheight]{../figures/topk_algorithms__4_lossy_counting.png}
+\end{frame}
+
+\begin{frame}{Engines}
+  \begin{columns}[T]
+    \column{0.34\textwidth}
+      \textbf{PySpark}\\Structured Streaming
+      \begin{itemize}\footnotesize
+        \item driver-side sketch state per window
+        \item \texttt{foreachBatch} $\rightarrow$ Stream Load
+      \end{itemize}
+    \column{0.34\textwidth}
+      \textbf{Flink}\\native-JVM DataStream
+      \begin{itemize}\footnotesize
+        \item event-time, watermarks
+        \item PyFlink could \emph{not} sustain the fan-out $\rightarrow$ JVM jar used
+      \end{itemize}
+    \column{0.32\textwidth}
+      \textbf{Python}\\confluent-kafka
+      \begin{itemize}\footnotesize
+        \item single process
+        \item baseline / lower bound
+      \end{itemize}
+  \end{columns}
+  \vfill
+  \begin{block}{Fair-comparison harness (\texttt{bench/run.sh})}
+    Per-engine \textbf{service isolation} (only one engine up at a time), fresh Kafka topic per run, \textbf{n=5--10 reps} with distinct seeds for 95\% CI.
+  \end{block}
+\end{frame}
+
+\begin{frame}{How each engine runs the sketch}
+  \centering
+  \includegraphics[height=0.80\textheight]{../figures/engine_execution__0_engines_compared.png}
+\end{frame}
+
+\begin{frame}{Spark: micro-batch, driver-centralized state}
+  \centering
+  \includegraphics[height=0.80\textheight]{../figures/engine_execution__1_spark_execution.png}\\
+  \footnotesize Parse + H3 run distributed on executors; \texttt{collect()} pulls each batch to the driver, where one dict of sketches keyed by \texttt{(window\_start, window\_end)} is updated and emitted on the inferred watermark.
+\end{frame}
+
+\begin{frame}{Flink: true streaming, distributed keyed state + timers}
+  \centering
+  \includegraphics[height=0.78\textheight]{../figures/engine_execution__2_flink_execution.png}\\
+  \footnotesize \texttt{keyBy(window\_end)} shards each window's sketch across 21 task slots in \texttt{ValueState}; a per-window event-time \emph{timer} fires the top-K emit. Native Java sketch (no Python in the hot path).
+\end{frame}
+
+\begin{frame}{Python: single process, single core}
+  \centering
+  \includegraphics[height=0.80\textheight]{../figures/engine_execution__3_python_execution.png}\\
+  \footnotesize Same Python sketch code as Spark, run serially in one poll loop. No shuffle, no driver, no executors: the throughput ceiling of the simplest design.
+\end{frame}
+
+\begin{frame}{Benchmark design}
+  \begin{columns}[T]
+    \column{0.55\textwidth}
+      \textbf{Sweeps} (each cell $\times$ reps):
+      \begin{itemize}\small
+        \item S1 / S1f: $\varepsilon \in \{0.001,0.005,0.01,0.02,0.05\}$
+        \item S2 / S2f: algo $\in$ \{exact, ss, mg, cms, lc\}
+        \item S3: engine comparison
+        \item S4 rate, S5 K, S6 watermark, S7 parallelism
+      \end{itemize}
+    \column{0.45\textwidth}
+      \textbf{Scoring vs exact oracle:}
+      \begin{itemize}\small
+        \item \textbf{P@K} — top-K membership
+        \item \textbf{ARE} — avg relative count error
+        \item \textbf{Kendall's $\tau$} — rank order
+      \end{itemize}
+  \end{columns}
+  \vfill
+  \footnotesize Oracle: \texttt{bench/oracle\_build.py} $\rightarrow$ \texttt{topk\_oracle}. Metrics: \texttt{bench/compute\_metrics.py}.
+\end{frame}
+
+\begin{frame}{Benchmark sweep \& run isolation}
+  \centering
+  \includegraphics[height=0.82\textheight]{../figures/benchmark_sweep.png}
+\end{frame}
+
+% =====================================================
+\section{Results}
+\begin{frame}{Headline result: accuracy}
+  \begin{block}{Best configuration}
+    \textbf{Spark + Space-Saving, $\varepsilon = 0.005$}: \quad P@10 = \textbf{0.856}, \quad ARE = \textbf{0.103}
+  \end{block}
+  \begin{itemize}
+    \item Beats the Python baseline (P@10 = 0.458) by \textbf{$\approx$87\%}.
+    \item Over the full medium slice: \textbf{60,450} sliding windows.
+    \item Smaller $\varepsilon$ (more capacity) improves accuracy until returns flatten.
+  \end{itemize}
+  \pause
+  \begin{alertblock}{Count-Min consistently underperforms}
+    Hash-collision bias \emph{inflates} estimated counts, corrupting the top-K ranking, even though CMS never undercounts. Wrong tool for ranked top-K.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Results: infrastructure throughput \& latency}
+  \begin{itemize}
+    \item \textbf{Kafka:} the GPS target of 3,000 vehicles at 1 Hz (3,000 events/s) sustains \textbf{p99 $<$ 40 ms with zero consumer lag}. Realistic JSON ceiling $\approx$ 30,000 events/s.
+    \item Durability (full ISR ack) is free on throughput at 30k; cost is tail latency (p99 $39 \to 87$ ms).
+    \item Codec p99: \texttt{none} 60 $\to$ \texttt{lz4} 46 $\to$ \texttt{zstd} 39 ms (zstd kept as default).
+    \item \textbf{Spark:} raising the micro-batch trigger to 1 s lifts input throughput \textbf{22k $\to$ 47k rps ($2\times$)}, at the cost of higher p99 batch latency.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Results: resilience (broker kill \& partition count)}
+  \begin{columns}[c]
+    \column{0.5\textwidth}\centering
+      \includegraphics[width=\linewidth]{../figures/eval_kafka_broker_kill.png}\\
+      \footnotesize Broker (stackie2) killed mid-run.
+    \column{0.5\textwidth}\centering
+      \includegraphics[width=\linewidth]{../figures/eval_kafka_partitions.png}\\
+      \footnotesize Throughput/latency vs partition count.
+  \end{columns}
+  \vfill
+  \footnotesize Killing a broker spikes under-replicated partitions (peak 86); the cluster keeps serving but full re-sync tails beyond the 240 s window. On 3 brokers, \textbf{24+ partitions saturate metadata handling} -- 12 is the sweet spot.
+\end{frame}
+
+\begin{frame}{Results: watermark slack \& latency decomposition}
+  \centering
+  \includegraphics[height=0.62\textheight]{../figures/eval_watermark_sweep.png}\\
+  \footnotesize Watermark slack trades completeness for latency. The Doris sink adds $\approx$27 s p99 over the no-sink path; a shorter Spark trigger reduces it. Watermark slack is the dominant tunable for the accuracy/latency balance.
+\end{frame}
+
+\begin{frame}{Results: operational cost}
+  \begin{columns}[c]
+    \column{0.52\textwidth}\centering
+      \includegraphics[width=\linewidth]{../figures/cost_1_per_event.png}
+    \column{0.48\textwidth}
+      \begin{itemize}\small
+        \item Post-hoc cloud cost model (AWS r5.4xlarge / GCP n2-highmem-16) over all measured runs.
+        \item \textbf{Python is 3.4--3.8$\times$ cheaper} than the JVM clusters across On-Demand / Spot / GCP.
+        \item AWS On-Demand per 1 M events: \textbf{Python \$9.6e-5} vs Flink \$3.3e-4 vs Spark \$3.6e-4.
+        \item Driver: JVM resident set $\sim$9 GB vs $\sim$0.6 GB for one Python process.
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Beyond the core benchmark}
+  \begin{itemize}
+    \item \textbf{Cost model:} per-run operational cost instrumented and projected onto AWS/GCP pricing.
+    \item \textbf{OLAP serving layer:} Doris vs ClickHouse vs Iceberg-Spark on TPC-DS (next section).
+    \item \textbf{Bus-domain analysis:} busiest routes, bus-stop detection, hot-cell heatmaps (static Grafana maps).
+    \item \textbf{Live demo:} real-time Kafka $\rightarrow$ Spark $\rightarrow$ Doris $\rightarrow$ Grafana/Streamlit (5 s refresh, pydeck H3 layer).
+  \end{itemize}
+\end{frame}
+
+% =====================================================
+\section{Serving layer (TPC-DS)}
+\begin{frame}{Serving layer: a TPC-DS comparison}
+  \centering
+  \includegraphics[height=0.80\textheight]{../figures/tpcds_benchmark.png}
+\end{frame}
+
+\begin{frame}{TPC-DS: query speed and the memory--time frontier}
+  \begin{columns}[c]
+    \column{0.5\textwidth}\centering
+      \includegraphics[width=\linewidth]{../figures/olap_query.png}\\
+      \footnotesize Total wall time, 118 queries (log).
+    \column{0.5\textwidth}\centering
+      \includegraphics[width=\linewidth]{../figures/olap_pareto.png}\\
+      \footnotesize Peak memory vs total time; lower-left wins.
+  \end{columns}
+  \vfill
+  \footnotesize Doris $\approx$15.7$\times$ faster than ClickHouse, $\approx$39$\times$ faster than Iceberg/Spark, and sits alone in the lower-left of the Pareto plane.
+\end{frame}
+
+\begin{frame}{TPC-DS: peak memory distribution and storage}
+  \begin{columns}[c]
+    \column{0.5\textwidth}\centering
+      \includegraphics[width=\linewidth]{../figures/olap_mem_dist.png}\\
+      \footnotesize Per-query peak memory (ZSTD, log).
+    \column{0.5\textwidth}\centering
+      \includegraphics[width=\linewidth]{../figures/olap_storage.png}\\
+      \footnotesize On-disk footprint per engine and codec.
+  \end{columns}
+  \vfill
+  \footnotesize Doris is the most predictable (tight $\le$21 GiB band) and, with ZSTD, the smallest on disk (24.1 GiB). \textbf{Same store ingests the top-K stream and serves historical analytics} $\rightarrow$ no second analytical system.
+\end{frame}
+
+% =====================================================
+\section{Conclusion}
+\begin{frame}{Conclusion}
+  \begin{block}{Recommended production configuration}
+    \textbf{Spark Structured Streaming + Space-Saving, $\varepsilon = 0.005$, K = 10.}\\
+    Best accuracy/memory trade-off; CMS not advised for ranked top-K.
+  \end{block}
+  \begin{itemize}
+    \item Sketches make city-scale, continuous top-K feasible in bounded memory.
+    \item Engine choice matters: Spark wins on accuracy stability; Flink leads on p95 latency; Python sets the lower bound.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Threats to validity \& future work}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+      \textbf{Threats to validity}
+      \begin{itemize}\small
+        \item 3-node cluster + 1 Gbps LAN caps throughput curves.
+        \item Absolute UTC may drift (chrony local stratum); LAN coherence only.
+        \item One contaminated run (cryptominer) archived separately; clean re-run reported.
+      \end{itemize}
+    \column{0.5\textwidth}
+      \textbf{Future work}
+      \begin{itemize}\small
+        \item Cloud deployment (8--16 nodes) for throughput beyond the LAN ceiling.
+        \item Adaptive $\varepsilon$ per load.
+        \item Multi-resolution H3 (drill-down).
+      \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[plain]
+  \centering
+  \vfill
+  {\Huge \color{stk} Thank you}\\[4mm]
+  {\large Questions?}\\[8mm]
+  \small Phan Quốc Khải (2252339) \quad $\cdot$ \quad HCMUT
+  \vfill
+\end{frame}
+
+\end{document}

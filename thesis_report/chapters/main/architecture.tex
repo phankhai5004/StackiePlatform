@@ -9,12 +9,18 @@ raw GPS data to accuracy-evaluated results.
 
 \begin{figure}[ht]
   \centering
-  \includegraphics[width=0.85\linewidth]{graphics/OverallArchitecture/overall_architecture.png}
-  \caption{System architecture. GPS events flow from the UFMS source table in
-  Apache Doris through a Kafka producer to the telemetry topic, where three
-  competing streaming engines consume and compute top-$K$ cell estimates,
-  writing results to Doris for accuracy evaluation against the precomputed
-  oracle.}
+  \includegraphics[width=\linewidth]{graphics/OverallArchitecture/system_design.png}
+  \caption{System design across the four pipeline stages. \textbf{(1)~Source}:
+  GPS events in Apache Doris \texttt{stackie.gps\_raw} are sliced by date and
+  pre-exported to twelve partitioned CSV files. \textbf{(2)~Transport}: the
+  producer streams JSON keyed by vehicle into the Kafka topic
+  \texttt{ufms.telemetry} (12 partitions, RF=3, zstd). \textbf{(3)~Processing}:
+  three competing engines (Spark Structured Streaming, native-JVM Flink
+  DataStream, single-process Python) consume the topic and run the identical
+  sketch set. \textbf{(4)~Sink \& evaluation}: estimates land in
+  \texttt{ufms.topk\_cells} and are scored (P@K, ARE, Kendall's $\tau$) against
+  the exact \texttt{ufms.topk\_oracle} built offline from the same CSV files,
+  with results written to \texttt{ufms.bench\_results}.}
   \label{fig:arch-overview}
 \end{figure}
 
@@ -98,7 +104,7 @@ All three engines consume \texttt{ufms.telemetry} from the earliest offset
 with auto.offset.reset=earliest. Each run uses a unique consumer group ID
 \texttt{topk-\{engine\}-\{run\_id\}} for independent offset tracking.
 
-\subsection{PySpark Structured Streaming}
+\subsection{Spark Structured Streaming}
 
 The Spark job (\texttt{jobs/spark/topk.py}) uses the \texttt{foreachBatch}
 micro-batch pattern. Each micro-batch is triggered every 10 seconds,
@@ -113,7 +119,7 @@ cells at resolution 8: the full state fits in driver memory.
 For global cardinality (millions of cells), a distributed
 \texttt{applyInPandasWithState} approach would be required.
 
-\subsection{PyFlink DataStream}
+\subsection{Flink DataStream}
 
 The Flink job (\texttt{jobs/flink/topk.py}) uses a two-stage fan-out
 architecture:
@@ -165,3 +171,113 @@ events are sorted by \texttt{event\_t}; for each 10-second window boundary,
 left and right pointers advance to maintain the current window's cell counts,
 and \texttt{heapq.nlargest(50)} extracts the top-50.
 The medium oracle contains 2{,}565{,}585 rows across 60{,}450 windows.
+
+% ==========================================================================
+\section{Technology Stack}
+\label{ch:tech}
+
+\subsection{Apache Kafka 4.1.2}
+
+Apache Kafka~\cite{ApacheKafka} is used as the message transport layer.
+The deployment uses the KRaft consensus mode (no ZooKeeper dependency),
+with three brokers on \texttt{stackie1/2/3:9092}. Key configuration choices:
+
+\begin{itemize}
+  \item \textbf{12 partitions}: matches both the CSV export partition count and
+        the engine parallelism target (12 = 3 nodes $\times$ 4 partitions/node).
+  \item \textbf{Replication factor 3}: all partitions replicated to all brokers
+        for fault tolerance.
+  \item \textbf{zstd compression}: $\approx 3\times$ compression ratio over
+        raw JSON, reducing network I/O.
+  \item \textbf{Linger 20 ms, batch 128 KB}: batching parameters that balance
+        producer throughput against latency.
+\end{itemize}
+
+The Kafka cluster sustains 115{,}000 synthetic messages per second at
+300 bytes/message with acks=1 and zstd compression (measured separately
+from the GPS benchmark runs).
+
+\subsection{Apache Doris 4.0.5}
+
+Apache Doris~\cite{ApacheDoris} serves as both the GPS data source
+(\texttt{stackie.gps\_raw}) and the benchmark result sink. Key features:
+
+\begin{itemize}
+  \item \textbf{Columnar OLAP storage}: enables fast analytical aggregations
+        over the 1B-row GPS table.
+  \item \textbf{HTTP Stream Load}: a high-throughput bulk-insert API that
+        accepts JSON Lines payloads. All engine sinks use Stream Load with
+        1-second batch intervals and batches of 5{,}000 rows to avoid
+        write contention.
+  \item \textbf{UNIQUE KEY with Merge-on-Write (MoW)}: the
+        \texttt{topk\_cells} and \texttt{topk\_oracle} tables use UNIQUE KEY
+        with MoW enabled, providing upsert semantics: re-runs overwrite
+        prior results deterministically.
+  \item \textbf{Light schema change}: the \texttt{bench\_results} table uses
+        \texttt{light\_schema\_change=true}, enabling online addition of
+        nullable columns without table rebuild.
+\end{itemize}
+
+Frontend runs on \texttt{stackie1:9030} (MySQL protocol) and
+\texttt{stackie1:8030} (HTTP Stream Load); backend nodes on
+\texttt{stackie2} and \texttt{stackie3}.
+
+\subsection{Spark 3.5 Structured Streaming}
+
+Spark Structured Streaming~\cite{SparkStreaming} provides micro-batch
+stream processing via \texttt{DataStreamReader} and \texttt{foreachBatch}.
+The Spark cluster runs in standalone mode: one master on
+\texttt{stackie1:7077} and workers on all three nodes, providing
+3 $\times$ 7 cores = 21 cores and $\approx$31 GB total executor memory.
+
+The key Spark design decision is driver-side sketch state. Spark Structured
+Streaming's \texttt{foreachBatch} callback runs on the driver, which collects
+all micro-batch rows before processing. This avoids serialization of sketch
+objects across executors but limits scalability beyond the driver's memory.
+For the HCMC workload ($\approx$5{,}000 cells $\times$ 30 windows per event
+$\times$ sizeof(sketch) $\approx$ 24 MB peak state), driver-side processing
+is sufficient.
+
+\subsection{Flink 1.20.1}
+
+Flink~\cite{ApacheFlink} provides true per-event processing via the
+DataStream API with event-time semantics, watermarks, and managed state.
+
+\begin{itemize}
+  \item \textbf{State backend}: RocksDB for the per-window sketch state,
+        enabling incremental checkpoints and memory-safe operation under
+        high window counts.
+  \item \textbf{TaskManagers}: three TaskManagers (one per cluster node),
+        each with 7 slots, providing 21 total slots, matching Spark's core count.
+  \item \textbf{Checkpointing}: 30-second interval with fixed-delay restart
+        strategy (3 attempts, 15-second delay) for fault tolerance experiments.
+  \item \textbf{Fan-out parallelism}: the flat-map operator (fan-out to 30
+        windows) and the KeyedProcessFunction (keyed by window\_end) are
+        both at parallelism 12, matching the Kafka partition count.
+\end{itemize}
+
+\subsection{Python Confluent-Kafka Baseline}
+
+The Python baseline uses the \texttt{confluent-kafka} library (librdkafka
+bindings) for Kafka consumption. It runs as a single process on
+\texttt{stackie1}, consuming batches of 500 messages per poll call.
+All sketch computation is in-process with no serialization overhead.
+The baseline's purpose is to establish the maximum throughput achievable
+before JVM startup costs, network shuffle, and distributed state management
+are introduced.
+
+\subsection{H3 Python Library}
+
+The H3 Python library~\cite{H3Uber2019} (version 4.x) provides the
+\texttt{latlng\_to\_cell(lat, lng, resolution)} function.
+Backward compatibility with H3 v3 is handled in \texttt{common.py}:
+\begin{lstlisting}[language=Python,caption={H3 version-compatible cell lookup.}]
+if hasattr(h3, "latlng_to_cell"):  # v4
+    cell = h3.latlng_to_cell(lat=y, lng=x, resolution=8)
+else:                               # v3
+    cell = h3.geo_to_h3(lat=y, lng=x, resolution=8)
+\end{lstlisting}
+
+At resolution 8, cell ID strings are 15 hexadecimal characters
+(\texttt{varchar(24)} in Doris), and the computation costs
+approximately $3\,\mu\text{s}$ per lookup in Python.

@@ -56,12 +56,18 @@ plt.rcParams.update({
 })
 
 
-def fetch_df():
-    """Pull all bench_results rows with valid precision_at_k."""
+def fetch_df(run_prefix: str = ""):
+    """Pull bench_results rows with valid precision_at_k.
+
+    run_prefix (e.g. "ord_") restricts to run_id LIKE '<prefix>%', so the thesis
+    accuracy figures can use only the clean ordered re-bench rows and ignore the
+    old non-deterministic parallel-mode rows. Empty = current behaviour (all rows).
+    """
     conn = pymysql.connect(
         host="stackie1", port=9030, user="root",
         password="Stackie@DATN253", database="ufms",
     )
+    prefix_clause = "AND run_id LIKE %(p)s" if run_prefix else ""
     # Cap each (engine, algo, epsilon) cell to first-10 reps by ts_start ASC.
     # Gives equal n across cells (Option B for statistical fairness).
     # Also excludes S6 watermark-sweep rows (non-default Delta W) so algo/eps
@@ -78,11 +84,12 @@ def fetch_df():
                    ) AS rn
             FROM bench_results
             WHERE precision_at_k IS NOT NULL
+              {prefix_clause}
               AND (notes IS NULL
-                   OR notes NOT LIKE '%watermark_s=0%'
-                   AND notes NOT LIKE '%watermark_s=15%'
-                   AND notes NOT LIKE '%watermark_s=60%'
-                   AND notes NOT LIKE '%watermark_s=120%')
+                   OR notes NOT LIKE '%%watermark_s=0%%'
+                   AND notes NOT LIKE '%%watermark_s=15%%'
+                   AND notes NOT LIKE '%%watermark_s=60%%'
+                   AND notes NOT LIKE '%%watermark_s=120%%')
         )
         SELECT run_id, engine, algo, epsilon, k, slice,
                precision_at_k, recall_at_k, are, kendall_tau,
@@ -90,8 +97,10 @@ def fetch_df():
                state_mb, ts_start
         FROM ranked
         WHERE rn <= 10
-    """
-    df = pd.read_sql(sql, conn)
+    """.format(prefix_clause=prefix_clause)
+    # Always pass a params dict (even empty) so pymysql runs %-substitution and
+    # the doubled %% in the LIKE patterns unescape to single % in both cases.
+    df = pd.read_sql(sql, conn, params={"p": f"{run_prefix}%"} if run_prefix else {})
     conn.close()
     return df
 
@@ -326,7 +335,15 @@ def fig_capacity(df):
 
 
 def main():
-    df = fetch_df()
+    import argparse
+    ap = argparse.ArgumentParser(description="Thesis accuracy figures from bench_results")
+    ap.add_argument("--run-prefix", default="",
+                    help="restrict to run_id LIKE '<prefix>%' (e.g. ord_ for the "
+                         "ordered re-bench rows); empty = all rows (legacy behaviour)")
+    args = ap.parse_args()
+    df = fetch_df(args.run_prefix)
+    if args.run_prefix:
+        print(f"[viz_thesis] filtered to run_id prefix '{args.run_prefix}'")
     print(f"Loaded {len(df)} valid rows from bench_results")
     print(f"Engines: {sorted(df.engine.unique())}")
     print(f"Algos: {sorted(df.algo.unique())}")

@@ -41,6 +41,11 @@ def fetch(query: str, **kwargs) -> pd.DataFrame:
     )
     df = pd.read_sql(query, conn, params=kwargs or None)
     conn.close()
+    # Doris/pyarrow can hand back numeric columns as strings; coerce everything
+    # except the known label columns so arithmetic (k/epsilon, thr/1000) works.
+    for c in df.columns:
+        if c not in ("engine", "algo", "run_id", "slice"):
+            df[c] = pd.to_numeric(df[c], errors="coerce")
     return df
 
 
@@ -56,7 +61,12 @@ def plot_accuracy_vs_memory(run_prefix: str) -> None:
         print("[aggregate] no data for accuracy_vs_memory")
         return
 
-    df["entries"] = (df["k"] / df["epsilon"]).astype(int)
+    df = df.dropna(subset=["k", "epsilon"])
+    df = df[df["epsilon"] > 0]
+    if df.empty:
+        print("[aggregate] no data for accuracy_vs_memory")
+        return
+    df["entries"] = (df["k"] / df["epsilon"]).round().astype(int)
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
 
@@ -208,10 +218,12 @@ def main():
                     help="Filter bench_results by run_id LIKE <prefix>%")
     args = ap.parse_args()
 
-    plot_accuracy_vs_memory(args.run_prefix)
-    plot_throughput_pareto(args.run_prefix)
-    plot_engine_compare(args.run_prefix)
-    plot_saturation(args.run_prefix)
+    for fn in (plot_accuracy_vs_memory, plot_throughput_pareto,
+               plot_engine_compare, plot_saturation):
+        try:
+            fn(args.run_prefix)
+        except Exception as e:
+            print(f"[aggregate] {fn.__name__} skipped: {e}")
     print(f"[aggregate] figures written to {FIGURES_DIR}/")
 
 

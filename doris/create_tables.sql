@@ -29,6 +29,67 @@ CREATE TABLE IF NOT EXISTS ufms.topk_oracle (
   DISTRIBUTED BY HASH(window_end) BUCKETS 12
   PROPERTIES ("replication_num" = "2");
 
+-- ── Online speed-anomaly axis (extends the heavy-hitter top-K) ──────────────
+
+-- Streaming detector output: one row per (window, busy cell) per run.
+CREATE TABLE IF NOT EXISTS ufms.cell_anomalies (
+    window_end  DATETIME     NOT NULL,
+    engine      VARCHAR(16)  NOT NULL,   -- 'spark' | 'flink' | 'python'
+    detector    VARCHAR(16)  NOT NULL,   -- 'ewma_z' | 'welford_z' | 'hst' | 'pagehinkley'
+    run_id      VARCHAR(64)  NOT NULL,
+    cell_id     VARCHAR(24)  NOT NULL,   -- h3 cell string at resolution 8
+    mean_speed  DOUBLE       NOT NULL,   -- window mean speed for the cell (km/h)
+    score       DOUBLE       NOT NULL,   -- detector anomaly score
+    is_anomaly  BOOLEAN      NOT NULL,   -- thresholded flag
+    emit_t      DATETIME     NOT NULL,   -- engine wall-clock at emission
+    latency_ms  DOUBLE,                  -- sink wall-clock - latest producer ingest_t
+    sink_t      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+) UNIQUE KEY (window_end, engine, detector, run_id, cell_id)
+  DISTRIBUTED BY HASH(run_id) BUCKETS 12
+  PROPERTIES ("replication_num" = "2");
+
+-- Oracle: offline ground-truth anomaly labels per (window, busy cell).
+-- A cell-window is labelled anomalous when its mean speed deviates beyond a
+-- robust z (median + MAD over all of that cell's window means in the slice).
+CREATE TABLE IF NOT EXISTS ufms.speed_anomaly_oracle (
+    window_end  DATETIME    NOT NULL,
+    slice       VARCHAR(16) NOT NULL,
+    cell_id     VARCHAR(24) NOT NULL,
+    mean_speed  DOUBLE      NOT NULL,
+    robust_z    DOUBLE      NOT NULL,
+    label       BOOLEAN     NOT NULL    -- 1 = true anomaly (congestion or incident)
+) UNIQUE KEY (window_end, slice, cell_id)
+  DISTRIBUTED BY HASH(window_end) BUCKETS 12
+  PROPERTIES ("replication_num" = "2");
+
+-- Per-run aggregate detection-quality + systems metrics for the anomaly axis.
+CREATE TABLE IF NOT EXISTS ufms.anomaly_results (
+    run_id         VARCHAR(64)  NOT NULL,
+    engine         VARCHAR(16)  NOT NULL,
+    detector       VARCHAR(16)  NOT NULL,
+    threshold      DOUBLE,
+    slice          VARCHAR(16)  NOT NULL,
+    rate_rps       INT,
+    parallelism    INT,
+    precision_val  DOUBLE,
+    recall_val     DOUBLE,
+    f1             DOUBLE,
+    roc_auc        DOUBLE,
+    n_pred         BIGINT,       -- predicted anomalies
+    n_true         BIGINT,       -- oracle anomalies
+    n_cells        BIGINT,       -- scored (window, cell) pairs
+    e2e_p50_ms     DOUBLE,
+    e2e_p95_ms     DOUBLE,
+    e2e_p99_ms     DOUBLE,
+    throughput_rps DOUBLE,
+    cpu_pct_avg    DOUBLE,
+    rss_mb_avg     DOUBLE,
+    rss_mb_max     DOUBLE,
+    ts             DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+) UNIQUE KEY (run_id)
+  DISTRIBUTED BY HASH(run_id) BUCKETS 4
+  PROPERTIES ("replication_num" = "2");
+
 -- Per-run aggregate benchmark results
 CREATE TABLE IF NOT EXISTS ufms.bench_results (
     run_id         VARCHAR(32)  NOT NULL,

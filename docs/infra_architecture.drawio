@@ -1,0 +1,160 @@
+<mxfile host="app.diagrams.net" agent="claude-code" version="24.0.0">
+  <diagram id="stackie-infra" name="StackiePlatform Infra">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ===== Title ===== -->
+        <mxCell id="title" value="StackiePlatform — 3-Node Streaming Top-K Cluster" style="text;html=1;fontSize=22;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="400" y="20" width="840" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Data Source / Producer ===== -->
+        <mxCell id="src" value="GPS Telemetry Source&#10;data/&lt;slice&gt; CSV / Doris gps_raw&#10;(~1B rows, Jan–Jun 2025)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="60" y="200" width="160" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="prod" value="Producer&#10;engines/producer/producer.py&#10;key=vehicle → partition&#10;PRODUCER_REALTIME toggle" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="60" y="380" width="160" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Node containers ===== -->
+        <!-- stackie1 -->
+        <mxCell id="n1" value="stackie1  ·  103.75.183.3  ·  16 vCPU / 15 GiB" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;fontStyle=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=0;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="320" y="120" width="380" height="900" as="geometry" />
+        </mxCell>
+        <!-- stackie2 -->
+        <mxCell id="n2" value="stackie2  ·  103.75.183.9  ·  16 vCPU / 15 GiB" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;fontStyle=1;fillColor=#f8cecc;strokeColor=#b85450;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="740" y="120" width="360" height="900" as="geometry" />
+        </mxCell>
+        <!-- stackie3 -->
+        <mxCell id="n3" value="stackie3  ·  103.245.237.17  ·  16 vCPU / 15 GiB" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=13;fontStyle=1;fillColor=#e1d5e7;strokeColor=#9673a6;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="120" width="360" height="900" as="geometry" />
+        </mxCell>
+
+        <!-- ===== stackie1 services ===== -->
+        <mxCell id="kafka1" value="Kafka broker 1&#10;KRaft :9092&#10;topic ufms.telemetry&#10;12 part · repl 3 · zstd" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="340" y="170" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="dorisFE" value="Doris FE&#10;:9030 MySQL · :8030 Stream Load&#10;DBs: stackie, ufms" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="520" y="170" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="sparkM" value="Spark master&#10;:7077 · UI :8090&#10;+ worker" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="340" y="280" width="160" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="flinkJM" value="Flink JobManager&#10;:8081&#10;+ TaskManager (7 slots)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="520" y="280" width="160" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="rustfs" value="RustFS (S3)&#10;:9000 · bucket stackie&#10;parquet store" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="340" y="380" width="160" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="grafana" value="Grafana&#10;:3000 (user stackie)&#10;Doris=MySQL datasource" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="520" y="380" width="160" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="chronyS" value="chrony server&#10;local stratum-8&#10;LAN time sync" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="430" y="480" width="160" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- ===== stackie2 services ===== -->
+        <mxCell id="kafka2" value="Kafka broker 2&#10;:9092" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="780" y="170" width="280" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="dorisBE2" value="Doris BE&#10;mem_limit ~9G (rec.)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="780" y="240" width="280" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sparkW2" value="Spark worker  ·  UI :8091" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="780" y="310" width="280" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="flinkTM2" value="Flink TaskManager  ·  7 slots" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="780" y="380" width="280" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="chrony2" value="chrony client (swap OFF)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="780" y="450" width="280" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- ===== stackie3 services ===== -->
+        <mxCell id="kafka3" value="Kafka broker 3&#10;:9092" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="170" width="280" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="dorisBE3" value="Doris BE&#10;mem_limit ~9G (rec.)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="240" width="280" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="sparkW3" value="Spark worker  ·  UI :8091" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="310" width="280" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="flinkTM3" value="Flink TaskManager  ·  7 slots" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="380" width="280" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="chrony3" value="chrony client (swap OFF)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="450" width="280" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Streaming engines layer (logical) ===== -->
+        <mxCell id="engbox" value="Streaming engines (per-engine service isolation — bench/run.sh)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;fontSize=12;fontStyle=1;dashed=1;fillColor=none;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="340" y="600" width="1120" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="esp" value="Spark Structured Streaming&#10;engines/spark/topk.py&#10;driver sketch state → foreachBatch" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="360" y="640" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="efl" value="Flink DataStream (native JVM)&#10;engines/flink/java/topkj.jar&#10;the one actually used" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="650" y="640" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="epy" value="Python baseline&#10;engines/python (confluent-kafka)&#10;single-process" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="940" y="640" width="260" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="sketch" value="sketches/ make_sketch(algo,k,ε)&#10;ss · mg · cms · lc · exact&#10;H3 res-8 heavy hitters" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1220" y="640" width="220" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Sink tables ===== -->
+        <mxCell id="sink" value="Doris ufms sink tables&#10;topk_cells · topk_oracle · bench_results&#10;cost_results · live_cells · live_metrics" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="520" y="810" width="240" height="120" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Consumers ===== -->
+        <mxCell id="bench" value="Benchmark harness&#10;bench/ compute_metrics → P@K, ARE, Kendall-τ&#10;viz_*.py → thesis figures" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="900" y="810" width="260" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="dash" value="Live dashboard&#10;dashboard/live_app.py (Streamlit + pydeck)&#10;+ Grafana realtime (5s refresh)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1200" y="810" width="260" height="120" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Edges ===== -->
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#6c8ebf;" edge="1" parent="1" source="src" target="prod">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="produce" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#d79b00;fontSize=10;" edge="1" parent="1" source="prod" target="kafka1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="consume" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#82b366;fontSize=10;" edge="1" parent="1" source="kafka1" target="engbox">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="Stream Load" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#6c8ebf;fontSize=10;" edge="1" parent="1" source="esp" target="sink">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="Stream Load" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#6c8ebf;fontSize=10;" edge="1" parent="1" source="efl" target="sink">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="Stream Load" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#6c8ebf;fontSize=10;" edge="1" parent="1" source="epy" target="sink">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;dashed=1;strokeColor=#d6b656;" edge="1" parent="1" source="sketch" target="engbox">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="ingest via FE" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#6c8ebf;fontSize=10;" edge="1" parent="1" source="sink" target="dorisFE">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="query" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#82b366;fontSize=10;" edge="1" parent="1" source="sink" target="bench">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" value="query" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#82b366;fontSize=10;" edge="1" parent="1" source="sink" target="dash">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" value="S3A parquet" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;dashed=1;strokeColor=#d79b00;fontSize=10;" edge="1" parent="1" source="rustfs" target="esp">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

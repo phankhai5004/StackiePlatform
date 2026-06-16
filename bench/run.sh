@@ -51,6 +51,13 @@ ACCURACY="${ACCURACY:-0}"
 ACC_TOPIC="ufms.telemetry.acc"
 ACC_ORDERED_DIR="${ACC_ORDERED_DIR:-data/medium_sorted}"
 
+# Re-benchmark tagging + resumability (see docs/REBENCH_PLAN.md). RUN_TAG, when
+# set, prefixes every run_id (e.g. ord_spark_ss_...), isolating a re-bench from
+# old rows and letting figures filter by it (aggregate.py --run-prefix ord_).
+# TARGET_REPS is the per-cell rep target the resumable rebench sweeps fill to.
+RUN_TAG="${RUN_TAG:-}"
+TARGET_REPS="${TARGET_REPS:-2}"
+
 # OFAT baseline (master plan §5 Phase 2)
 BASELINE_ENGINE="flink"
 BASELINE_ALGO="ss"
@@ -199,7 +206,7 @@ run_single() {
 
     local ts
     ts=$(date '+%Y%m%d_%H%M%S')
-    local run_id="${engine}_${algo}_eps${epsilon//./p}_${rate}rps_k${K}_s${seed}_${ts}"
+    local run_id="${RUN_TAG:+${RUN_TAG}_}${engine}_${algo}_eps${epsilon//./p}_${rate}rps_k${K}_s${seed}_${ts}"
     local out_dir="results/idea6/${run_id}"
     mkdir -p "$out_dir"
 
@@ -414,6 +421,265 @@ json.dump({'partitions':parts,'version':1}, open('/tmp/_del.json','w'))
     log "run $run_id done — logs: $out_dir/"
 }
 
+# ── per-run protocol: online speed-anomaly axis ──────────────────────────────
+# Parallel to run_single but for the anomaly detectors. Reuses the same service
+# isolation, Kafka wipe, producer, resource sampler and drain logic; differs only
+# in the engine entrypoint (engines/*/anomaly.py), the sink table (cell_anomalies)
+# and the metrics script (bench/anomaly_metrics.py). Kept separate so the validated
+# top-K path above is untouched.
+BASELINE_DETECTOR="${BASELINE_DETECTOR:-ewma_z}"
+
+run_single_anomaly() {
+    local engine="$1" detector="$2" rate="$3" par="$4" seed="$5" threshold="${6:-}"
+
+    if [[ "$ACCURACY" == "1" ]]; then par=1; fi
+
+    local ts thr_tag=""
+    ts=$(date '+%Y%m%d_%H%M%S')
+    [[ -n "$threshold" ]] && thr_tag="_thr${threshold//./p}"
+    local run_id="${engine}_anom_${detector}${thr_tag}_${rate}rps_s${seed}_${ts}"
+    local out_dir="results/idea6/${run_id}"
+    mkdir -p "$out_dir"
+
+    log "=== RUN(anomaly): $run_id ==="
+    if [[ $DRY_RUN -eq 1 ]]; then
+        log "(dry-run) skipping"
+        return
+    fi
+
+    local consumer_group="anomaly-${engine}-${run_id}"
+
+    # Step 0: service isolation
+    ensure_services "$engine"
+
+    # Step 1: clear any prior rows for this run_id
+    mysql -h stackie1 -P 9030 -u root -pStackie@DATN253 ufms --batch \
+        -e "DELETE FROM cell_anomalies WHERE run_id = '${run_id}';" 2>/dev/null || true
+
+    # Wipe Kafka topic (identical procedure to run_single)
+    log "wiping Kafka topic…"
+    /opt/kafka/bin/kafka-configs.sh --bootstrap-server stackie1:9092 \
+        --alter --entity-type topics --entity-name "$KAFKA_TOPIC" \
+        --add-config 'retention.ms=1,segment.ms=1' 2>/dev/null || true
+    _wipe_start=$(date +%s)
+    until {
+        /opt/kafka/bin/kafka-get-offsets.sh \
+            --bootstrap-server stackie1:9092 --topic "$KAFKA_TOPIC" --time -1 2>/dev/null > /tmp/_end.txt || true
+        /opt/kafka/bin/kafka-get-offsets.sh \
+            --bootstrap-server stackie1:9092 --topic "$KAFKA_TOPIC" --time -2 2>/dev/null > /tmp/_early.txt || true
+        diff /tmp/_end.txt /tmp/_early.txt > /dev/null 2>&1
+    }; do
+        sleep 3
+        if (( $(date +%s) - _wipe_start > 120 )); then
+            python3 -c "
+import subprocess, json, sys
+out = subprocess.check_output(['/opt/kafka/bin/kafka-get-offsets.sh','--bootstrap-server','stackie1:9092','--topic','${KAFKA_TOPIC}'], text=True)
+parts = [{'topic':t,'partition':int(p),'offset':int(o)} for t,p,o in (l.strip().split(':') for l in out.strip().split('\n') if l.strip())]
+json.dump({'partitions':parts,'version':1}, open('/tmp/_del.json','w'))
+" 2>/dev/null || true
+            /opt/kafka/bin/kafka-delete-records.sh \
+                --bootstrap-server stackie1:9092 \
+                --offset-json-file /tmp/_del.json 2>/dev/null || true
+            /opt/kafka/bin/kafka-get-offsets.sh \
+                --bootstrap-server stackie1:9092 --topic "$KAFKA_TOPIC" --time -1 2>/dev/null > /tmp/_end.txt || true
+            cp /tmp/_end.txt /tmp/_early.txt
+            _wipe_start=$(date +%s)
+        fi
+    done
+    /opt/kafka/bin/kafka-configs.sh --bootstrap-server stackie1:9092 \
+        --alter --entity-type topics --entity-name "$KAFKA_TOPIC" \
+        --delete-config 'retention.ms,segment.ms' 2>/dev/null || true
+    log "Kafka topic wiped (earliest=end)"
+
+    # Step 2: start engine
+    local engine_pid="" flink_job_id=""
+    local ts_start
+    ts_start=$(date '+%s')
+
+    case "$engine" in
+        python)
+            nohup uv run python engines/python/anomaly.py \
+                --detector "$detector" --run-id "$run_id" --topic "$KAFKA_TOPIC" \
+                ${threshold:+--threshold "$threshold"} \
+                > "${out_dir}/engine.log" 2>&1 &
+            engine_pid=$!
+            ;;
+        spark)
+            nohup spark-submit \
+                --master spark://stackie1:7077 \
+                --conf spark.sql.shuffle.partitions=12 \
+                engines/spark/anomaly.py \
+                --detector "$detector" --run-id "$run_id" --topic "$KAFKA_TOPIC" \
+                ${threshold:+--threshold "$threshold"} \
+                > "${out_dir}/engine.log" 2>&1 &
+            engine_pid=$!
+            ;;
+        flink)
+            local submit_out
+            submit_out=$("$FLINK_HOME/bin/flink" run -d \
+                -c anomaly.AnomalyJob engines/flink/java/topkj.jar \
+                -p "$par" \
+                --detector "$detector" --run-id "$run_id" --parallelism "$par" \
+                ${threshold:+--threshold "$threshold"} \
+                --topic "$KAFKA_TOPIC" \
+                --window-size "${WINDOW_SIZE_S:-300}" \
+                --slide-size "${SLIDE_SIZE_S:-10}" \
+                --watermark "${WATERMARK_S:-30}" \
+                2>&1 | tee "${out_dir}/engine.log")
+            flink_job_id=$(echo "$submit_out" | grep -oP 'JobID \K[0-9a-f]+' | head -1)
+            if [[ -z "$flink_job_id" ]]; then
+                log "ERROR: could not get Flink job ID (anomaly job built? see task 8)"
+                return 1
+            fi
+            log "Flink job_id=$flink_job_id"
+            ;;
+    esac
+
+    # Step 3: warm-up
+    log "warming up ${WARM_UP_S}s…"
+    sleep "$WARM_UP_S"
+
+    # Step 4: start producer (identical to run_single)
+    local prod_pid
+    if [[ "$ACCURACY" == "1" ]]; then
+        nohup uv run python engines/producer/producer.py \
+            --ordered-dir "$ACC_ORDERED_DIR" --rate-rps "$rate" --topic "$KAFKA_TOPIC" \
+            > "${out_dir}/producer.log" 2>&1 &
+        prod_pid=$!
+    else
+        local csv_dir="data/${SLICE}"
+        [[ -d "$csv_dir" ]] || die "CSV dir $csv_dir not found"
+        nohup uv run python engines/producer/producer.py \
+            --csv-dir "$csv_dir" --rate-rps "$rate" --topic "$KAFKA_TOPIC" \
+            > "${out_dir}/producer.log" 2>&1 &
+        prod_pid=$!
+    fi
+    log "producer pid=$prod_pid"
+
+    # Step 4b: resource sampler
+    local res_json="${out_dir}/resources.json"
+    nohup uv run python bench/sample_resources.py \
+        --engine "$engine" --run-id "$run_id" --out "$res_json" \
+        > "${out_dir}/sampler.log" 2>&1 &
+    local sampler_pid=$!
+
+    # Step 5: steady state
+    log "steady state ${STEADY_STATE_S}s…"
+    sleep "$STEADY_STATE_S"
+    local ts_end
+    ts_end=$(date '+%s')
+
+    kill -TERM "$sampler_pid" 2>/dev/null || true
+    sleep 4
+    kill "$prod_pid" 2>/dev/null || true
+    sleep 2
+    local records_in
+    records_in=$(grep -oP '[\d,]+(?= events in)' "${out_dir}/producer.log" | tail -1 | tr -d ',' || echo 0)
+
+    # Step 7: drain
+    wait_lag_zero "$consumer_group" "$DRAIN_TIMEOUT_S" || true
+    log "post-drain flush wait 30s…"
+    sleep 30
+
+    # Step 8: stop engine
+    case "$engine" in
+        flink) "$FLINK_HOME/bin/flink" cancel "$flink_job_id" 2>/dev/null || true ;;
+        spark|python) [[ -n "$engine_pid" ]] && kill "$engine_pid" 2>/dev/null || true ;;
+    esac
+    sleep 5
+
+    # Step 8b: parse sampled resources
+    local cpu_avg="" rss_avg="" rss_max=""
+    if [[ -f "$res_json" ]]; then
+        cpu_avg=$(python3 -c "import json;print(json.load(open('$res_json'))['cpu_pct_avg'])" 2>/dev/null || echo "")
+        rss_avg=$(python3 -c "import json;print(json.load(open('$res_json'))['rss_mb_avg'])" 2>/dev/null || echo "")
+        rss_max=$(python3 -c "import json;print(json.load(open('$res_json'))['rss_mb_max'])" 2>/dev/null || echo "")
+        log "resources: cpu_avg=${cpu_avg}% rss_avg=${rss_avg}MB rss_max=${rss_max}MB"
+    fi
+
+    # Step 9: detection-quality + systems metrics
+    log "computing anomaly metrics…"
+    uv run python bench/anomaly_metrics.py \
+        --run-id    "$run_id"   \
+        --engine    "$engine"   \
+        --detector  "$detector" \
+        --slice     "$SLICE"    \
+        --rate      "$rate"     \
+        --par       "$par"      \
+        --ts-start  "$ts_start" \
+        --ts-end    "$ts_end"   \
+        --records-in "${records_in:-0}" \
+        ${threshold:+--threshold "$threshold"} \
+        ${cpu_avg:+--cpu-pct-avg "$cpu_avg"} \
+        ${rss_avg:+--rss-mb-avg "$rss_avg"} \
+        ${rss_max:+--rss-mb-max "$rss_max"} \
+        >> "${out_dir}/metrics.log" 2>&1 && \
+        cat "${out_dir}/metrics.log" || \
+        log "WARNING: anomaly_metrics failed — check ${out_dir}/metrics.log"
+
+    log "run $run_id done — logs: $out_dir/"
+}
+
+run_anomaly_sweep_n_reps() {
+    local engine="$1" detector="$2" rate="$3" par="$4" threshold="${5:-}"
+    for ((seed=1; seed<=RUNS; seed++)); do
+        run_single_anomaly "$engine" "$detector" "$rate" "$par" "$seed" "$threshold"
+    done
+}
+
+_run_a1() {
+    # A1: detector sweep — all detectors (counterpart of S2 algo sweep).
+    # Detector/engine lists are env-overridable for partial/validation runs.
+    local detectors="${A1_DETECTORS:-ewma_z welford_z hst pagehinkley}"
+    local engines="${A1_ENGINES:-spark python}"
+    log "--- A1: detector sweep (detectors=[$detectors] engines=[$engines] rate=$BASELINE_RATE) ---"
+    for detector in $detectors; do
+        for engine in $engines; do
+            run_anomaly_sweep_n_reps "$engine" "$detector" "$BASELINE_RATE" "$BASELINE_PAR"
+        done
+    done
+}
+_run_a2() {
+    # A2: engine comparison — one detector across engines (counterpart of S3)
+    local engines="${ANOMALY_ENGINES:-spark python}"
+    log "--- A2: engine comparison (detector=$BASELINE_DETECTOR engines=[$engines] rate=$BASELINE_RATE) ---"
+    for engine in $engines; do
+        run_anomaly_sweep_n_reps "$engine" "$BASELINE_DETECTOR" "$BASELINE_RATE" "$BASELINE_PAR"
+    done
+}
+_run_a3() {
+    # A3: threshold sweep (operating-point / ROC) — the epsilon-analog for anomaly.
+    # z-thresholds for the z-detectors, lambda for pagehinkley. One engine (spark).
+    local engine="${A3_ENGINE:-spark}"
+    local zdet="${A3_ZDETECTORS:-ewma_z welford_z hst}"
+    local zvals="${A3_ZVALS:-2.0 2.5 3.0 3.5 4.0}"
+    local lamvals="${A3_LAMVALS:-15 30 50 80 120}"
+    log "--- A3: threshold sweep (engine=$engine) ---"
+    for detector in $zdet; do
+        for thr in $zvals; do
+            run_anomaly_sweep_n_reps "$engine" "$detector" "$BASELINE_RATE" "$BASELINE_PAR" "$thr"
+        done
+    done
+    for thr in $lamvals; do
+        run_anomaly_sweep_n_reps "$engine" pagehinkley "$BASELINE_RATE" "$BASELINE_PAR" "$thr"
+    done
+}
+_run_a4() {
+    # A4: real-time latency + sustainable throughput. PRODUCER_REALTIME rewrites event_t
+    # to wall-clock so e2e latency is meaningful; longer steady-state lets 300s windows
+    # close in real time. Sweep rate to find the sustainable knee. ewma_z baseline.
+    local engines="${ANOMALY_ENGINES:-spark python flink}"
+    local rates="${A4_RATES:-1000 10000 50000 100000}"
+    export PRODUCER_REALTIME=1
+    export STEADY_STATE_S="${A4_STEADY_S:-400}"
+    log "--- A4: realtime latency + throughput (engines=[$engines] rates=[$rates] steady=${STEADY_STATE_S}s) ---"
+    for engine in $engines; do
+        for rate in $rates; do
+            run_anomaly_sweep_n_reps "$engine" "$BASELINE_DETECTOR" "$rate" "$BASELINE_PAR"
+        done
+    done
+}
+
 # ── sweeps (master plan §5 Phase 2) ──────────────────────────────────────────
 log "=== idea6 benchmark sweep=$SWEEP slice=$SLICE K=$K runs=$RUNS ==="
 
@@ -591,9 +857,79 @@ _run_smoke() {
     done
 }
 
+# ── resumable re-benchmark sweeps (post message-ordering fix) ─────────────────
+# See docs/REBENCH_PLAN.md. Cells already complete in Doris are skipped, so these
+# are safe to re-invoke after an interruption (resume across sessions).
+
+# reps already recorded for a cell (tag, engine, algo, eps, rate) in bench_results
+_cell_reps_done() {
+    local tag="$1" engine="$2" algo="$3" eps="$4" rate="$5"
+    local epstag="${eps//./p}"
+    mysql -h stackie1 -P 9030 -u root -pStackie@DATN253 ufms -N -e \
+      "SELECT COUNT(*) FROM bench_results WHERE run_id LIKE '${tag}_${engine}_${algo}_eps${epstag}_${rate}rps_%' AND precision_at_k IS NOT NULL;" \
+      2>/dev/null | tail -1 || echo 0
+}
+
+# run a cell up to TARGET_REPS, skipping reps already present; seeds continue past
+# the existing count so run_ids stay unique.
+_rebench_cell() {
+    local engine="$1" algo="$2" eps="$3" rate="$4" par="$5"
+    local done; done=$(_cell_reps_done "$RUN_TAG" "$engine" "$algo" "$eps" "$rate"); done=${done:-0}
+    if (( done >= TARGET_REPS )); then
+        log "[skip] $RUN_TAG/$engine/$algo/eps=$eps/${rate}rps done $done/$TARGET_REPS"
+        return 0
+    fi
+    log "[run]  $RUN_TAG/$engine/$algo/eps=$eps/${rate}rps : $done/$TARGET_REPS, +$((TARGET_REPS-done))"
+    local seed
+    for (( seed=done+1; seed<=TARGET_REPS; seed++ )); do
+        run_single "$engine" "$algo" "$eps" "$rate" "$par" "$seed"
+    done
+}
+
+_run_rebench_acc() {
+    [[ -n "$RUN_TAG" ]]      || die "rebench-acc needs RUN_TAG (e.g. RUN_TAG=ord)"
+    [[ "$ACCURACY" == "1" ]] || die "rebench-acc needs accuracy mode (ACCURACY=1 / --accuracy)"
+    local engines="spark python flink"
+    log "=== rebench-acc: tag=$RUN_TAG target=$TARGET_REPS (ordered replay, par=1) ==="
+    # S1: epsilon sweep, algo=ss
+    for eps in 0.001 0.005 0.01 0.02 0.05; do
+        for eng in $engines; do
+            _rebench_cell "$eng" ss "$eps" "$BASELINE_RATE" "$BASELINE_PAR"
+        done
+    done
+    # S2: algorithm sweep at ε=BASELINE_EPSILON (skip flink×cms — documented OOM)
+    for algo in exact ss mg cms lc; do
+        for eng in $engines; do
+            if [[ "$eng" == "flink" && "$algo" == "cms" ]]; then
+                log "[skip] flink/cms (documented OOM)"; continue
+            fi
+            _rebench_cell "$eng" "$algo" "$BASELINE_EPSILON" "$BASELINE_RATE" "$BASELINE_PAR"
+        done
+    done
+    log "=== rebench-acc done; check: uv run python bench/rebench_status.py ==="
+}
+
+_run_rebench_perf() {
+    [[ -n "$RUN_TAG" ]] || die "rebench-perf needs RUN_TAG (e.g. RUN_TAG=perf)"
+    [[ "$ACCURACY" == "1" ]] && die "rebench-perf must run WITHOUT accuracy mode (parallel path)"
+    local reps="${PERF_REPS:-5}" _t="$TARGET_REPS"; TARGET_REPS="$reps"
+    local engines="spark python flink"
+    log "=== rebench-perf: tag=$RUN_TAG reps=$reps (parallel, par=$BASELINE_PAR) ==="
+    # throughput baseline + saturation/rate sweep, algo=ss
+    for rate in 1000 10000 100000; do
+        for eng in $engines; do
+            _rebench_cell "$eng" ss "$BASELINE_EPSILON" "$rate" "$BASELINE_PAR"
+        done
+    done
+    TARGET_REPS="$_t"
+    log "=== rebench-perf done; check: uv run python bench/rebench_status.py ==="
+}
+
 case "$SWEEP" in
 all) _run_s1; _run_s2; _run_s3; _run_s4; _run_s5; _run_s6; _run_s7 ;;
 smoke) _run_smoke ;;
+rebench-acc)  _run_rebench_acc ;;
+rebench-perf) _run_rebench_perf ;;
 s1)  _run_s1 ;;
 s2)  _run_s2 ;;
 s3)  _run_s3 ;;
@@ -609,13 +945,22 @@ s3f) _run_s3f ;;
 s1topup) _run_s1topup ;;
 s2topup) _run_s2topup ;;
 flinktopup) _run_flinktopup ;;
-*)   die "unknown --sweep value: $SWEEP (valid: all s1 s2 s3 s4 s5 s6 s7 s1f s2f s3f s1topup s2topup flinktopup)" ;;
+a1)  _run_a1 ;;
+a2)  _run_a2 ;;
+a3)  _run_a3 ;;
+a4)  _run_a4 ;;
+anomaly) _run_a1; _run_a2 ;;
+*)   die "unknown --sweep value: $SWEEP (valid: all s1 s2 s3 s4 s5 s6 s7 s1f s2f s3f s1topup s2topup flinktopup a1 a2 anomaly smoke rebench-acc rebench-perf)" ;;
 esac
 
-if [[ "$SWEEP" == "smoke" ]]; then
-    log "=== smoke sweep done (skipping figure aggregation) ==="
-    exit 0
-fi
+# Anomaly sweeps write anomaly_results, not bench_results — skip the top-K figure
+# aggregation (figures generated by bench/viz_anomaly.py instead).
+case "$SWEEP" in
+    smoke|a1|a2|a3|a4|anomaly|rebench-acc|rebench-perf)
+        log "=== sweep '$SWEEP' done (skipping top-K figure aggregation; use rebench_status.py / aggregate.py --run-prefix) ==="
+        exit 0
+        ;;
+esac
 
 log "=== sweep done — generating figures ==="
 uv run python bench/aggregate.py --run-prefix ""

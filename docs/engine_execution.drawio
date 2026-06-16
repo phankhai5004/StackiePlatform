@@ -1,0 +1,164 @@
+<mxfile host="app.diagrams.net" agent="claude-code" version="24.0.0">
+
+  <!-- ============ TAB 0: COMPARISON ============ -->
+  <diagram id="cmp" name="0 · Engines compared">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" /><mxCell id="1" parent="0" />
+        <mxCell id="t" value="Same algorithm, three execution models — where does the per-window sketch state live?" style="text;html=1;fontSize=19;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="80" y="20" width="1400" height="40" as="geometry" /></mxCell>
+        <mxCell id="sub" value="Shared by all: read JSON from Kafka → H3 res-8 cell → fan-out each event to its ~30 overlapping windows (300s win / 10s slide) → per-window sketch .update(cell) → emit top-K on watermark → Stream Load to topk_cells." style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;spacingLeft=10;" vertex="1" parent="1"><mxGeometry x="80" y="70" width="1400" height="55" as="geometry" /></mxCell>
+
+        <!-- header -->
+        <mxCell id="h0" value="aspect" style="rounded=0;html=1;fillColor=#f5f5f5;strokeColor=#666;fontStyle=1;fontSize=12;" vertex="1" parent="1"><mxGeometry x="80" y="150" width="220" height="40" as="geometry" /></mxCell>
+        <mxCell id="h1" value="PySpark (Structured Streaming)" style="rounded=0;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;fontSize=12;" vertex="1" parent="1"><mxGeometry x="300" y="150" width="400" height="40" as="geometry" /></mxCell>
+        <mxCell id="h2" value="Flink (native-JVM DataStream)" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=12;" vertex="1" parent="1"><mxGeometry x="700" y="150" width="400" height="40" as="geometry" /></mxCell>
+        <mxCell id="h3" value="Python (confluent-kafka)" style="rounded=0;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontStyle=1;fontSize=12;" vertex="1" parent="1"><mxGeometry x="1100" y="150" width="380" height="40" as="geometry" /></mxCell>
+
+        <!-- rows: (label, spark, flink, python) -->
+        <mxCell id="r1a" value="processing model" style="rounded=0;html=1;fillColor=#f5f5f5;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="80" y="190" width="220" height="55" as="geometry" /></mxCell>
+        <mxCell id="r1b" value="micro-batch (trigger 1–10 s)" style="rounded=0;html=1;fillColor=#fff;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="300" y="190" width="400" height="55" as="geometry" /></mxCell>
+        <mxCell id="r1c" value="true per-record streaming" style="rounded=0;html=1;fillColor=#fff;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="700" y="190" width="400" height="55" as="geometry" /></mxCell>
+        <mxCell id="r1d" value="single-process poll loop&#10;(consume 500 / 0.1 s)" style="rounded=0;html=1;fillColor=#fff;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="1100" y="190" width="380" height="55" as="geometry" /></mxCell>
+
+        <mxCell id="r2a" value="where sketch state lives" style="rounded=0;html=1;fillColor=#f5f5f5;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="80" y="245" width="220" height="60" as="geometry" /></mxCell>
+        <mxCell id="r2b" value="CENTRALIZED: dict on the DRIVER&#10;{(ws,we)→sketch}; batch.collect() pulls rows to driver" style="rounded=0;html=1;fillColor=#fff;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="300" y="245" width="400" height="60" as="geometry" /></mxCell>
+        <mxCell id="r2c" value="DISTRIBUTED: keyed ValueState&#10;sharded by window_end across 21 slots" style="rounded=0;html=1;fillColor=#fff;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="700" y="245" width="400" height="60" as="geometry" /></mxCell>
+        <mxCell id="r2d" value="in-process dict&#10;{(ws,we)→sketch} on one core" style="rounded=0;html=1;fillColor=#fff;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="1100" y="245" width="380" height="60" as="geometry" /></mxCell>
+
+        <mxCell id="r3a" value="sketch implementation" style="rounded=0;html=1;fillColor=#f5f5f5;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="80" y="305" width="220" height="55" as="geometry" /></mxCell>
+        <mxCell id="r3b" value="Python stackie.sketches&#10;make_sketch(algo,k,ε)" style="rounded=0;html=1;fillColor=#fff;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="300" y="305" width="400" height="55" as="geometry" /></mxCell>
+        <mxCell id="r3c" value="NATIVE JAVA port&#10;java/topk/Sketches.java (no Python in the hot path)" style="rounded=0;html=1;fillColor=#e1ffe1;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1"><mxGeometry x="700" y="305" width="400" height="55" as="geometry" /></mxCell>
+        <mxCell id="r3d" value="Python stackie.sketches&#10;make_sketch(algo,k,ε)" style="rounded=0;html=1;fillColor=#fff;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="1100" y="305" width="380" height="55" as="geometry" /></mxCell>
+
+        <mxCell id="r4a" value="watermark / emit trigger" style="rounded=0;html=1;fillColor=#f5f5f5;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="80" y="360" width="220" height="60" as="geometry" /></mxCell>
+        <mxCell id="r4b" value="inferred: max_event_t − WM;&#10;checked once per micro-batch" style="rounded=0;html=1;fillColor=#fff;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="300" y="360" width="400" height="60" as="geometry" /></mxCell>
+        <mxCell id="r4c" value="native event-time watermark&#10;(bounded out-of-orderness + idleness);&#10;per-window event-time TIMER fires emit" style="rounded=0;html=1;fillColor=#fff;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="700" y="360" width="400" height="60" as="geometry" /></mxCell>
+        <mxCell id="r4d" value="inferred: max_event_t − WM;&#10;periodic check every 10 s" style="rounded=0;html=1;fillColor=#fff;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="1100" y="360" width="380" height="60" as="geometry" /></mxCell>
+
+        <mxCell id="r5a" value="sink" style="rounded=0;html=1;fillColor=#f5f5f5;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="80" y="420" width="220" height="50" as="geometry" /></mxCell>
+        <mxCell id="r5b" value="foreachBatch → stream_load()" style="rounded=0;html=1;fillColor=#fff;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="300" y="420" width="400" height="50" as="geometry" /></mxCell>
+        <mxCell id="r5c" value="onTimer → buffer 500 rows → stream_load()" style="rounded=0;html=1;fillColor=#fff;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="700" y="420" width="400" height="50" as="geometry" /></mxCell>
+        <mxCell id="r5d" value="periodic flush → stream_load()" style="rounded=0;html=1;fillColor=#fff;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="1100" y="420" width="380" height="50" as="geometry" /></mxCell>
+
+        <mxCell id="r6a" value="scaling limit" style="rounded=0;html=1;fillColor=#f5f5f5;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="80" y="470" width="220" height="60" as="geometry" /></mxCell>
+        <mxCell id="r6b" value="driver collect() is the bottleneck;&#10;fine for HCMC's ~5000 cells" style="rounded=0;html=1;fillColor=#fff;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="300" y="470" width="400" height="60" as="geometry" /></mxCell>
+        <mxCell id="r6c" value="scales horizontally across TMs;&#10;sustained the medium-slice fan-out PyFlink could not" style="rounded=0;html=1;fillColor=#fff;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="700" y="470" width="400" height="60" as="geometry" /></mxCell>
+        <mxCell id="r6d" value="single-core ceiling&#10;(the baseline / lower bound)" style="rounded=0;html=1;fillColor=#fff;strokeColor=#666;fontSize=11;" vertex="1" parent="1"><mxGeometry x="1100" y="470" width="380" height="60" as="geometry" /></mxCell>
+
+        <mxCell id="foot" value="Spark and Python run the identical Python sketch code → accuracy differences come only from event ordering/timing, not the algorithm. Flink's Java port matches the same logic." style="text;html=1;align=left;fontSize=11;fontStyle=2;" vertex="1" parent="1"><mxGeometry x="80" y="540" width="1400" height="30" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <!-- ============ TAB 1: SPARK ============ -->
+  <diagram id="spk" name="1 · Spark execution">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" /><mxCell id="1" parent="0" />
+        <mxCell id="t" value="PySpark Structured Streaming — micro-batch, driver-centralized sketch state" style="text;html=1;fontSize=19;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="80" y="20" width="1300" height="40" as="geometry" /></mxCell>
+
+        <mxCell id="kafka" value="Kafka ufms.telemetry&#10;readStream (startingOffsets=latest)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="1"><mxGeometry x="80" y="100" width="240" height="70" as="geometry" /></mxCell>
+
+        <!-- executors -->
+        <mxCell id="exe" value="EXECUTORS (3 nodes)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;fontSize=12;fontStyle=1;fillColor=#d5e8d4;strokeColor=#82b366;spacingLeft=8;spacingTop=6;dashed=1;" vertex="1" parent="1"><mxGeometry x="80" y="200" width="500" height="180" as="geometry" /></mxCell>
+        <mxCell id="parse" value="from_json → fields&#10;event_t, x, y, vehicle, emit_t" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1"><mxGeometry x="100" y="240" width="220" height="60" as="geometry" /></mxCell>
+        <mxCell id="h3" value="h3_udf(y, x)&#10;→ H3 res-8 cell&#10;(runs on executors)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1"><mxGeometry x="340" y="240" width="220" height="60" as="geometry" /></mxCell>
+        <mxCell id="exnote" value="parse + H3 are distributed; the sketch update is NOT" style="text;html=1;align=left;fontSize=10;fontStyle=2;" vertex="1" parent="1"><mxGeometry x="100" y="320" width="460" height="30" as="geometry" /></mxCell>
+
+        <!-- driver -->
+        <mxCell id="drv" value="DRIVER  (single JVM — foreachBatch every trigger)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;fontSize=12;fontStyle=1;fillColor=#fff2cc;strokeColor=#d6b656;spacingLeft=8;spacingTop=6;" vertex="1" parent="1"><mxGeometry x="680" y="100" width="700" height="430" as="geometry" /></mxCell>
+        <mxCell id="collect" value="batch_df.collect()&#10;pull all batch rows to driver" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" vertex="1" parent="1"><mxGeometry x="700" y="140" width="300" height="55" as="geometry" /></mxCell>
+        <mxCell id="fan" value="for each row:&#10;for ws,we in get_windows(t): &#10;  _state[(ws,we)].update(cell)" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff;strokeColor=#d6b656;fontSize=11;spacingLeft=8;verticalAlign=top;spacingTop=6;" vertex="1" parent="1"><mxGeometry x="700" y="215" width="300" height="80" as="geometry" /></mxCell>
+        <mxCell id="state" value="_state : dict&#10;(window_start, window_end) → sketch&#10;(persists across micro-batches)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="1"><mxGeometry x="1040" y="215" width="320" height="80" as="geometry" /></mxCell>
+        <mxCell id="wm" value="watermark_t = max_event_t − WATERMARK_S&#10;to_emit = windows with we ≤ watermark_t" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1"><mxGeometry x="700" y="320" width="300" height="60" as="geometry" /></mxCell>
+        <mxCell id="emit" value="for each closed window:&#10;sk.topk(k) → rows (rank, cell, approx_cnt, latency_ms)&#10;pop sketch from _state" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff;strokeColor=#d6b656;fontSize=11;spacingLeft=8;verticalAlign=top;spacingTop=6;" vertex="1" parent="1"><mxGeometry x="700" y="400" width="420" height="70" as="geometry" /></mxCell>
+        <mxCell id="sl" value="stream_load(&quot;topk_cells&quot;, rows)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1"><mxGeometry x="700" y="485" width="300" height="35" as="geometry" /></mxCell>
+
+        <mxCell id="doris" value="Doris topk_cells" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1"><mxGeometry x="1080" y="475" width="180" height="55" as="geometry" /></mxCell>
+
+        <!-- edges -->
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#d79b00;" edge="1" parent="1" source="kafka" target="exe"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;" edge="1" parent="1" source="parse" target="h3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e3" value="collect" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#b85450;fontSize=10;" edge="1" parent="1" source="exe" target="collect"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;" edge="1" parent="1" source="collect" target="fan"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;dashed=1;strokeColor=#6c8ebf;" edge="1" parent="1" source="fan" target="state"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;" edge="1" parent="1" source="fan" target="wm"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;" edge="1" parent="1" source="wm" target="emit"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;" edge="1" parent="1" source="emit" target="sl"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#9673a6;" edge="1" parent="1" source="sl" target="doris"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <!-- ============ TAB 2: FLINK ============ -->
+  <diagram id="flk" name="2 · Flink execution">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" /><mxCell id="1" parent="0" />
+        <mxCell id="t" value="Flink native-JVM DataStream — true streaming, distributed keyed state, per-window event-time timer" style="text;html=1;fontSize=18;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="60" y="20" width="1400" height="40" as="geometry" /></mxCell>
+
+        <mxCell id="kafka" value="KafkaSource&#10;WatermarkStrategy:&#10;boundedOutOfOrderness(WM)&#10;+ withIdleness(WM)&#10;ts = event_t × 1000" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;spacingLeft=8;verticalAlign=top;spacingTop=6;" vertex="1" parent="1"><mxGeometry x="80" y="110" width="230" height="120" as="geometry" /></mxCell>
+
+        <mxCell id="fan" value="flatMap Fanout&#10;event → (window_end, cell, emit_t)&#10;one record per overlapping window&#10;(H3 res-8 in JVM)" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;spacingLeft=8;verticalAlign=top;spacingTop=6;" vertex="1" parent="1"><mxGeometry x="360" y="110" width="250" height="120" as="geometry" /></mxCell>
+
+        <mxCell id="key" value="keyBy(window_end)&#10;⇒ network shuffle&#10;each window_end routed to&#10;one of 21 task slots" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;spacingLeft=8;verticalAlign=top;spacingTop=6;" vertex="1" parent="1"><mxGeometry x="660" y="110" width="230" height="120" as="geometry" /></mxCell>
+
+        <!-- keyed process operator -->
+        <mxCell id="kp" value="KeyedProcessFunction  WindowSketch   (distributed across TaskManagers)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;fontSize=12;fontStyle=1;fillColor=#e1d5e7;strokeColor=#9673a6;spacingLeft=8;spacingTop=6;" vertex="1" parent="1"><mxGeometry x="360" y="280" width="1020" height="320" as="geometry" /></mxCell>
+
+        <mxCell id="pe" value="processElement(we, cell, emit_t):&#10;sk = sketchState.value() or make_sketch&#10;sk.update(cell)&#10;sketchState.update(sk)&#10;register event-time timer at (we + WM)×1000" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff;strokeColor=#9673a6;fontSize=11;spacingLeft=8;verticalAlign=top;spacingTop=6;" vertex="1" parent="1"><mxGeometry x="380" y="320" width="430" height="130" as="geometry" /></mxCell>
+
+        <mxCell id="vs" value="ValueState&lt;Sketch&gt;  per key (window_end)&#10;Sketches.java — NATIVE JAVA sketch&#10;backend: hashmap (RocksDB configurable)" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;spacingLeft=8;verticalAlign=top;spacingTop=6;" vertex="1" parent="1"><mxGeometry x="850" y="320" width="500" height="90" as="geometry" /></mxCell>
+
+        <mxCell id="ot" value="onTimer(ts)  ← fires when watermark ≥ (we + WM):&#10;sk.topk(k) → rows → buffer (FLUSH_BATCH=500)&#10;stream_load when buffer full → clear state" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff;strokeColor=#9673a6;fontSize=11;spacingLeft=8;verticalAlign=top;spacingTop=6;" vertex="1" parent="1"><mxGeometry x="380" y="470" width="500" height="110" as="geometry" /></mxCell>
+
+        <mxCell id="sl" value="stream_load(&quot;topk_cells&quot;, buf)&#10;Doris connector / HTTP" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1"><mxGeometry x="930" y="475" width="400" height="60" as="geometry" /></mxCell>
+
+        <mxCell id="doris" value="Doris topk_cells" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1"><mxGeometry x="1050" y="630" width="180" height="55" as="geometry" /></mxCell>
+
+        <mxCell id="why" value="Why JVM not PyFlink: routing every event through Beam's Python harness could not sustain the medium-slice fan-out (~30× record amplification). The Java port keeps parse + H3 + sketch in one JVM hot path." style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;spacingLeft=8;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="80" y="630" width="930" height="60" as="geometry" /></mxCell>
+
+        <!-- edges -->
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#d79b00;" edge="1" parent="1" source="kafka" target="fan"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#82b366;" edge="1" parent="1" source="fan" target="key"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e3" value="shuffle" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#d6b656;fontSize=10;" edge="1" parent="1" source="key" target="kp"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;dashed=1;strokeColor=#6c8ebf;" edge="1" parent="1" source="pe" target="vs"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e5" value="timer" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#9673a6;fontSize=10;" edge="1" parent="1" source="pe" target="ot"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;" edge="1" parent="1" source="ot" target="sl"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#9673a6;" edge="1" parent="1" source="sl" target="doris"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <!-- ============ TAB 3: PYTHON ============ -->
+  <diagram id="py" name="3 · Python execution">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" /><mxCell id="1" parent="0" />
+        <mxCell id="t" value="Python + confluent-kafka baseline — one process, one core, no distribution" style="text;html=1;fontSize=19;fontStyle=1;align=center;" vertex="1" parent="1"><mxGeometry x="80" y="20" width="1300" height="40" as="geometry" /></mxCell>
+
+        <mxCell id="kafka" value="Kafka ufms.telemetry&#10;manual assign() partitions&#10;at latest end-offsets" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="1"><mxGeometry x="80" y="110" width="240" height="70" as="geometry" /></mxCell>
+
+        <mxCell id="loop" value="SINGLE PROCESS — while running:" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;fontSize=12;fontStyle=1;fillColor=#ffe6cc;strokeColor=#d79b00;spacingLeft=8;spacingTop=6;" vertex="1" parent="1"><mxGeometry x="80" y="210" width="660" height="430" as="geometry" /></mxCell>
+
+        <mxCell id="consume" value="msgs = consumer.consume(500, timeout=0.1)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1"><mxGeometry x="100" y="250" width="360" height="40" as="geometry" /></mxCell>
+        <mxCell id="proc" value="for each msg:&#10;  event = json.loads(msg)&#10;  cell = geo_to_h3(y, x)&#10;  for ws,we in get_windows(t):&#10;    window_sketches[(ws,we)].update(cell)" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff;strokeColor=#d79b00;fontSize=11;spacingLeft=8;verticalAlign=top;spacingTop=6;" vertex="1" parent="1"><mxGeometry x="100" y="305" width="360" height="120" as="geometry" /></mxCell>
+        <mxCell id="state" value="window_sketches : dict&#10;(ws, we) → sketch&#10;(also tracks peak pickle bytes&#10;= memory metric)" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;spacingLeft=8;verticalAlign=top;spacingTop=6;" vertex="1" parent="1"><mxGeometry x="490" y="305" width="230" height="120" as="geometry" /></mxCell>
+
+        <mxCell id="emit" value="every emit_interval (10 s):&#10;watermark_t = max_event_t − WATERMARK_S&#10;for windows we ≤ watermark_t:&#10;  pop sketch, sk.topk(k) → rows&#10;stream_load(&quot;topk_cells&quot;, rows)" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff;strokeColor=#d79b00;fontSize=11;spacingLeft=8;verticalAlign=top;spacingTop=6;" vertex="1" parent="1"><mxGeometry x="100" y="445" width="420" height="130" as="geometry" /></mxCell>
+
+        <mxCell id="doris" value="Doris topk_cells" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1"><mxGeometry x="850" y="470" width="180" height="55" as="geometry" /></mxCell>
+
+        <mxCell id="note" value="No shuffle, no driver, no executors — the same Python sketch code as Spark, run serially. Establishes the throughput ceiling of the simplest possible design before distribution is needed." style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;spacingLeft=8;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="80" y="660" width="950" height="50" as="geometry" /></mxCell>
+
+        <!-- edges -->
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#d79b00;" edge="1" parent="1" source="kafka" target="loop"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;" edge="1" parent="1" source="consume" target="proc"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;dashed=1;strokeColor=#6c8ebf;" edge="1" parent="1" source="proc" target="state"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;" edge="1" parent="1" source="proc" target="emit"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#9673a6;" edge="1" parent="1" source="emit" target="doris"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+</mxfile>

@@ -1,0 +1,410 @@
+<mxfile host="65bd71144e">
+    <diagram id="ovw" name="0 · Overview">
+        <mxGraphModel dx="1020" dy="795" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="t" value="Top-K Heavy Hitters — make_sketch(algo, k, ε) · all expose .update(key) / .topk(k)" style="text;html=1;fontSize=20;fontStyle=1;align=center;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="20" width="1300" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="prob" value="Problem: stream of H3 res-8 cell ids per sliding window (300s/slide 10s). Find the K=10 busiest cells.&#xa;Exact dict = O(distinct keys) memory. Sketches bound memory to O(1/ε) and trade exactness for it." style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;spacingLeft=10;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="80" width="1300" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="h0" value="algo" style="rounded=0;html=1;fillColor=#f5f5f5;strokeColor=#666;fontStyle=1;fontSize=12;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="170" width="140" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="h1" value="structure" style="rounded=0;html=1;fillColor=#f5f5f5;strokeColor=#666;fontStyle=1;fontSize=12;" parent="1" vertex="1">
+                    <mxGeometry x="260" y="170" width="240" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="h2" value="error direction" style="rounded=0;html=1;fillColor=#f5f5f5;strokeColor=#666;fontStyle=1;fontSize=12;" parent="1" vertex="1">
+                    <mxGeometry x="500" y="170" width="200" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="h3" value="guarantee (returns all f &gt; …)" style="rounded=0;html=1;fillColor=#f5f5f5;strokeColor=#666;fontStyle=1;fontSize=12;" parent="1" vertex="1">
+                    <mxGeometry x="700" y="170" width="260" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="h4" value="memory" style="rounded=0;html=1;fillColor=#f5f5f5;strokeColor=#666;fontStyle=1;fontSize=12;" parent="1" vertex="1">
+                    <mxGeometry x="960" y="170" width="220" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="h5" value="merge" style="rounded=0;html=1;fillColor=#f5f5f5;strokeColor=#666;fontStyle=1;fontSize=12;" parent="1" vertex="1">
+                    <mxGeometry x="1180" y="170" width="240" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="a0" value="space_saving (ss)" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="210" width="140" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="a1" value="C=capacity (key,count,err) entries" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="260" y="210" width="240" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="a2" value="OVER-estimate&#xa;0 ≤ f̂ − f ≤ εN" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="500" y="210" width="200" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="a3" value="f &gt; N/C  always in summary" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="700" y="210" width="260" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="a4" value="O(C) = O(1/ε)" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="960" y="210" width="220" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="a5" value="approx (sum, keep top C)" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="1180" y="210" width="240" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="b0" value="misra_gries (mg)" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="270" width="140" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="b1" value="C counters (key→count)" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="260" y="270" width="240" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="b2" value="UNDER-estimate&#xa;f − N/C ≤ f̂ ≤ f" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="500" y="270" width="200" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="b3" value="f &gt; N/C  appears in summary" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="700" y="270" width="260" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="b4" value="O(C) = O(1/ε)" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="960" y="270" width="220" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="b5" value="approx (sum, keep top C)" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="1180" y="270" width="240" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="c0" value="count_min (cms)" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="330" width="140" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="c1" value="w×d int matrix + candidate dict&#xa;w=⌈e/ε⌉, d=⌈ln(1/δ)⌉" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="260" y="330" width="240" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="c2" value="OVER-estimate&#xa;f̂ ≤ f + εN (prob 1−δ)" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="500" y="330" width="200" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="c3" value="no false negatives for heavy hitters" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="700" y="330" width="260" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="c4" value="O(w·d) fixed&#xa;(ε=.001 → ~54KB). OOM risk on Flink" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="960" y="330" width="220" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="c5" value="exact (element-wise table add)" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="1180" y="330" width="240" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="d0" value="lossy_counting (lc)" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="390" width="140" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="d1" value="(key→count,Δ) entries&#xa;bucket B=⌊1/ε⌋" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="260" y="390" width="240" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="d2" value="UNDER-estimate&#xa;f − εN ≤ f̂ ≤ f" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="500" y="390" width="200" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="d3" value="f &gt; εN survives pruning" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="700" y="390" width="260" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="d4" value="O((1/ε)·log(εN))" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="960" y="390" width="220" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="d5" value="approx (no clean guarantee)" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="1180" y="390" width="240" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="e0" value="exact" style="rounded=0;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="450" width="140" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="e1" value="full dict key→count" style="rounded=0;html=1;fillColor=#fff;strokeColor=#6c8ebf;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="260" y="450" width="240" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="e2" value="NONE (f̂ = f)" style="rounded=0;html=1;fillColor=#fff;strokeColor=#6c8ebf;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="500" y="450" width="200" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="e3" value="ground truth / oracle" style="rounded=0;html=1;fillColor=#fff;strokeColor=#6c8ebf;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="700" y="450" width="260" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="e4" value="O(distinct keys) — unbounded" style="rounded=0;html=1;fillColor=#fff;strokeColor=#6c8ebf;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="960" y="450" width="220" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="e5" value="exact (sum dicts)" style="rounded=0;html=1;fillColor=#fff;strokeColor=#6c8ebf;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="1180" y="450" width="240" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="foot" value="Accuracy measured vs exact oracle: P@K · ARE (avg relative error) · Kendall-τ (rank order). See tabs 1–5 for per-algorithm mechanics." style="text;html=1;align=left;fontSize=12;fontStyle=2;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="525" width="1300" height="30" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+    <diagram id="ss" name="1 · Space-Saving">
+        <mxGraphModel dx="1020" dy="795" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="t" value="Space-Saving (Metwally 2005) — capacity C entries, each (key, count, err)" style="text;html=1;fontSize=20;fontStyle=1;align=center;" parent="1" vertex="1">
+                    <mxGeometry x="80" y="20" width="1200" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="g" value="OVERestimate: 0 ≤ f̂ − f ≤ εN  (ε=1/C).  err = count of the predecessor it evicted → tells you the max overcount." style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="80" y="70" width="1000" height="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="start" value="update(key)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="170" width="140" height="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="d1" value="key in summary?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="260" width="140" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="o1" value="count[key] += 1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="320" y="275" width="180" height="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="d2" value="len &lt; C ?&#xa;(room)" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="380" width="140" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="o2" value="insert key:&#xa;count=1, err=0" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="320" y="395" width="180" height="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="o3" value="EVICT min-count entry m:&#xa;new key count = m.count + 1&#xa;err[key] = m.count&#xa;(steals the loser&#39;s count)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="500" width="240" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="ed0" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;" parent="1" source="start" target="d1" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ed1" value="yes" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;fontSize=10;" parent="1" source="d1" target="o1" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ed2" value="no" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;fontSize=10;" parent="1" source="d1" target="d2" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ed3" value="yes" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;fontSize=10;" parent="1" source="d2" target="o2" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ed4" value="no (full)" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;fontSize=10;" parent="1" source="d2" target="o3" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="exh" value="Worked example — C=2, stream: A B C A   (true: A=2, B=1, C=1)" style="text;html=1;align=left;fontSize=13;fontStyle=1;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="160" width="800" height="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="ex1" value="A → room → {A:1·e0}" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff;strokeColor=#82b366;fontSize=12;spacingLeft=8;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="200" width="380" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="ex2" value="B → room → {A:1·e0, B:1·e0}" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff;strokeColor=#82b366;fontSize=12;spacingLeft=8;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="250" width="380" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="ex3" value="C → FULL → evict min A(1) → {B:1·e0, C:2·e1}" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;spacingLeft=8;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="300" width="380" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="ex4" value="A → FULL → evict min B(1) → {C:2·e1, A:2·e1}" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;spacingLeft=8;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="350" width="380" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="exr" value="topk(2) → C:2̂, A:2̂.&#xa;A correct (true 2). C OVER by 1 = its err. C kept the count of the evicted A → overestimate, never miss the true heavy hitter." style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;spacingLeft=8;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="410" width="380" height="90" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+    <diagram id="mg" name="2 · Misra-Gries">
+        <mxGraphModel dx="1020" dy="795" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="t" value="Misra-Gries (1982) — C counters. The dual of Space-Saving: it DECREMENTS instead of stealing." style="text;html=1;fontSize=20;fontStyle=1;align=center;" parent="1" vertex="1">
+                    <mxGeometry x="80" y="20" width="1300" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="g" value="UNDERestimate: f − N/C ≤ f̂ ≤ f.  When full + new key, decrement ALL counters by 1 (a &#39;vote against&#39; all), drop any that hit 0." style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="80" y="70" width="1050" height="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="start" value="update(key)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="170" width="140" height="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="d1" value="key in counters?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="260" width="140" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="o1" value="count[key] += 1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="320" y="275" width="180" height="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="d2" value="len &lt; C ?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="380" width="140" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="o2" value="new counter key=1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="320" y="395" width="180" height="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="o3" value="DECREMENT all counters −1&#xa;drop entries that reach 0&#xa;(key NOT inserted this step,&#xa;unless room opened up)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="500" width="260" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="ed0" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;" parent="1" source="start" target="d1" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ed1" value="yes" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;fontSize=10;" parent="1" source="d1" target="o1" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ed2" value="no" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;fontSize=10;" parent="1" source="d1" target="d2" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ed3" value="yes" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;fontSize=10;" parent="1" source="d2" target="o2" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ed4" value="no (full)" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;fontSize=10;" parent="1" source="d2" target="o3" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="exh" value="Worked example — C=2, stream: A B C A A   (true: A=3, B=1, C=1)" style="text;html=1;align=left;fontSize=13;fontStyle=1;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="160" width="800" height="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="ex1" value="A → room → {A:1}" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff;strokeColor=#82b366;fontSize=12;spacingLeft=8;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="200" width="420" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="ex2" value="B → room → {A:1, B:1}" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff;strokeColor=#82b366;fontSize=12;spacingLeft=8;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="242" width="420" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="ex3" value="C → FULL → all −1 → A,B hit 0, dropped → {C:1}" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;spacingLeft=8;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="284" width="420" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="ex4" value="A → room → {C:1, A:1}" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff;strokeColor=#82b366;fontSize=12;spacingLeft=8;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="326" width="420" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="ex5" value="A → hit → {C:1, A:2}" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff;strokeColor=#82b366;fontSize=12;spacingLeft=8;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="368" width="420" height="36" as="geometry"/>
+                </mxCell>
+                <mxCell id="exr" value="topk(2) → A:2̂, C:1̂.  A is top (true 3) but UNDER by 1 (lost a count in the decrement). The decrement penalizes everyone equally → light items wash out, the heavy hitter still wins." style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;spacingLeft=8;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="420" width="420" height="90" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+    <diagram id="cms" name="3 · Count-Min">
+        <mxGraphModel dx="1020" dy="795" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="t" value="Count-Min Sketch (Cormode 2005) — d hash rows × w columns; update hits one cell per row; estimate = min over rows" style="text;html=1;fontSize=19;fontStyle=1;align=center;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="20" width="1400" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="g" value="OVERestimate (collisions only add): f̂ ≤ f + εN with prob 1−δ.  w=⌈e/ε⌉, d=⌈ln(1/δ)⌉.  Fixed-size table → constant memory, but the only sketch that OOMs Flink (cms excluded from S2f-safe)." style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="70" width="1400" height="55" as="geometry"/>
+                </mxCell>
+                <mxCell id="upd" value="update(key, +1):&#xa;for each row i (d rows):&#xa;  j = hash_i(key) mod w&#xa;  table[i][j] += 1&#xa;candidates[key] = min(row cells)" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;spacingLeft=8;verticalAlign=top;spacingTop=6;" parent="1" vertex="1">
+                    <mxGeometry x="80" y="170" width="320" height="130" as="geometry"/>
+                </mxCell>
+                <mxCell id="qry" value="query(key) = min over i of table[i][hash_i(key)]&#xa;&#xa;Why min? every collision can only ADD to a cell, so the smallest of the d cells is the tightest upper bound on the true count." style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;spacingLeft=8;verticalAlign=top;spacingTop=6;" parent="1" vertex="1">
+                    <mxGeometry x="80" y="320" width="320" height="130" as="geometry"/>
+                </mxCell>
+                <mxCell id="tk" value="topk(k): refresh query() for every key in candidates dict, sort desc, take k.&#xa;(candidate set keeps CMS from having to scan all w·d cells)" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff;strokeColor=#82b366;fontSize=12;spacingLeft=8;verticalAlign=top;spacingTop=6;" parent="1" vertex="1">
+                    <mxGeometry x="80" y="470" width="320" height="90" as="geometry"/>
+                </mxCell>
+                <mxCell id="mh" value="Example: d=2 rows, w=4. Insert A,B,A,C where hash_0,hash_1 collide for some keys → overcount." style="text;html=1;align=left;fontSize=13;fontStyle=1;" parent="1" vertex="1">
+                    <mxGeometry x="460" y="160" width="900" height="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="r0lbl" value="row0&#xa;hash_0" style="rounded=1;html=1;fillColor=#f5f5f5;strokeColor=#666;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="460" y="200" width="70" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="r0c0" value="0" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=13;" parent="1" vertex="1">
+                    <mxGeometry x="540" y="200" width="60" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="r0c1" value="A=2" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" parent="1" vertex="1">
+                    <mxGeometry x="600" y="200" width="60" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="r0c2" value="B=1" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" parent="1" vertex="1">
+                    <mxGeometry x="660" y="200" width="60" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="r0c3" value="C=1" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" parent="1" vertex="1">
+                    <mxGeometry x="720" y="200" width="60" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="r1lbl" value="row1&#xa;hash_1" style="rounded=1;html=1;fillColor=#f5f5f5;strokeColor=#666;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="460" y="270" width="70" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="r1c0" value="B=1" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;" parent="1" vertex="1">
+                    <mxGeometry x="540" y="270" width="60" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="r1c1" value="A+C=3" style="rounded=0;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=12;" parent="1" vertex="1">
+                    <mxGeometry x="600" y="270" width="60" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="r1c2" value="0" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=13;" parent="1" vertex="1">
+                    <mxGeometry x="660" y="270" width="60" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="r1c3" value="0" style="rounded=0;html=1;fillColor=#fff;strokeColor=#82b366;fontSize=13;" parent="1" vertex="1">
+                    <mxGeometry x="720" y="270" width="60" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="qa" value="query(A) = min(row0=2, row1=3) = 2   ✓ exact (true A=2)" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;spacingLeft=8;" parent="1" vertex="1">
+                    <mxGeometry x="460" y="360" width="500" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="qc" value="query(C): A and C collide in row1 (cell=3). min(row0=1, row1=3) = 1 → the min cancels the collision. Had C only hashed into shared cells, it would OVERcount — never undercount." style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;spacingLeft=8;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="460" y="410" width="500" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="note" value="More rows (d) → lower chance ALL rows collide → tighter min.&#xa;Wider w → fewer collisions per row." style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff;strokeColor=#666;fontSize=11;spacingLeft=8;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="460" y="500" width="500" height="60" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+    <diagram id="lc" name="4 · Lossy Counting">
+        <mxGraphModel dx="1020" dy="795" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="t" value="Lossy Counting (Manku &amp; Motwani 2002) — divide stream into buckets of width B=⌊1/ε⌋; prune at each boundary" style="text;html=1;fontSize=19;fontStyle=1;align=center;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="20" width="1400" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="g" value="UNDERestimate: f − εN ≤ f̂ ≤ f.  Each entry carries Δ = max possible undercount (bucket_id−1 at first insert). At bucket boundary b, drop any entry with count + Δ ≤ b → late, low-frequency keys get pruned; persistent ones survive." style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;spacingLeft=10;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="70" width="1400" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="start" value="update(key)&#xa;n += 1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="170" width="150" height="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="d1" value="key seen?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="260" width="150" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="o1" value="count += 1&#xa;(keep Δ)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="340" y="240" width="170" height="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="o2" value="new: count=1,&#xa;Δ = b_current − 1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="340" y="310" width="170" height="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="d2" value="bucket boundary?&#xa;(n mod B == 0)" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="120" y="390" width="150" height="90" as="geometry"/>
+                </mxCell>
+                <mxCell id="o3" value="PRUNE: drop every entry with&#xa;count + Δ ≤ b_now" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="340" y="405" width="220" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="ed0" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;" parent="1" source="start" target="d1" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ed1" value="yes" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;fontSize=10;" parent="1" source="d1" target="o1" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ed2" value="no" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;fontSize=10;" parent="1" source="d1" target="o2" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ed3" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;" parent="1" source="d1" target="d2" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ed4" value="yes" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;fontSize=10;" parent="1" source="d2" target="o3" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="exh" value="Worked example — ε=0.5 → B=2, stream: A A B A   (true: A=3, B=1)" style="text;html=1;align=left;fontSize=13;fontStyle=1;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="170" width="800" height="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="ex1" value="n=1 A → {A:(1,Δ0)}" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff;strokeColor=#82b366;fontSize=12;spacingLeft=8;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="210" width="460" height="34" as="geometry"/>
+                </mxCell>
+                <mxCell id="ex2" value="n=2 A → {A:(2,Δ0)} · boundary b=1 → keep cnt+Δ&gt;1: A 2&gt;1 ✓ → {A:(2,0)}" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;spacingLeft=8;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="250" width="460" height="34" as="geometry"/>
+                </mxCell>
+                <mxCell id="ex3" value="n=3 B → new {A:(2,0), B:(1,Δ1)}  (B enters bucket 2 → Δ=1)" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#fff;strokeColor=#82b366;fontSize=12;spacingLeft=8;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="290" width="460" height="34" as="geometry"/>
+                </mxCell>
+                <mxCell id="ex4" value="n=4 A → {A:(3,0), B:(1,1)} · boundary b=2 → keep cnt+Δ&gt;2: A 3&gt;2 ✓, B 1+1=2 ✗ drop → {A:(3,0)}" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;spacingLeft=8;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="330" width="460" height="44" as="geometry"/>
+                </mxCell>
+                <mxCell id="exr" value="topk → A:3̂ (exact here). B pruned: it arrived late (high Δ) and stayed rare → can&#39;t be a heavy hitter, so it&#39;s safe to forget. Memory stays bounded; only persistent keys accumulate." style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;spacingLeft=8;verticalAlign=middle;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="384" width="460" height="90" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+    <diagram id="exact" name="5 · Exact / Oracle">
+        <mxGraphModel dx="1020" dy="795" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="t" value="Exact — full hash map, the accuracy yardstick" style="text;html=1;fontSize=20;fontStyle=1;align=center;" parent="1" vertex="1">
+                    <mxGeometry x="80" y="20" width="1100" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="alg" value="update(key): counts[key] += 1&#xa;topk(k): sort all entries by count desc, take k&#xa;&#xa;No error. O(distinct keys) memory — unbounded, the thing sketches avoid." style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;spacingLeft=10;verticalAlign=top;spacingTop=8;" parent="1" vertex="1">
+                    <mxGeometry x="80" y="100" width="520" height="140" as="geometry"/>
+                </mxCell>
+                <mxCell id="role" value="Two roles in the thesis:&#xa;1. &#39;exact&#39; engine config in S2/S2f algo-sweep — upper bound on accuracy, lower bound on memory efficiency.&#xa;2. bench/oracle_build.py builds topk_oracle (exact top-K per window) → the ground truth every sketch is scored against." style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#f8cecc;strokeColor=#b85450;fontSize=13;spacingLeft=10;verticalAlign=top;spacingTop=8;" parent="1" vertex="1">
+                    <mxGeometry x="80" y="270" width="520" height="150" as="geometry"/>
+                </mxCell>
+                <mxCell id="metrics" value="Scoring sketch vs oracle (bench/compute_metrics.py):&#xa;&#xa;• P@K  — fraction of true top-K cells the sketch also returned (membership)&#xa;• ARE  — average |f̂ − f| / f over reported items (count accuracy)&#xa;• Kendall-τ — rank-order agreement of the K list (ordering)" style="rounded=1;whiteSpace=wrap;html=1;align=left;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;spacingLeft=10;verticalAlign=top;spacingTop=8;" parent="1" vertex="1">
+                    <mxGeometry x="640" y="100" width="540" height="320" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

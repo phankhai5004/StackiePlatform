@@ -23,8 +23,8 @@ Sketch-based algorithms (Space-Saving, Misra-Gries, Count-Min Sketch, and
 Lossy Counting) offer sub-linear memory guarantees with provable approximation
 bounds. However, their performance characteristics differ substantially when
 deployed inside distributed streaming engines with stateful operators, replication,
-and network shuffle costs. No published benchmark evaluates all four algorithms
-across PySpark, PyFlink, and a Python baseline under a real urban GPS workload.
+and network shuffle overhead. No published benchmark evaluates all four algorithms
+across Spark, Flink, and a Python baseline under a real urban GPS workload.
 
 \section{Problem Statement}
 
@@ -45,7 +45,7 @@ The \textbf{anchor question} of this thesis is:
 \textit{For an HCMC bus dispatcher needing the 10 busiest H3 cells right now at
 $p_{95} < 2\,\text{s}$ end-to-end at 3{,}000 vehicles $\times$ 1\,Hz, which
 combination of (engine, algorithm, $\varepsilon$, $K$) is optimal in accuracy,
-memory, and throughput cost?}
+memory, and throughput?}
 \end{quote}
 
 \section{Contributions}
@@ -61,7 +61,7 @@ This thesis makes the following contributions:
   \item \textbf{Multi-engine comparison.}
         We provide the first systematic comparison of Space-Saving, Misra-Gries,
         Count-Min Sketch, and Lossy Counting under the same sliding-window workload
-        on three streaming engines: PySpark 3.5, PyFlink 1.20, and a
+        on three streaming engines: Spark 3.5, Flink 1.20, and a
         Python confluent-kafka single-process baseline.
 
   \item \textbf{Quantitative accuracy evaluation.}
@@ -76,7 +76,7 @@ This thesis makes the following contributions:
 
 \section{Scope and Limitations}
 
-This thesis compares PySpark, PyFlink, and a Python baseline.
+This thesis compares Spark, Flink, and a Python baseline.
 Apache Storm and Apache Beam are excluded: Storm is largely deprecated in favor
 of Flink~\cite{ChintapalliEtAl2016}; Beam adds runner indirection without
 contributing algorithmic insight to the sketch comparison.
@@ -88,11 +88,18 @@ to the cluster ceiling and are not extrapolated to petabyte scale.
 
 \section{Thesis Structure}
 
-\Cref{ch:background} introduces stream processing concepts, the heavy-hitter
-problem, and the H3 spatial indexing system.
-\Cref{ch:related} surveys related algorithms and benchmarks.
-\Cref{ch:design} describes the end-to-end system architecture.
-\Cref{ch:tech} details the technology stack.
-\Cref{ch:impl} presents the algorithm implementations and benchmark harness.
-\Cref{ch:eval} reports experimental results.
-\Cref{ch:conclusion} synthesizes findings and outlines future work.
+\Cref{ch:domain} characterises the HCMC bus GPS domain and the busy-cell
+question it motivates.
+\Cref{ch:background} introduces stream processing concepts, the top-$K$
+heavy-hitter problem, and the H3 spatial indexing system.
+\Cref{ch:related} surveys the sketch algorithms and streaming-engine benchmarks
+of prior work.
+\Cref{ch:design} describes the end-to-end system architecture and the technology
+stack.
+\Cref{ch:impl} presents the algorithm implementations and the benchmark harness.
+\Cref{ch:eval} reports the experimental results, leading with top-$K$ accuracy,
+then engine performance, a secondary speed-anomaly study, and infrastructure
+characterisation.
+\Cref{ch:serving} compares serving-layer storage engines in a complementary
+TPC-DS study.
+\Cref{ch:conclusion} synthesises findings and outlines future work.

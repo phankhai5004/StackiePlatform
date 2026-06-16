@@ -1,0 +1,144 @@
+\chapter{Serving-Layer Storage: A TPC-DS Comparison}
+\label{ch:serving}
+
+\label{sec:olap-bench}
+
+The preceding sections evaluate the streaming hot path. This section reports a
+\emph{separate, complementary} study of the analytical serving layer: the
+columnar store that a deployment would query for historical and ad-hoc
+analytics over the same telemetry. Because the 3-node 15\,GiB streaming cluster
+(\Cref{sec:cluster}) is far too small to host a meaningful decision-support
+workload, this benchmark was run on a single large machine (80~vCPU,
+256\,GiB~RAM) using the industry-standard \textbf{TPC-DS} schema at
+\textbf{scale factor~100} ($\sim$959\,M fact rows). It is a standalone
+storage-and-query comparison, not part of the streaming pipeline measurements,
+and the absolute numbers are not comparable to the cluster figures above.
+
+Three engines are compared, each loaded from the same source Parquet
+($\sim$32\,GiB, zstd) and each built under two compression codecs (LZ4 and
+ZSTD):
+
+\begin{itemize}
+  \item \textbf{Iceberg/Spark}: Apache Iceberg tables on object storage,
+        queried by Spark SQL (the same engine family used in the streaming
+        benchmark).
+  \item \textbf{ClickHouse}: a native columnar MPP database.
+  \item \textbf{Doris}: the MPP store already used as the streaming sink
+        (\Cref{sec:cluster}), here as a stand-alone query engine.
+\end{itemize}
+
+The same 118 TPC-DS queries were executed on each engine--codec configuration.
+\Cref{tab:olap} summarises the totals.
+
+\begin{table}[ht]
+\centering
+\caption{TPC-DS SF=100 (959\,M rows) on one 80-vCPU / 256-GiB host. Query time
+  is the sum of per-query median wall times across 118 queries; peak memory is
+  the largest single-query peak observed. On-disk footprint is the materialised
+  table size; the source Parquet (zstd) is $32.2$\,GiB and the equivalent
+  uncompressed pandas in-memory size is $\sim$797\,GiB.}
+\label{tab:olap}
+\begin{tabular}{llrrrr}
+\toprule
+Engine & Codec & Total query (s) & Mean (s) & Peak mem (GiB) & Disk (GiB) \\
+\midrule
+\multirow{2}{*}{Iceberg/Spark} & LZ4  & 5497 & 46.6 & 239 & 32.2 \\
+                               & ZSTD & 6114 & 51.8 & 239 & 24.7 \\
+\midrule
+\multirow{2}{*}{ClickHouse}    & LZ4  & 2364 & 20.0 & 126 & 52.3 \\
+                               & ZSTD & 2443 & 20.7 & 126 & 33.9 \\
+\midrule
+\multirow{2}{*}{Doris}         & LZ4  &  154 &  1.3 &  22 & 26.8 \\
+                               & ZSTD &  156 &  1.3 &  22 & \textbf{24.1} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Query speed.}
+\Cref{fig:olap:query} plots total query wall time (log scale). The separation
+is large and consistent across codecs: \textbf{Doris is $\sim$15.7$\times$
+faster than ClickHouse and $\sim$39$\times$ faster than Iceberg/Spark}, while
+ClickHouse is $\sim$2.5$\times$ faster than Iceberg/Spark. Doris completes the
+full 118-query suite in $\sim$156\,s (median per-query $0.33$\,s) against
+$\sim$2.4\,ks for ClickHouse and $\sim$6.1\,ks for Spark. The gap reflects
+architecture: Doris and ClickHouse are purpose-built vectorised MPP engines with
+local columnar storage and rich indexing, whereas Spark pays repeated
+query-planning, JVM, and object-store I/O overhead per query.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{graphics/OLAP/fig_olap_query.pdf}
+\caption{Total wall time for the 118-query TPC-DS suite (log scale), per engine
+  and codec. Doris is roughly 16$\times$ faster than ClickHouse and 39$\times$
+  faster than Iceberg/Spark; codec choice barely affects query time.}
+\label{fig:olap:query}
+\end{figure}
+
+\paragraph{Peak memory.}
+The \emph{worst-case} single-query peak follows the speed ordering: Doris
+$\sim$22\,GiB, ClickHouse $\sim$126\,GiB, Iceberg/Spark $\sim$239\,GiB on the
+256\,GiB host. The per-query distribution (\Cref{fig:olap:memdist}) is more
+revealing than the max alone. Iceberg/Spark is heavy across the board (median
+peak $\sim$23\,GiB) and has the widest tail. ClickHouse has the
+\emph{lowest median} ($\sim$0.9\,GiB), since most queries are cheap, but a long
+tail of a few memory-intensive aggregations reaches 126\,GiB. Doris is the most
+predictable: a tight band from $\sim$1\,GiB to $\sim$21\,GiB (median
+$\sim$3.8\,GiB), so its worst case is an order of magnitude below the other two.
+For capacity planning Doris is the easiest to size; ClickHouse needs headroom
+for tail queries despite a cheap median.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.8\linewidth]{graphics/OLAP/fig_olap_mem_dist.pdf}
+\caption{Per-query peak-memory distribution across the 118 TPC-DS queries
+  (ZSTD; log scale). Box = IQR, whiskers, outliers as points. Doris is tightly
+  bounded ($\le$21\,GiB); ClickHouse has the lowest median but a heavy tail;
+  Iceberg/Spark is uniformly memory-hungry.}
+\label{fig:olap:memdist}
+\end{figure}
+
+\Cref{fig:olap:pareto} places each configuration on a memory--time plane (using
+the worst-case peak); Doris sits alone in the lower-left (cheap on both axes)
+and dominates the other two engines outright.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.7\linewidth]{graphics/OLAP/fig_olap_pareto.pdf}
+\caption{Peak query memory versus total query time (both log). Lower-left is
+  better; Doris dominates both other engines on both axes regardless of codec.}
+\label{fig:olap:pareto}
+\end{figure}
+
+\paragraph{Storage footprint and the codec trade-off.}
+\Cref{fig:olap:storage} shows the on-disk size. All engines compress the
+data to $3$--$5$\% of the uncompressed pandas representation
+($93$--$97\%$ reduction). Under ZSTD the footprints converge
+($24$--$34$\,GiB) with \textbf{Doris/ZSTD the smallest at $24.1$\,GiB}, even
+smaller than the source Parquet. The codec choice is, in effect, free for the
+two MPP engines: switching LZ4$\to$ZSTD shrinks disk by $35\%$ (ClickHouse)
+and $10\%$ (Doris) for a query-time penalty of only $+3.4\%$ and $+1.0\%$
+respectively. Iceberg/Spark pays more for ZSTD ($+11.2\%$ query time) but
+gains the largest relative disk saving ($23\%$). ClickHouse under LZ4 is the
+clear outlier at $52.3$\,GiB ($2.2\times$ Doris/ZSTD), so for ClickHouse
+the ZSTD codec is strongly preferred.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{graphics/OLAP/fig_olap_storage.pdf}
+\caption{On-disk footprint per engine and codec (959\,M rows). Dashed line is
+  the source Parquet/zstd size. ZSTD converges all engines to $24$--$34$\,GiB;
+  ClickHouse/LZ4 is the outlier at $52$\,GiB.}
+\label{fig:olap:storage}
+\end{figure}
+
+\paragraph{Takeaway.}
+For this analytical workload Doris is the best serving-layer choice on every
+axis measured: fastest queries, lowest peak memory, and (with ZSTD) the
+smallest footprint. This independently corroborates the decision to use Doris
+as the streaming sink (\Cref{sec:cluster}): the same store that ingests the
+top-K stream also serves historical analytics efficiently, avoiding a second
+analytical system. ZSTD is the recommended default codec: near-free on query
+time and consistently smaller on disk. The caveat is hardware: this study used
+a single large host, whereas the streaming results use the small 3-node
+cluster, so the two sets of numbers must not be compared directly
+(\Cref{sec:olap-bench-ttv}).

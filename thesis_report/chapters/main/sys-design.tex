@@ -111,6 +111,93 @@ A key difference between published benchmarks and this thesis:
 approximation is evaluated alongside exact processing; (3) a Python
 single-process baseline establishes the JVM-overhead lower bound.
 
+\subsection{Benchmarking Tools and Frameworks}
+
+The studies above fix a workload and report comparative numbers for a set of
+engines. A second line of work builds reusable tooling for deploying and
+assessing stream pipelines. NAMB~\cite{Pagliari2020NAMB} generates synthetic
+prototype topologies from a declarative description for rapid cross-platform
+benchmarking on Flink and Storm, but it injects load with busy-wait loops and
+provides no network emulation or fault injection.
+ShuffleBench~\cite{Henning2024ShuffleBench} is a cloud-native benchmark for
+large-scale data shuffling across Flink, Kafka Streams, Spark, and Hazelcast,
+but it targets isolated shuffle performance rather than end-to-end pipelines
+under realistic conditions. Van Dongen and Van den Poel~\cite{VanDongen2020}
+systematically evaluate latency and throughput of open-source frameworks, but on
+synthetic workloads without fault or network variation.
+
+A third group targets reliability and correctness directly.
+DiffStream~\cite{Kallas2020DiffStream} performs differential output testing
+between two stream programs but does not address stateful or windowed operators.
+TRAK~\cite{Wu2019TRAK} injects faults into Apache Kafka through containers to
+gauge message loss and duplication, but it is confined to the broker and a pair
+of reliability metrics. Gadget~\cite{Asyabi2022Gadget} benchmarks streaming
+state stores (Flink with RocksDB) yet does not cover fault tolerance,
+consistency, or recovery. Most recently,
+streamline~\cite{Ifath2025streamline} unifies deployment, network emulation
+(link delay, bandwidth, and loss through Mininet), and fault injection (broker
+disconnection and worker failure) for end-to-end pipelines on a single machine,
+and benchmarks Kafka, Spark, Flink, and RabbitMQ. Its single-machine emulation
+trades deployment realism for accessibility.
+
+This thesis occupies a distinct point in this space, summarised in
+\Cref{tab:related-bench}. It runs a real GPS workload on a real three-node
+cluster, evaluates sketch-based approximation alongside exact processing, and,
+following the experiment designs of streamline~\cite{Ifath2025streamline},
+adds network-condition emulation (\Cref{sec:net-sensitivity}) and engine fault
+recovery (\Cref{sec:fault-recovery}) on that real cluster rather than under
+single-machine emulation.
+
+\begin{table}[ht]
+\centering
+\caption{Positioning of this thesis among stream-processing benchmarks and
+benchmarking tools. ``Net.\ emul.'' is controlled link delay, bandwidth, or
+loss; ``Fault inj.'' is broker or worker failure injection; ``Sketch'' is
+approximate heavy-hitter evaluation; ``Real cluster'' is a physical multi-node
+deployment as opposed to single-machine emulation.}
+\label{tab:related-bench}
+\begin{tabular}{lcccccc}
+\toprule
+Benchmark & Workload & Net.\ emul. & Fault inj. & Sketch & Real cluster & Open \\
+\midrule
+Yahoo~\cite{ChintapalliEtAl2016}      & Synthetic & No  & No  & No  & Yes & Yes \\
+Berlin~\cite{KarimovEtAl2018}         & Synthetic & No  & No  & No  & Yes & Yes \\
+NAMB~\cite{Pagliari2020NAMB}          & Synthetic & No  & No  & No  & Yes & Yes \\
+ShuffleBench~\cite{Henning2024ShuffleBench} & Synthetic & No & No & No & Yes & Yes \\
+streamline~\cite{Ifath2025streamline} & Synthetic & Yes & Yes & No  & No  & Yes \\
+\textbf{This thesis}                  & \textbf{Real GPS} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Benchmarking Methodology and Data Platforms}
+
+A separate line of work studies how to benchmark stream processing
+\emph{correctly}. Karimov et al.~\cite{KarimovEtAl2018} separate the system under
+test from the load driver and define sustainable throughput, isolating the
+measured quantity from the measurement apparatus; the present benchmark applies
+an analogous control by driving every engine from the same Kafka topic with an
+identical producer. Raasveldt et al.~\cite{Raasveldt2018Fair} catalogue the
+common pitfalls of performance comparison and argue that a fair benchmark must
+fully disclose its configuration and hold confounding factors fixed, which is the
+rationale for the engine fairness checklist used here. The survey of Yue,
+Boissier, and Rabl~\cite{YueRabl2024Survey} maps the design space of stream
+benchmarks, within which ESPBench~\cite{Hesse2021ESPBench} and
+DSPBench~\cite{Bordin2020DSPBench} are application-benchmark suites that, like
+this thesis, report comparative numbers on a fixed hardware configuration rather
+than portable constants. Henning and
+Hasselbring~\cite{HenningHasselbring2024Scalability} complement absolute
+throughput with \emph{scalability}, the rate at which resource demand grows with
+load, a hardware-relative metric this thesis identifies as future work.
+
+A second relevant genre is the ``build a data platform'' systems paper. Uber's
+real-time data infrastructure~\cite{FuSoman2021Uber} and the
+Lakehouse~\cite{Armbrust2021Lakehouse} describe and evaluate end-to-end platforms
+on fixed hardware through relative and feature comparisons, not universal
+performance numbers. This thesis follows the same convention: it assembles a
+streaming data platform and benchmarks design choices on it, and its performance
+claims are comparative and configuration-disclosed rather than absolute.
+
 \section{Dataflow and Stateful Stream Processing}
 
 The Dataflow Model~\cite{AkidauEtAl2015} provides the theoretical foundation

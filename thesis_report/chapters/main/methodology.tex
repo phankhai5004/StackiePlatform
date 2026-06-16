@@ -87,6 +87,125 @@ We evaluate top-$K$ accuracy across three complementary dimensions:
         $\tau = 1$ denotes perfect rank agreement; $\tau = -1$ perfect reversal.
 \end{itemize}
 
+\section{Online Speed-Anomaly Detection}
+\label{sec:anomaly-method}
+
+The heavy-hitter sketches answer \emph{where} the busiest cells are. A second,
+complementary question is \emph{when} a busy cell behaves abnormally: a sudden drop
+in mean speed signals congestion, an unusual rise signals an incident or a cleared
+road. We therefore extend the same streaming pipeline with an online anomaly detector
+that runs on top of the top-$K$ result. For every cell the heavy-hitter stage marks
+busy, each closed sliding window contributes one observation, the cell's mean speed
+in that window, to a per-cell detector. The detector scores the observation against
+the cell's own recent history (past data only) and then learns it. State is one small
+detector per cell, bounded by the same $\approx 5{,}000$ resolution-8 cells as the
+sketches.
+
+\subsection{Detectors}
+
+We compare four online detectors, the anomaly-axis counterpart of the five sketches.
+Let $x_t$ be a cell's window-mean speed at window $t$.
+
+\begin{itemize}
+  \item \textbf{EWMA robust z (\texttt{ewma\_z})}: an exponentially weighted mean
+        $\mu_t = \mu_{t-1} + \alpha(x_t - \mu_{t-1})$ and an EWMA of the
+        mean-absolute-deviation $d_t = d_{t-1} + \alpha(|x_t-\mu_{t-1}| - d_{t-1})$.
+        The robust score is $z_t = |x_t - \mu_t| / (1.253\,d_t)$, where the constant
+        $\sqrt{\pi/2}$ converts mean-absolute-deviation to a standard deviation so the
+        threshold is interpretable in sigma units. This is the lightweight baseline; it
+        adapts to slow drift in a cell's normal speed.
+
+  \item \textbf{Welford z (\texttt{welford\_z})}: a numerically stable running mean and
+        variance (Welford's algorithm) weighting all history equally, with classic
+        $z_t = |x_t - \mu_t| / s_t$. Slower to re-baseline than EWMA but tighter on a
+        stationary cell.
+
+  \item \textbf{Half-Space Trees (\texttt{hst})}: a published streaming-isolation
+        ensemble~\cite{Tan2011HST} (the \texttt{river} library implementation), a
+        genuinely learned online model rather than a moving statistic. It scores each
+        observation in $[0,1]$, higher meaning more anomalous.
+
+  \item \textbf{Page-Hinkley (\texttt{pagehinkley})}: a two-sided change-point test on
+        the cumulative deviation from a running mean, firing when the up or down
+        statistic crosses $\lambda$. It targets sustained mean shifts (the drift-flavored
+        case) rather than single-point outliers.
+\end{itemize}
+
+A cell-window is flagged anomalous when the detector score crosses its threshold. The
+detector is updated only after scoring, so every decision uses past data only,
+mirroring a real deployment.
+
+\subsection{Ground-Truth Oracle}
+\label{sec:anomaly-oracle}
+
+To measure detection quality we build an offline oracle with full-slice hindsight,
+restricted to the busy cells the heavy-hitter oracle surfaces. For each such cell we
+collect all of its per-window mean speeds over the slice, compute the median $m$ and
+the median-absolute-deviation $\mathrm{MAD}$, and label window $t$ a true anomaly when
+\[
+  \frac{|x_t - m|}{\max(1.4826\,\mathrm{MAD},\; \phi)} \;\ge\; z^{*},
+\]
+with $z^{*}=3$ by default. The scale floor $\phi$ (in km/h) prevents the MAD from
+collapsing to zero for low-variance cells where a sparse dip would otherwise be the
+minority of observations. Both congestion (slow) and incident (fast) windows qualify.
+Because the oracle reads the same CSV slice the producer streams to Kafka, oracle and
+streaming jobs see an identical event set.
+
+\subsection{Evaluation Protocol}
+
+The detectors are evaluated \emph{prequentially}: for every observation the detector is
+first tested (it scores the value) and only then trained (it learns the value), the
+standard protocol for online learners~\cite{Gama2013} and exactly what the streaming
+implementation does. All detection-quality numbers are collected under the same
+deterministic \emph{accuracy mode} used for the heavy-hitter accuracy sweeps (ordered
+replay into a single-partition topic, engine parallelism one), so every engine and every
+repetition consumes the identical event sequence; the quality results are therefore
+reproducible and directly comparable across engines. Throughput, latency, and memory are
+measured separately under the realistic parallel path. We report the mean over
+repetitions; accuracy-mode repetitions are bit-identical, so the spread there reflects
+reproducibility rather than sampling noise.
+
+\subsection{Detection-Quality Metrics}
+
+Point-wise Precision, Recall, and F1 from the per-(window, cell) confusion matrix are the
+starting point, but they are not sufficient for time-series anomaly detection: anomalies
+are ranges, the overlapping sliding windows make point-wise F1 highly
+threshold-sensitive, and the widely used \emph{point-adjustment} protocol inflates scores
+so severely that a random detector can match an informed one~\cite{Kim2022}. We therefore
+report, in addition to point P/R/F1:
+\begin{itemize}
+  \item \textbf{ROC-AUC} and \textbf{AUC-PR} (average precision) of the detector score
+        against the label. AUC-PR is the more honest threshold-free summary under the
+        heavy class imbalance (anomalies are $\approx 4.7\%$ of cell-windows).
+  \item \textbf{Range-based Precision/Recall}~\cite{Tatbul2018}, which scores the overlap
+        between predicted and true anomaly \emph{segments} with existence, size,
+        position, and cardinality terms, rewarding correct segmentation rather than
+        isolated points.
+  \item \textbf{Detection latency}: for each true event, the number of windows from its
+        onset to the first flag inside it, with un-detected events counted separately.
+        This is the early-detection view emphasised by streaming benchmarks such as
+        NAB~\cite{Lavin2015NAB}.
+  \item \textbf{Point-adjusted F1}, reported only so it can be placed next to the honest
+        metrics to make the inflation of~\cite{Kim2022} visible; it is never the headline
+        number.
+\end{itemize}
+
+\subsection{Two Ground Truths and Correctness Checks}
+
+The bus-GPS oracle is a self-defined robust-z label, so on its own it risks circularity.
+We therefore additionally evaluate the detectors on the \textbf{Numenta Anomaly
+Benchmark}~\cite{Lavin2015NAB}, 58 real and artificial labeled streaming series, scored
+with the same metrics. Because NAB's labels are independent of our data and our pipeline,
+it shows whether the detectors are competitive on ground truth they did not help define,
+and it runs offline, directly on the detector library, so it isolates detector quality
+from any streaming-engine effect.
+
+Separately from accuracy, we verify two correctness properties. \emph{Cross-engine}: under
+ordered replay the three engines must emit identical flags per (window, cell), since the
+detectors are deterministic. \emph{Cross-implementation}: the Python detectors used by
+Spark and the Python baseline and the Java detectors used by the native-JVM Flink job
+must produce the same scores on an identical series within floating-point tolerance.
+
 \section{H3 Hexagonal Spatial Indexing}
 
 H3 is Uber's hierarchical hexagonal geospatial indexing system~\cite{H3Uber2019}.

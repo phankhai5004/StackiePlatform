@@ -35,7 +35,7 @@ LOCAL_SAMPLER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "node_s
 REMOTE_SAMPLER = "/tmp/node_sampler.py"
 
 ENGINE_CFG = {
-    "python": {"pattern": r"engines/python/topk\.py", "nodes": ["stackie1"]},
+    "python": {"pattern": r"engines/python/(topk|anomaly)\.py", "nodes": ["stackie1"]},
     "spark":  {"pattern": r"org\.apache\.spark",        "nodes": ALL_NODES},
     "flink":  {"pattern": r"org\.apache\.flink",        "nodes": ALL_NODES},
     "dask":   {"pattern": r"distributed\.cli\.dask_worker|engines/dask/topk",

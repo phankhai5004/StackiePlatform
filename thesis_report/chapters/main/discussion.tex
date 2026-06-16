@@ -3,65 +3,109 @@
 
 \section{Summary of Findings}
 
-This thesis benchmarks four canonical heavy-hitter algorithms on
-1{,}095{,}348 real HCMC bus GPS events (medium slice, 50 vehicles,
-Jun 16--22 2025) across PySpark Structured Streaming and a Python
-confluent-kafka baseline.
-The key findings are as follows.
+This thesis benchmarks five heavy-hitter algorithms on 1{,}095{,}348 real HCMC
+bus GPS events (medium slice, 50 vehicles, Jun 16--22 2025) across three engines:
+Spark Structured Streaming, native-JVM Flink, and a Python confluent-kafka
+baseline, under deterministic event-time-ordered ingestion. The key findings are
+as follows.
 
 \begin{itemize}
-  \item \textbf{Algorithm accuracy on Spark.}
-        Exact counting achieves the highest P@10 ($0.792 \pm 0.126$).
-        Space-Saving and Misra-Gries are competitive
-        ($0.660$ and $0.701$ respectively at $\varepsilon{=}0.01$).
-        Count-Min Sketch performs worst ($0.420$) due to hash-collision
-        overestimation that biases the top-$K$ ranking.
-        Lossy Counting is intermediate ($0.623$).
+  \item \textbf{Accuracy is deterministic and engine-independent.}
+        With a fixed event-time ingest order (\Cref{sec:ttv-repro}), every
+        configuration is reproducible ($\sigma{=}0$) and identical across Spark,
+        Python and Flink: the engine has no effect on top-$K$ accuracy. (An
+        earlier, unordered version of the benchmark showed large engine and
+        algorithm gaps; those were artefacts of Kafka partition interleaving and
+        watermark-driven window drops, now eliminated.)
 
-  \item \textbf{Epsilon sensitivity (Space-Saving on Spark).}
-        P@10 peaks at $\varepsilon{=}0.005$ ($0.856 \pm 0.049$) and
-        $\varepsilon{=}0.02$ ($0.856 \pm 0.026$), suggesting diminishing
-        returns beyond capacity~200 for this workload.
-        ARE decreases monotonically with $\varepsilon$, confirming the
-        theoretical bound $\hat{f}_i \leq f_i + \varepsilon N$.
+  \item \textbf{Algorithms are exact for the top-$K$ on this workload.}
+        Exact, Space-Saving and Misra-Gries all reach P@10$\,{=}\,1.000$,
+        ARE$\,{=}\,0$ at every $\varepsilon \in [0.001, 0.05]$, because the ten
+        busiest cells are heavy hitters never evicted even at the smallest
+        capacity tested ($k'{=}K/\varepsilon{=}200$). Lossy Counting
+        (P@10$\,{=}\,0.9905$) and Count--Min ($\approx 0.9998$) deviate only
+        slightly, from bucket pruning and hash collisions respectively. The
+        50-vehicle slice therefore does not stress sketch approximation.
 
-  \item \textbf{Engine comparison.}
-        Spark outperforms the Python baseline by 44\% on P@10
-        ($0.660$ vs $0.458$) and 45\% on ARE ($0.383$ vs $0.698$)
-        for Space-Saving at $\varepsilon{=}0.01$.
-        The gap is attributed to Spark's distributed micro-batch
-        ensuring complete window coverage, whereas the single-process
-        Python consumer misses windows under drain-timeout constraints.
+  \item \textbf{The engines differ decisively on latency, not accuracy.}
+        End-to-end processing-latency p95 (Space-Saving, $\varepsilon{=}0.01$):
+        Flink 0.6--0.9\,s, Python 2.5--7.8\,s, Spark 22--32\,s. Flink's
+        event-time timers emit per window; Spark's latency is set by its
+        micro-batch trigger and grows with load.
 
-  \item \textbf{Recommended configuration.}
-        For the HCMC bus dispatcher use case at 3{,}000 vehicles~$\times$~1~Hz:
-        Spark Structured Streaming with Space-Saving at $\varepsilon{=}0.005$
-        ($K{=}10$, 5-minute window, 10-second slide) achieves
-        P@10~$\approx 0.856$ with ARE~$\approx 0.103$.
-        This implies that $\approx$~8.6 of the top-10 busiest H3 cells
-        are correctly identified per window, with count estimates within
-        $\approx$10\% of the true frequency.
+  \item \textbf{Count--Min does not scale on the distributed engines.}
+        Its fixed per-window counter table exhausts the Flink TaskManager heap
+        across $\sim$60\,k sliding windows, and is driver-side-throughput-limited
+        on Spark; only the single-process Python baseline runs it comfortably.
 \end{itemize}
 
-\section{Recommendation for HCMC Bus Dispatchers}
+\section{Recommendation}
+\label{sec:recommendation}
 
-Based on the experimental results, the recommended deployment configuration for
-a production HCMC top-$K$ busy-cell service is:
+\subsection{Algorithm choice}
 
-\begin{itemize}
-  \item \textbf{Engine}: PyFlink (lowest p95 latency, native event-time support)
-  \item \textbf{Algorithm}: Space-Saving ($\varepsilon=0.01$, capacity=100 counters)
-  \item \textbf{Window}: 5 minutes with 10-second slide (operationally meaningful,
-        balanced memory)
-  \item \textbf{K}: 10 (provides actionable granularity without information overload)
-\end{itemize}
+Because all of Exact, Space-Saving and Misra-Gries are exact for the top-$K$ on
+this workload, accuracy does not select among them; the choice is made on memory
+and guarantees. \textbf{Space-Saving} is recommended: it bounds memory to $k'$
+counters at $\varepsilon$-controlled error and, here, returns the exact top-$K$
+for any $\varepsilon \le 0.05$ (capacity $k'{=}K/\varepsilon \ge 200$). Misra-Gries
+is an equivalent alternative. Lossy Counting (P@10 0.9905) and Count--Min
+($\approx 0.9998$) add a small error without benefit on this slice, and
+Count--Min is impractical on the distributed engines (Flink heap exhaustion,
+Spark driver throughput); the Exact counter is appropriate only while window
+cardinality stays bounded, as it is here.
 
-At $\varepsilon = 0.01$, Space-Saving guarantees no item with true count below
-$0.01 \times N_{\text{window}}$ is returned, where $N_{\text{window}}$ is the
-window size. For a 5-minute window with 50 vehicles at 1 Hz:
-$N_{\text{window}} \approx 15{,}000$; the threshold is $\approx$ 150 events
-per cell, about 3 vehicles reporting from the same cell for the full
-5 minutes.
+\subsection{Engine choice}
+
+Accuracy is identical across the three engines, so the engine is chosen on
+\textbf{latency}. \textbf{Native-JVM Flink} is recommended: its event-time timers
+give p95 processing latency of 0.6--0.9\,s, an order of magnitude below the
+Python baseline (2.5--7.8\,s) and roughly 30$\times$ below Spark Structured
+Streaming (22--32\,s, set by the micro-batch trigger), at equal accuracy
+(\Cref{tab:e2e-engine}). Spark remains attractive when a micro-batch
+programming model and its ecosystem are preferred and multi-second latency is
+acceptable; the Python baseline suits low-rate single-process deployments. (The
+earlier recommendation of Spark rested on an accuracy gap that the corrected,
+ordered benchmark shows does not exist.)
+
+\subsection{Operational deployment for HCMC dispatchers}
+
+The recommended production configuration for a top-$K$ busy-cell service is
+therefore \textbf{native-JVM Flink} with \textbf{Space-Saving}
+($\varepsilon = 0.01$, $k' = 1{,}000$ counters), a \textbf{5-minute window} with
+a \textbf{10-second slide}, and \textbf{$K = 10$}. On the medium slice this
+returns the exact top-10 busy cells per window (P@10$\,{=}\,1.0$, ARE$\,{=}\,0$)
+at sub-second p95 latency. The error budget $\varepsilon$ leaves headroom for a
+higher-cardinality production stream (the full $\sim$3{,}000-vehicle fleet),
+where Space-Saving's bound $\hat f_i \le f_i + \varepsilon N$ begins to bite and
+the sketch's sub-linear memory becomes the reason to use it over exact counting.
+
+\subsection{Pass-criteria scoreboard}
+
+\Cref{tab:scoreboard} summarises whether each operational target is met
+under the recommended (Flink + Space-Saving, $\varepsilon = 0.01$,
+$K = 10$) configuration.
+
+\begin{table}[ht]
+\centering
+\caption{Pass-criteria scoreboard. ``Target'' columns from operational
+SLA; ``Achieved'' from the headline benchmark runs (medium slice).}
+\label{tab:scoreboard}
+\begin{tabular}{llll}
+\toprule
+Layer & Target & Achieved & Pass? \\
+\midrule
+Kafka throughput     & $\geq$3\,K rps p99 $<$100\,ms     & 2.73\,K rps, p99 = 40\,ms       & \checkmark \\
+Kafka ceiling        & $\geq$30\,K rps                   & 29.6\,K rps realistic / 123\,K synthetic & \checkmark \\
+Spark processing     & processed $\geq$ input            & 67\,K $\geq$ 23\,K @ 20\,K target & \checkmark \\
+Sink throughput      & $\geq$15\,K rows/s sustained      & 46\,K rows/s @ batch=5K (single loader)    & \checkmark \\
+Accuracy             & P@10 $\geq$ 0.80                  & 1.000 (SS/MG, all $\varepsilon$, all engines) & \checkmark \\
+Latency (Flink)      & p95 $<$ 2\,s                      & 0.6--0.9\,s p95 (Flink, SS)       & \checkmark \\
+Recovery             & lag\,$\leq$\,100 in 240\,s        & exceeded budget (RF=3 + 3 brokers) & $\times$ \\
+Partition tuning     & sustain 30\,K\,rps                & 28.5\,K\,rps at 12 partitions      & \checkmark/-- \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Limitations and Future Work}
 
@@ -73,13 +117,19 @@ provides a sliding-window-native summary with $O(1/\varepsilon \cdot \log W)$
 space. Implementing and benchmarking ECM-sketch against the fan-out approach
 is a natural extension.
 
-\subsection{Fault Recovery and PyFlink}
+\subsection{Fault Recovery and Network Sensitivity}
 
-Phase 4 of the experimental plan includes a failure recovery test: killing one
-Spark executor mid-run and measuring the consumer lag spike and recovery time.
-A PyFlink DataStream benchmark is also proposed as future work; the current
-evaluation excludes Flink due to Beam runner JVM Metaspace instability
-under the medium-slice workload.
+Engine fault recovery is evaluated in \Cref{sec:fault-recovery}: one worker
+(a Spark Worker or a Flink TaskManager) is disconnected mid-stream and the
+throughput drop, recovery time, and lag spike are measured, following the design
+of streamline~\cite{Ifath2025streamline}. Sensitivity to wide-area network
+conditions is evaluated in \Cref{sec:net-sensitivity} by injecting link delay and
+loss with \texttt{tc}\,/\,\texttt{netem}. Both experiments use the native-JVM
+Flink job and their harnesses (\texttt{bench/run\_fault\_recovery.sh},
+\texttt{bench/run\_net\_sweep.sh}) are checked in for re-execution. Two
+extensions remain: a PyFlink DataStream implementation (the Python API could not
+sustain the medium-slice fan-out through the Beam runner) and a true
+geo-distributed deployment rather than emulated link impairment on real nodes.
 
 \subsection{Multi-Partition Mergeability}
 
@@ -92,13 +142,17 @@ single-source processing.
 
 The 3-node cluster constrains throughput analysis. A cloud deployment on
 8--16 nodes would enable throughput curves beyond the 1 Gbps LAN ceiling
-and comparison against published results at production scale.
+and comparison against published results at production scale. A complementary
+direction is to report \emph{scalability} directly, the resource demand needed
+to sustain an increasing load, which is a hardware-relative metric and more
+portable than absolute throughput on a fixed
+cluster~\cite{HenningHasselbring2024Scalability}.
 
 \section{Conclusion}
 
 This thesis presented a systematic benchmark of sketch-based top-$K$ heavy-hitter
 algorithms for real-time busy-cell detection over the HCMC bus GPS stream.
-By deploying the same algorithm implementations across PySpark, PyFlink,
+By deploying the same algorithm implementations across Spark, Flink,
 and a Python baseline with rigorous per-run accuracy evaluation against a
 precomputed oracle, the benchmark provides actionable guidance for engineering
 teams deploying real-time geospatial aggregation pipelines over urban mobility

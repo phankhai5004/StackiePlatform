@@ -1,0 +1,144 @@
+<mxfile host="app.diagrams.net" agent="claude-code" version="24.0.0">
+  <diagram id="stackie-sysdesign" name="System Design">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ===== Title ===== -->
+        <mxCell id="title" value="Streaming Top-K System Design — Source → Transport → Processing → Sink &amp; Evaluation" style="text;html=1;fontSize=20;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="120" y="16" width="1420" height="36" as="geometry" />
+        </mxCell>
+
+        <!-- ===================================================== STAGE BANDS ===================================================== -->
+        <!-- Stage 1 -->
+        <mxCell id="band1" value="1 · SOURCE" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;fontSize=14;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;arcSize=3;dashed=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="80" width="280" height="900" as="geometry" />
+        </mxCell>
+        <!-- Stage 2 -->
+        <mxCell id="band2" value="2 · TRANSPORT" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;fontSize=14;fontStyle=1;fillColor=#ffe6cc;strokeColor=#d79b00;arcSize=3;" vertex="1" parent="1">
+          <mxGeometry x="344" y="80" width="240" height="900" as="geometry" />
+        </mxCell>
+        <!-- Stage 3 -->
+        <mxCell id="band3" value="3 · PROCESSING  (three competing engines, identical sketch set)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;fontSize=14;fontStyle=1;fillColor=#d5e8d4;strokeColor=#82b366;arcSize=3;" vertex="1" parent="1">
+          <mxGeometry x="608" y="80" width="520" height="900" as="geometry" />
+        </mxCell>
+        <!-- Stage 4 -->
+        <mxCell id="band4" value="4 · SINK &amp; EVALUATION" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;fontSize=14;fontStyle=1;fillColor=#e1d5e7;strokeColor=#9673a6;arcSize=3;" vertex="1" parent="1">
+          <mxGeometry x="1152" y="80" width="462" height="900" as="geometry" />
+        </mxCell>
+
+        <!-- ===================================================== STAGE 1 ===================================================== -->
+        <mxCell id="dorisSrc" value="Apache Doris&#10;stackie.gps_raw&#10;1.002 B rows · Jan–Jun 2025&#10;x=lon, y=lat, datetime=epoch s" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="70" y="130" width="220" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="slices" value="Reproducible slices (filter by date)&#10;small  5 veh   · 20,200&#10;medium 50 veh · 1,095,348&#10;large  all     · &gt; 30 M" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=8;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="70" y="290" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="csv" value="medium pre-exported&#10;data/medium/part-000…011.csv&#10;keyed by vehicle mod 12" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="70" y="420" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="producer" value="Producer&#10;producer/producer.py&#10;1 thread / partition file&#10;rate: t_target = t0 + n/rate_rps&#10;key = vehicle ID" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="70" y="540" width="220" height="110" as="geometry" />
+        </mxCell>
+
+        <!-- ===================================================== STAGE 2 ===================================================== -->
+        <mxCell id="kafka" value="Apache Kafka 4.1 (KRaft)&#10;topic  ufms.telemetry" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;fontStyle=1;arcSize=20;" vertex="1" parent="1">
+          <mxGeometry x="364" y="140" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="kafkaCfg" value="12 partitions (= CSV count = engine parallelism)&#10;replication factor 3 · zstd&#10;min.insync.replicas = 1" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=8;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="364" y="250" width="200" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="msg" value="JSON message&#10;vehicle (key) · event_t · emit_t&#10;x · y · speed · heading · flags&#10;same vehicle → same partition" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=8;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="364" y="370" width="200" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="parts" value="P0 P1 P2 P3 P4 P5&#10;P6 P7 P8 P9 P10 P11" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;fontStyle=2;" vertex="1" parent="1">
+          <mxGeometry x="364" y="500" width="200" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="grp" value="consumer group&#10;topk-{engine}-{run_id}&#10;auto.offset.reset=earliest" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="364" y="590" width="200" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- ===================================================== STAGE 3 ===================================================== -->
+        <!-- Spark -->
+        <mxCell id="spark" value="PySpark Structured Streaming&#10;jobs/spark/topk.py" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=8;fontSize=12;fontStyle=1;fillColor=#fff2cc;strokeColor=#d6b656;arcSize=6;" vertex="1" parent="1">
+          <mxGeometry x="628" y="130" width="480" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="sparkB" value="foreachBatch micro-batch, trigger 10 s (= slide).&#10;H3 res-8 UDF on executors → cell id.&#10;Driver-side dict (window_start, window_end) → sketch;&#10;fits ≈ 5,000 HCMC cells in driver memory.&#10;Emit top-K on inferred watermark." style="text;html=1;align=left;whiteSpace=wrap;fontSize=11;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="636" y="160" width="464" height="120" as="geometry" />
+        </mxCell>
+
+        <!-- Flink -->
+        <mxCell id="flink" value="Flink DataStream (native JVM)&#10;jobs/flink/topk.py · topkj.jar" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=8;fontSize=12;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;arcSize=6;" vertex="1" parent="1">
+          <mxGeometry x="628" y="310" width="480" height="180" as="geometry" />
+        </mxCell>
+        <mxCell id="flinkB" value="1. Fan-out: each event → 30 (window_end, cell) pairs.&#10;2. keyBy(window_end) → all of a window on one slot;&#10;   KeyedProcessFunction + RocksDB ValueState sketch;&#10;   event-time timer at window_end + WATERMARK_S.&#10;3. Timer fires → top-K → Stream Load → clear state.&#10;Watermark: bounded-out-of-orderness ΔW = 30 s." style="text;html=1;align=left;whiteSpace=wrap;fontSize=11;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="636" y="340" width="464" height="140" as="geometry" />
+        </mxCell>
+
+        <!-- Python -->
+        <mxCell id="py" value="Python baseline (single process, stackie1)&#10;python_baseline/topk.py" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=8;fontSize=12;fontStyle=1;fillColor=#d5e8d4;strokeColor=#82b366;arcSize=6;" vertex="1" parent="1">
+          <mxGeometry x="628" y="510" width="480" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="pyB" value="confluent-kafka, 500 msgs / poll.&#10;dict (window_start, window_end) → sketch in memory;&#10;completed windows emitted every 10 s.&#10;Lower-bound reference: no JVM, no distribution." style="text;html=1;align=left;whiteSpace=wrap;fontSize=11;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="636" y="540" width="464" height="100" as="geometry" />
+        </mxCell>
+
+        <!-- shared sketch bar -->
+        <mxCell id="sketches" value="Sketch set (shared):  exact (oracle) · space_saving · misra_gries · count_min · lossy_counting     —     make_sketch(algo, k, ε)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;fontStyle=2;" vertex="1" parent="1">
+          <mxGeometry x="628" y="670" width="480" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- ===================================================== STAGE 4 ===================================================== -->
+        <mxCell id="topkCells" value="ufms.topk_cells&#10;UNIQUE KEY (window_end, engine, algo, run_id, rank)&#10;Merge-on-Write → clean re-runs&#10;Stream Load · 5,000 rows / 1 s flush" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="130" width="300" height="130" as="geometry" />
+        </mxCell>
+
+        <mxCell id="oracleBuild" value="bench/oracle_build.py&#10;two-pointer O(N) sliding window&#10;heapq.nlargest(50) per 10 s boundary" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="320" width="300" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="topkOracle" value="ufms.topk_oracle&#10;exact top-50 cells per window&#10;medium: 2,565,585 rows / 60,450 windows" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="430" width="300" height="110" as="geometry" />
+        </mxCell>
+
+        <mxCell id="metrics" value="bench/compute_metrics.py&#10;score every sketch vs oracle&#10;P@K · ARE · Kendall's τ" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="600" width="300" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="benchRes" value="ufms.bench_results&#10;accuracy + throughput + latency per run" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="710" width="300" height="100" as="geometry" />
+        </mxCell>
+
+        <!-- ===================================================== EDGES ===================================================== -->
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#6c8ebf;" edge="1" parent="1" source="dorisSrc" target="slices"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#6c8ebf;" edge="1" parent="1" source="slices" target="csv"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#82b366;" edge="1" parent="1" source="csv" target="producer"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <mxCell id="e4" value="produce (JSON, key=vehicle)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#d79b00;fontSize=10;" edge="1" parent="1" source="producer" target="kafka"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;dashed=1;strokeColor=#d79b00;" edge="1" parent="1" source="kafka" target="kafkaCfg"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <mxCell id="e6" value="consume (earliest)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#82b366;fontSize=10;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="parts" target="spark"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#82b366;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="parts" target="flink"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#82b366;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="parts" target="py"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <mxCell id="e9" value="Stream Load top-K" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#9673a6;fontSize=10;exitX=1;exitY=0.3;entryX=0;entryY=0.5;" edge="1" parent="1" source="spark" target="topkCells"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#9673a6;exitX=1;exitY=0.3;entryX=0;entryY=0.8;" edge="1" parent="1" source="flink" target="topkCells"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#9673a6;exitX=1;exitY=0.3;entryX=0;entryY=1;" edge="1" parent="1" source="py" target="topkCells"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- oracle path from CSV -->
+        <mxCell id="e12" value="same CSV (offline)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;dashed=1;strokeColor=#666666;fontSize=10;" edge="1" parent="1" source="csv" target="oracleBuild"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="180" y="900"/><mxPoint x="1130" y="900"/><mxPoint x="1130" y="360"/></Array></mxGeometry></mxCell>
+        <mxCell id="e13" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#6c8ebf;" edge="1" parent="1" source="oracleBuild" target="topkOracle"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <mxCell id="e14" value="estimates" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#b85450;fontSize=10;" edge="1" parent="1" source="topkCells" target="metrics"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1500" y="195"/><mxPoint x="1500" y="640"/></Array></mxGeometry></mxCell>
+        <mxCell id="e15" value="ground truth" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#b85450;fontSize=10;" edge="1" parent="1" source="topkOracle" target="metrics"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e16" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#9673a6;" edge="1" parent="1" source="metrics" target="benchRes"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- legend -->
+        <mxCell id="legend" value="Solid = live stream  ·  Dashed = config / offline path. Engines run the identical sketch set; only Flink ports the sketch to native Java (no Python hot path)." style="text;html=1;align=left;fontSize=11;fontStyle=2;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="990" width="1420" height="30" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

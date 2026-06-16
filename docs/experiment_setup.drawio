@@ -1,0 +1,82 @@
+<mxfile host="app.diagrams.net" agent="claude-code" version="24.0.0">
+  <diagram id="stackie-expsetup" name="Experiment Setup">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title -->
+        <mxCell id="title" value="Experimental Setup — Cluster, OFAT Baseline, Sweeps &amp; Fairness Controls" style="text;html=1;fontSize=20;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="160" y="16" width="1340" height="36" as="geometry" />
+        </mxCell>
+
+        <!-- ============================ CLUSTER BAND ============================ -->
+        <mxCell id="clBand" value="CLUSTER  ·  3 nodes  ·  1 Gbps LAN  ·  theoretical ceiling 125 MB/s ≈ 125,000 × 1 KB msg/s" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;fontSize=14;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;arcSize=2;" vertex="1" parent="1">
+          <mxGeometry x="40" y="80" width="1574" height="220" as="geometry" />
+        </mxCell>
+
+        <mxCell id="n1" value="stackie1&#10;master / Doris FE / Flink JM&#10;Kafka broker · Spark worker (7c)&#10;Flink TM (7 slots) · Python baseline" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;verticalAlign=top;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="70" y="125" width="320" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="stackie2&#10;Doris BE&#10;Kafka broker · Spark worker (7c)&#10;Flink TM (7 slots)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;verticalAlign=top;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="420" y="125" width="320" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="stackie3&#10;Doris BE&#10;Kafka broker · Spark worker (7c)&#10;Flink TM (7 slots)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;verticalAlign=top;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="770" y="125" width="320" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="nspec" value="Per node&#10;8 vCPU — Intel Xeon Gold 6148 @ 2.40 GHz&#10;15 GiB RAM&#10;&#10;Totals:  Spark 3×7 = 21 cores&#10;Flink 3×7 = 21 slots&#10;Kafka 3-broker KRaft (no ZooKeeper)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;align=left;spacingLeft=10;verticalAlign=top;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="125" width="470" height="150" as="geometry" />
+        </mxCell>
+        <!-- LAN links -->
+        <mxCell id="l12" style="endArrow=none;html=1;strokeColor=#6c8ebf;dashed=1;" edge="1" parent="1" source="n1" target="n2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="l23" style="endArrow=none;html=1;strokeColor=#6c8ebf;dashed=1;" edge="1" parent="1" source="n2" target="n3"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- ============================ BASELINE (OFAT pivot) ============================ -->
+        <mxCell id="baseHdr" value="OFAT DESIGN — vary One Factor At a Time around a fixed baseline; each cell repeated ≤ 5× → mean ± std" style="text;html=1;fontSize=13;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="320" width="1100" height="28" as="geometry" />
+        </mxCell>
+
+        <mxCell id="baseline" value="BASELINE CONFIG&#10;&#10;engine = Spark&#10;algo = Space-Saving&#10;ε = 0.01&#10;K = 10&#10;rate = 100,000 events/s&#10;slice = medium" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;fontStyle=1;align=left;spacingLeft=14;verticalAlign=top;spacingTop=10;arcSize=6;" vertex="1" parent="1">
+          <mxGeometry x="60" y="380" width="280" height="230" as="geometry" />
+        </mxCell>
+
+        <!-- Sweeps -->
+        <mxCell id="s1" value="S1 · vary ε&#10;{0.001, 0.005, 0.01, 0.02, 0.05}&#10;held: Spark, SS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;align=left;spacingLeft=10;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="470" y="370" width="360" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="s2" value="S2 · vary algorithm&#10;{exact, ss, mg, cms, lc}&#10;held: all engines, ε = 0.01" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;align=left;spacingLeft=10;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="470" y="460" width="360" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" value="S3 · vary engine&#10;{Spark, Python, Flink}&#10;held: SS, ε = 0.01" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;align=left;spacingLeft=10;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="470" y="550" width="360" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="eS1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#6c8ebf;exitX=1;exitY=0.3;entryX=0;entryY=0.5;" edge="1" parent="1" source="baseline" target="s1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="eS2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#d79b00;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="baseline" target="s2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="eS3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#9673a6;exitX=1;exitY=0.7;entryX=0;entryY=0.5;" edge="1" parent="1" source="baseline" target="s3"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- engine note -->
+        <mxCell id="engNote" value="Engine notes&#10;• Flink runs as a native-JVM DataStream job (PyFlink could not sustain the medium-slice fan-out through Beam's per-record bridge).&#10;• Count-Min reported for Spark + Python only — it exhausts the Flink TaskManager heap (per-window counter tables)." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;align=left;spacingLeft=10;verticalAlign=top;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="640" width="770" height="120" as="geometry" />
+        </mxCell>
+
+        <!-- ============================ FAIRNESS CHECKLIST ============================ -->
+        <mxCell id="fairBox" value="ENGINE FAIRNESS CHECKLIST  (identical across all three engines)" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=8;fontSize=13;fontStyle=1;fillColor=#f8cecc;strokeColor=#b85450;arcSize=3;" vertex="1" parent="1">
+          <mxGeometry x="900" y="370" width="694" height="390" as="geometry" />
+        </mxCell>
+        <mxCell id="fairList" value="✓  same Kafka topic + offsets (earliest)&#10;✓  same payload — JSON ≈ 300 bytes&#10;✓  same window:  W = 300 s,  S = 10 s,  ΔW = 30 s&#10;✓  same sink:  Doris Stream Load, 1 s batch, 5,000 rows/batch&#10;✓  same warm-up:  60 s&#10;✓  same steady-state:  300 s&#10;✓  same producer seed:  CSV files, deterministic ordering" style="text;html=1;align=left;whiteSpace=wrap;fontSize=12;spacingLeft=14;verticalAlign=top;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="916" y="415" width="662" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="fairWhy" value="Why: isolate the engine as the only varying factor, so throughput / latency / accuracy differences are attributable to the engine, not to the harness." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;fontSize=11;fontStyle=2;align=left;spacingLeft=10;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="916" y="630" width="662" height="110" as="geometry" />
+        </mxCell>
+
+        <!-- ============================ METRICS FOOTER ============================ -->
+        <mxCell id="metrics" value="Metrics collected per run:  accuracy — P@K, ARE, Kendall's τ (vs exact oracle)   |   systems — throughput (rps), latency p50/p95/p99, peak memory, cost" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="800" width="1574" height="60" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
