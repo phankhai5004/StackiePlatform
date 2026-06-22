@@ -67,8 +67,12 @@ graphify-out/cache/
 graphify-out/.graphify_*
 graphify-out/.needs_update
 
-# ── vendored TPC-DS suite (excluded) ──
-tpcds/
+# ── TPC-DS suite: track the toolkit (queries/ddl/prep/bench/viz), not data/results ──
+tpcds/results/
+tpcds/data/
+tpcds/**/*.dat
+tpcds/**/__pycache__/
 
 # provision.sh --dry-run output
 cluster/rendered/
+tpcds/queries/_doris_orig_dialect/
