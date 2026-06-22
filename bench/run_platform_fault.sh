@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+# Platform resilience wrapper -- Axis 4a of docs/platform_benchmark_plan.md.
+# Drives the platform sink jobs (engines/{spark,flink}/lakehouse_sink.py --sink
+# {doris|iceberg}), injects a fault mid-stream at a sustained rate, and measures how
+# the sink recovers via bench/platform_sampler.py (recovery_s, tput_drop_pct,
+# peak_lag_records) + bench/net_probe.py (transport p50/p95/p99 under netem).
+#
+# This is a NEW standalone wrapper: the topk-based bench/run_fault_recovery.sh and
+# bench/run_net_latency.sh are left untouched.
+#
+# Faults (FAULT env or arg):
+#   worker-kill  kill a Spark worker on $FAULT_NODE         (engine=spark)
+#   tm-kill      kill a Flink TaskManager on $FAULT_NODE    (engine=flink)
+#   broker-kill  kill the Kafka broker on $FAULT_NODE, then heal
+#   netem        apply tc/netem delay+loss on $NET_NODES via bench/net_emulate.sh
+#
+# Usage (drive from stackie1 so the control path is intra-cluster):
+#   SINK=doris ENGINE=spark FAULT=worker-kill bash bench/run_platform_fault.sh
+#   SINK=iceberg ENGINE=flink FAULT=tm-kill   bash bench/run_platform_fault.sh
+#   FAULT=netem DELAY=100 LOSS=0              bash bench/run_platform_fault.sh
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+export FLINK_HOME="${FLINK_HOME:-/opt/flink}"
+export SPARK_HOME="${SPARK_HOME:-/opt/spark}"
+export PATH="$SPARK_HOME/bin:$FLINK_HOME/bin:/opt/kafka/bin:$PATH"
+source .venv/bin/activate 2>/dev/null || true
+PY="$(pwd)/.venv/bin/python"
+KAFKA_BIN="${KAFKA_BIN:-/opt/kafka/bin}"
+BS="${KAFKA_BOOTSTRAP:-stackie1:9092}"
+
+SINK="${SINK:-doris}"
+ENGINE="${ENGINE:-spark}"
+RATE="${RATE:-20000}"
+CODEC="${CODEC:-zstd}"
+SLICE="${SLICE:-medium}"
+TOPIC="${TOPIC:-ufms.telemetry}"
+FAULT="${1:-${FAULT:-worker-kill}}"
+RUN_TAG="${RUN_TAG:-plat}"
+WARM_UP_S="${WARM_UP_S:-60}"
+PRE_FAULT_S="${PRE_FAULT_S:-60}"      # baseline window before injection
+POST_FAULT_S="${POST_FAULT_S:-180}"   # observation window after injection
+TRIGGER_S="${TRIGGER_S:-10}"
+WINDOW_S="${WINDOW_S:-30}"
+FAULT_NODE="${FAULT_NODE:-stackie2}"
+NET_NODES="${NET_NODES:-stackie2 stackie3}"
+DELAY="${DELAY:-100}"; LOSS="${LOSS:-0}"
+
+OUT_ROOT="results/platform"; mkdir -p "$OUT_ROOT"
+COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+TS=$(date '+%Y%m%d_%H%M%S')
+RUN_ID="${RUN_TAG}_${SINK}_${ENGINE}_${FAULT}_${TS}"
+D="$OUT_ROOT/$RUN_ID"; mkdir -p "$D"
+ARCH=$([[ "$SINK" == doris ]] && echo lambda || echo lakehouse)
+log() { echo "[fault] $(date '+%H:%M:%S') $*"; }
+
+# ── service isolation (copied from run.sh) ──────────────────────────────────────
+spark_is_up() { pgrep -f 'deploy.master.Master' >/dev/null 2>&1; }
+flink_is_up() { pgrep -f 'StandaloneSessionClusterEntrypoint' >/dev/null 2>&1; }
+spark_up() { spark_is_up && return 0; "$SPARK_HOME/sbin/start-master.sh" >/dev/null 2>&1 || true; "$SPARK_HOME/sbin/start-workers.sh" >/dev/null 2>&1 || true; local i; for i in $(seq 1 20); do spark_is_up && break; sleep 2; done; sleep 5; }
+spark_down() { spark_is_up || return 0; "$SPARK_HOME/sbin/stop-workers.sh" >/dev/null 2>&1 || true; "$SPARK_HOME/sbin/stop-master.sh" >/dev/null 2>&1 || true; for h in stackie1 stackie2 stackie3; do ssh -o ConnectTimeout=5 "$h" "pkill -9 -f '[d]eploy.master.Master'; pkill -9 -f '[d]eploy.worker.Worker'" 2>/dev/null || true; done; sleep 3; }
+flink_up() { flink_is_up || { "$FLINK_HOME/bin/start-cluster.sh" >/dev/null 2>&1 || true; local i; for i in $(seq 1 20); do flink_is_up && break; sleep 2; done; }; local t; for i in $(seq 1 40); do t=$(curl -s --max-time 4 http://localhost:8081/overview 2>/dev/null | grep -oE '"slots-total":[0-9]+' | grep -oE '[0-9]+$'); [[ "${t:-0}" -ge 4 ]] && return 0; sleep 3; done; }
+flink_down() { flink_is_up || return 0; "$FLINK_HOME/bin/stop-cluster.sh" >/dev/null 2>&1 || true; for h in stackie1 stackie2 stackie3; do ssh -o ConnectTimeout=5 "$h" "pkill -9 -f '[S]tandaloneSessionClusterEntrypoint'; pkill -9 -f '[T]askManagerRunner'" 2>/dev/null || true; done; sleep 3; }
+ensure_services() { case "$1" in spark) flink_down; spark_up ;; flink) spark_down; flink_up ;; esac; }
+
+kafka_wipe() {
+    "$KAFKA_BIN/kafka-configs.sh" --bootstrap-server "$BS" --alter --entity-type topics --entity-name "$TOPIC" --add-config 'retention.ms=1,segment.ms=1' 2>/dev/null || true
+    local t0; t0=$(date +%s)
+    until { "$KAFKA_BIN/kafka-get-offsets.sh" --bootstrap-server "$BS" --topic "$TOPIC" --time -1 2>/dev/null > /tmp/_fe.txt || true; "$KAFKA_BIN/kafka-get-offsets.sh" --bootstrap-server "$BS" --topic "$TOPIC" --time -2 2>/dev/null > /tmp/_fb.txt || true; diff /tmp/_fe.txt /tmp/_fb.txt >/dev/null 2>&1; }; do sleep 3; (( $(date +%s) - t0 > 90 )) && break; done
+    "$KAFKA_BIN/kafka-configs.sh" --bootstrap-server "$BS" --alter --entity-type topics --entity-name "$TOPIC" --delete-config 'retention.ms,segment.ms' 2>/dev/null || true
+}
+
+SINK_PID=""; FLINK_JOB=""
+sink_start() {
+    if [[ "$ENGINE" == spark ]]; then
+        rm -rf "/tmp/checkpoints/lakehouse_${SINK}"
+        nohup env PYSPARK_PYTHON="$PY" PYSPARK_DRIVER_PYTHON="$PY" "$SPARK_HOME/bin/spark-submit" --master spark://stackie1:7077 engines/spark/lakehouse_sink.py --sink "$SINK" --topic "$TOPIC" --trigger-s "$TRIGGER_S" > "$D/engine.log" 2>&1 &
+        SINK_PID=$!
+    else
+        local sub; sub=$("$FLINK_HOME/bin/flink" run -d -py engines/flink/lakehouse_sink.py -pyexec "$PY" -pyclientexec "$PY" -- --sink "$SINK" --topic "$TOPIC" --window-s "$WINDOW_S" 2>&1 | tee "$D/engine.log")
+        FLINK_JOB=$(echo "$sub" | grep -oP 'JobID \K[0-9a-f]+' | head -1)
+    fi
+}
+sink_stop() { [[ -n "$FLINK_JOB" ]] && "$FLINK_HOME/bin/flink" cancel "$FLINK_JOB" 2>/dev/null || true; [[ -n "$SINK_PID" ]] && kill "$SINK_PID" 2>/dev/null || true; sleep 4; }
+
+PROD_WRAP=""
+producer_start() { nohup bash -c "while true; do PRODUCER_REALTIME=1 '$PY' engines/producer/producer.py --csv-dir 'data/${SLICE}' --rate-rps $RATE --topic '$TOPIC'; done" > "$D/producer.log" 2>&1 & PROD_WRAP=$!; }
+producer_stop() { [[ -n "$PROD_WRAP" ]] && { kill "$PROD_WRAP" 2>/dev/null || true; pkill -P "$PROD_WRAP" 2>/dev/null || true; }; pkill -f "engines/producer/producer.py --csv-dir data/${SLICE}" 2>/dev/null || true; }
+
+# ── fault inject / heal (overridable for site-specific service management) ───────
+FAULT_KILL_CMD="${FAULT_KILL_CMD:-}"; FAULT_HEAL_CMD="${FAULT_HEAL_CMD:-}"
+net_clear_all() { for n in $NET_NODES; do bash bench/net_emulate.sh clear "$n" >>"$D/net.log" 2>&1 || true; done; }
+trap 'net_clear_all' EXIT INT TERM
+
+inject_fault() {
+    case "$FAULT" in
+        worker-kill) ssh -o ConnectTimeout=5 "$FAULT_NODE" "pkill -9 -f '[d]eploy.worker.Worker'" 2>/dev/null || true ;;
+        tm-kill)     ssh -o ConnectTimeout=5 "$FAULT_NODE" "pkill -9 -f '[T]askManagerRunner'" 2>/dev/null || true ;;
+        broker-kill) ${FAULT_KILL_CMD:+bash -c "$FAULT_KILL_CMD"} || ssh -o ConnectTimeout=5 "$FAULT_NODE" "pkill -9 -f '[k]afka.Kafka'" 2>/dev/null || true ;;
+        netem)       for n in $NET_NODES; do bash bench/net_emulate.sh apply "$n" "$DELAY" "$LOSS" 0 $((POST_FAULT_S+30)) >>"$D/net.log" 2>&1 || true; done ;;
+        *) log "unknown FAULT=$FAULT"; exit 1 ;;
+    esac
+    log "fault injected: $FAULT on ${FAULT_NODE}/${NET_NODES}"
+}
+heal_fault() {
+    case "$FAULT" in
+        worker-kill) ssh -o ConnectTimeout=5 "$FAULT_NODE" "$SPARK_HOME/sbin/start-worker.sh spark://stackie1:7077" 2>/dev/null || true ;;
+        tm-kill)     ssh -o ConnectTimeout=5 "$FAULT_NODE" "$FLINK_HOME/bin/taskmanager.sh start" 2>/dev/null || true ;;
+        broker-kill) ${FAULT_HEAL_CMD:+bash -c "$FAULT_HEAL_CMD"} || ssh -o ConnectTimeout=5 "$FAULT_NODE" "nohup $KAFKA_BIN/kafka-server-start.sh -daemon /opt/kafka/config/server.properties" 2>/dev/null || true ;;
+        netem)       net_clear_all ;;
+    esac
+}
+
+# ── run ──────────────────────────────────────────────────────────────────────────
+log "=== FAULT $RUN_ID (sink=$SINK engine=$ENGINE fault=$FAULT rate=$RATE) ==="
+ensure_services "$ENGINE"
+kafka_wipe
+sink_start
+log "warm-up ${WARM_UP_S}s"; sleep "$WARM_UP_S"
+producer_start
+
+# sampler covers the whole window; fault-at = PRE_FAULT_S into sampling
+DUR=$(( PRE_FAULT_S + POST_FAULT_S ))
+nohup "$PY" bench/platform_sampler.py --sink "$SINK" --engine "$ENGINE" \
+    ${ENGINE:+$([[ "$ENGINE" == flink ]] && echo "--group lakehouse-flink")} \
+    --duration "$DUR" --fault-at "$PRE_FAULT_S" --baseline-window-s "$PRE_FAULT_S" \
+    --out "$D/sampler.csv" > "$D/sampler.log" 2>&1 &
+SAMP=$!
+
+# netem also gets a transport-latency probe (net_probe.py) during the post-fault window
+NET_LINE=""
+sleep "$PRE_FAULT_S"
+inject_fault
+if [[ "$FAULT" == netem ]]; then
+    NET_LINE=$("$PY" bench/net_probe.py --topic "$TOPIC" --seconds "$POST_FAULT_S" --label "$FAULT" 2>>"$D/net.log" || echo "$FAULT,0,NA,NA,NA")
+fi
+wait "$SAMP" 2>/dev/null || true
+heal_fault
+producer_stop; sink_stop
+
+# ── assemble result row ─────────────────────────────────────────────────────────
+s="$D/sampler.csv.summary"
+csv_val() { awk -F, -v c="$2" 'NR==1{for(i=1;i<=NF;i++)if($i==c)k=i} NR==2{print $k}' "$1" 2>/dev/null; }
+NET_P50=$(echo "$NET_LINE" | cut -d, -f3); NET_P95=$(echo "$NET_LINE" | cut -d, -f4); NET_P99=$(echo "$NET_LINE" | cut -d, -f5)
+{
+  echo "run_id,arch,sink,engine,codec,rate_rps,slice,phase,fault,commit_hash,recovery_s,tput_drop_pct,peak_lag_records,net_delay_ms,net_loss_pct,net_p50_ms,net_p95_ms,net_p99_ms"
+  echo "${RUN_ID},${ARCH},${SINK},${ENGINE},${CODEC},${RATE},${SLICE},fault,${FAULT},${COMMIT},$(csv_val "$s" recovery_s),$(csv_val "$s" tput_drop_pct),$(csv_val "$s" peak_lag_records),$([[ "$FAULT" == netem ]] && echo "$DELAY" || echo ""),$([[ "$FAULT" == netem ]] && echo "$LOSS" || echo ""),${NET_P50:-},${NET_P95:-},${NET_P99:-}"
+} > "$D/summary.csv"
+log "=== fault done -> $D/summary.csv ==="

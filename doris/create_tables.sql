@@ -90,6 +90,49 @@ CREATE TABLE IF NOT EXISTS ufms.anomaly_results (
   DISTRIBUTED BY HASH(run_id) BUCKETS 4
   PROPERTIES ("replication_num" = "2");
 
+-- ── Lambda platform benchmark: speed + batch layers + serving view ─────────────
+-- Per-cell windowed aggregate. The SPEED layer is written by the streaming sink
+-- (engines/spark/lakehouse_sink.py --sink doris, via spark-doris-connector); the
+-- BATCH layer is recomputed from the RustFS master dataset by
+-- engines/spark/batch_recompute.py. Both share one schema so the serving view
+-- can UNION them.
+
+CREATE TABLE IF NOT EXISTS ufms.platform_cells_speed (
+    window_end  DATETIME     NOT NULL,
+    cell_id     VARCHAR(24)  NOT NULL,   -- h3 res-8 cell string
+    cnt         BIGINT       NOT NULL,
+    n_vehicles  INT          NOT NULL,
+    avg_speed   DOUBLE       NOT NULL,
+    emit_t      DATETIME,                -- engine wall-clock at emission (freshness)
+    sink_t      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+) UNIQUE KEY (window_end, cell_id)
+  DISTRIBUTED BY HASH(cell_id) BUCKETS 12
+  PROPERTIES ("replication_num" = "2", "enable_unique_key_merge_on_write" = "true");
+
+CREATE TABLE IF NOT EXISTS ufms.platform_cells_batch (
+    window_end  DATETIME     NOT NULL,
+    cell_id     VARCHAR(24)  NOT NULL,
+    cnt         BIGINT       NOT NULL,
+    n_vehicles  INT          NOT NULL,
+    avg_speed   DOUBLE       NOT NULL,
+    emit_t      DATETIME,                -- batch recompute wall-clock
+    sink_t      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+) UNIQUE KEY (window_end, cell_id)
+  DISTRIBUTED BY HASH(cell_id) BUCKETS 12
+  PROPERTIES ("replication_num" = "2", "enable_unique_key_merge_on_write" = "true");
+
+-- Serving layer: batch is authoritative; the speed layer fills only the windows
+-- newer than the latest window the batch run has recomputed (cutoff = MAX batch
+-- window_end). Parameter-free, so it is a plain view.
+CREATE VIEW IF NOT EXISTS ufms.platform_cells AS
+SELECT window_end, cell_id, cnt, n_vehicles, avg_speed, 'batch' AS layer
+  FROM ufms.platform_cells_batch
+UNION ALL
+SELECT window_end, cell_id, cnt, n_vehicles, avg_speed, 'speed' AS layer
+  FROM ufms.platform_cells_speed
+ WHERE window_end > (SELECT COALESCE(MAX(window_end), '1970-01-01 00:00:00')
+                       FROM ufms.platform_cells_batch);
+
 -- Per-run aggregate benchmark results
 CREATE TABLE IF NOT EXISTS ufms.bench_results (
     run_id         VARCHAR(32)  NOT NULL,
@@ -113,5 +156,87 @@ CREATE TABLE IF NOT EXISTS ufms.bench_results (
     mem_mb         DOUBLE,
     ts             DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) UNIQUE KEY (run_id)
+  DISTRIBUTED BY HASH(run_id) BUCKETS 4
+  PROPERTIES ("replication_num" = "2");
+
+-- ── Lambda-vs-Lakehouse platform benchmark results ─────────────────────────────
+-- One row per run (per rep), written by bench/load_platform_results.py from the
+-- per-run CSVs that bench/run_platform.sh + run_platform_fault.sh produce. The four
+-- metric axes of docs/platform_benchmark_plan.md share this table; a given run fills
+-- only the columns its axis measures (the rest stay NULL). Aggregation to mean +/- sd
+-- per cell happens in bench/viz_platform.py (same pattern as bench_results/viz_thesis),
+-- so no mean/sd columns are stored here. Dedicated table (sibling of the older
+-- infra_bench_results, which holds the Kafka/Spark K/SS infra rows) so the platform
+-- campaign stays isolated.
+CREATE TABLE IF NOT EXISTS ufms.platform_results (
+    run_id           VARCHAR(96)  NOT NULL,
+    arch             VARCHAR(16)  NOT NULL,   -- 'lambda' (doris) | 'lakehouse' (iceberg)
+    sink             VARCHAR(16)  NOT NULL,   -- 'doris' | 'iceberg'
+    engine           VARCHAR(16)  NOT NULL,   -- 'spark' | 'flink'
+    codec            VARCHAR(8),              -- 'zstd' | 'lz4'
+    rate_rps         INT,                     -- producer input rate (axis 1)
+    fault            VARCHAR(24),             -- 'none'|'worker-kill'|'tm-kill'|'broker-kill'|'netem' (axis 4a)
+    schema_mode      VARCHAR(24),             -- 'static' | 'add-col' (axis 4b)
+    slice            VARCHAR(16),             -- 'small'|'medium'|'large'
+    reps             INT,                     -- reps this run summarises (1 for a single rep)
+    -- axis 1: ingest throughput + freshness
+    write_rps        DOUBLE,                  -- sink committed rows/s over steady state
+    lag_records      BIGINT,                  -- mean consumer lag
+    peak_lag_records BIGINT,                  -- max consumer lag
+    freshness_p50_ms DOUBLE,
+    freshness_p95_ms DOUBLE,
+    freshness_p99_ms DOUBLE,
+    -- axis 2: query latency
+    query_id         VARCHAR(8),              -- 'Q1'|'Q2'|'Q3' (NULL = run-level row)
+    query_p50_ms     DOUBLE,
+    query_p95_ms     DOUBLE,
+    query_p99_ms     DOUBLE,
+    query_mean_ms    DOUBLE,
+    query_delta_uw_ms DOUBLE,                 -- under-write minus cold
+    -- axis 3: storage footprint
+    rows_ingested    BIGINT,
+    footprint_gib    DOUBLE,
+    compression_ratio DOUBLE,
+    bytes_per_row    DOUBLE,
+    meta_overhead_pct DOUBLE,
+    -- axis 4: resilience + schema evolution
+    recovery_s       DOUBLE,
+    tput_drop_pct    DOUBLE,
+    max_latency_spike_ms DOUBLE,
+    net_delay_ms     INT,                     -- injected netem delay for this row
+    net_loss_pct     DOUBLE,
+    net_p50_ms       DOUBLE,
+    net_p95_ms       DOUBLE,
+    net_p99_ms       DOUBLE,
+    schema_change_ms DOUBLE,
+    reader_downtime_s DOUBLE,
+    old_snapshot_readable BOOLEAN,
+    -- provenance
+    seed             INT,
+    commit_hash      VARCHAR(40),
+    notes            VARCHAR(512),
+    ts               DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+) UNIQUE KEY (run_id)
+  DISTRIBUTED BY HASH(run_id) BUCKETS 4
+  PROPERTIES ("replication_num" = "2");
+
+-- ── TPC-DS serving-query benchmark results (Doris warehouse vs Iceberg lakehouse) ──
+-- One row per (run, engine, scale factor, query, rep), written by
+-- tpcds/bench/load_tpcds_results.py from the per-engine CSVs that tpcds/bench/smoke.py
+-- produces. Per-rep rows; tpcds/viz/viz_tpcds.py aggregates mean +/- sd per query.
+-- Dedicated table (TPC-DS is its own axis, separate from the streaming platform_results).
+CREATE TABLE IF NOT EXISTS ufms.tpcds_results (
+    run_id     VARCHAR(64)  NOT NULL,
+    engine     VARCHAR(16)  NOT NULL,   -- 'doris' | 'spark_iceberg' | 'clickhouse'
+    sf         INT          NOT NULL,   -- scale factor (1 smoke, 10 bench)
+    query_id   VARCHAR(8)   NOT NULL,   -- 'q1'..'q99' (+ a/b variants)
+    rep        INT          NOT NULL,   -- repetition index (1..n)
+    status     VARCHAR(8),              -- 'OK' | 'FAIL' | 'TIMEOUT'
+    elapsed_ms BIGINT,                  -- wall time for this query execution
+    row_count  BIGINT,                  -- result row count (parity cross-check)
+    error      VARCHAR(512),
+    commit_hash VARCHAR(40),
+    ts         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+) UNIQUE KEY (run_id, engine, sf, query_id, rep)
   DISTRIBUTED BY HASH(run_id) BUCKETS 4
   PROPERTIES ("replication_num" = "2");
