@@ -25,8 +25,8 @@
 
 % Configurations
 \reporttype{Specialized Project}
-\title{Real-Time Top-K Busy-Route Detection for the Ho Chi Minh City Bus Network:
-A Streaming Benchmark of Sketch Algorithms across PySpark, PyFlink, and a Python Baseline}
+\title{Benchmarking Streaming Data Platforms: a Two-Tier OLAP-Warehouse Architecture
+versus a Lakehouse on the Ho Chi Minh City Bus GPS Stream}
 \defcouncil{Council H}
 \supervisor{
   Assoc.~Prof. Thoại Nam
@@ -64,14 +64,15 @@ A Streaming Benchmark of Sketch Algorithms across PySpark, PyFlink, and a Python
 \include{chapters/main/methodology.tex}     % Background
 \include{chapters/main/sys-design.tex}      % Related Work
 \include{chapters/main/architecture.tex}    % System Design and Technology Stack
-\include{chapters/main/explanation_main}    % Implementation
+\include{chapters/main/lakehouse.tex}       % Storage Architectures: 2-tier vs lakehouse
+% \include{chapters/main/explanation_main}  % Implementation (algorithm impl -- excluded from platform thesis; file kept on disk)
 \include{chapters/main/eval.tex}            % Evaluation
 \include{chapters/main/serving-storage.tex} % Serving-Layer Storage (TPC-DS)
 \include{chapters/main/discussion.tex}      % Discussion and Conclusion
 
 \bibliographystyle{plain}
 \bibliography{refs/thesis}
-\nocite{*}
+% \nocite{*}  % disabled: only works actually cited in the platform thesis appear in References
 
 \appendix%
 

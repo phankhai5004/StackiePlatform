@@ -14,17 +14,19 @@ workload, this benchmark was run on a single large machine (80~vCPU,
 storage-and-query comparison, not part of the streaming pipeline measurements,
 and the absolute numbers are not comparable to the cluster figures above.
 
-Three engines are compared, each loaded from the same source Parquet
-($\sim$32\,GiB, zstd) and each built under two compression codecs (LZ4 and
-ZSTD):
+This study is the query-side instance of the thesis's central comparison
+(\Cref{ch:lakehouse}): it puts the lakehouse serving path and the two-tier
+warehouse head to head on identical decision-support queries. Three engines are
+compared, each loaded from the same source Parquet ($\sim$32\,GiB, zstd) and each
+built under two compression codecs (LZ4 and ZSTD):
 
 \begin{itemize}
-  \item \textbf{Iceberg/Spark}: Apache Iceberg tables on object storage,
-        queried by Spark SQL (the same engine family used in the streaming
-        benchmark).
-  \item \textbf{ClickHouse}: a native columnar MPP database.
-  \item \textbf{Doris}: the MPP store already used as the streaming sink
-        (\Cref{sec:cluster}), here as a stand-alone query engine.
+  \item \textbf{Iceberg/Spark (lakehouse)}: Apache Iceberg tables on object
+        storage, queried by Spark SQL, the open-table-format serving path.
+  \item \textbf{ClickHouse}: a native columnar MPP database, a second warehouse
+        point of reference.
+  \item \textbf{Doris (two-tier warehouse)}: the MPP store already used as the
+        streaming sink (\Cref{sec:cluster}), here as a stand-alone query engine.
 \end{itemize}
 
 The same 118 TPC-DS queries were executed on each engine--codec configuration.
@@ -136,8 +138,9 @@ For this analytical workload Doris is the best serving-layer choice on every
 axis measured: fastest queries, lowest peak memory, and (with ZSTD) the
 smallest footprint. This independently corroborates the decision to use Doris
 as the streaming sink (\Cref{sec:cluster}): the same store that ingests the
-top-K stream also serves historical analytics efficiently, avoiding a second
-analytical system. ZSTD is the recommended default codec: near-free on query
+windowed stream also serves historical analytics efficiently, avoiding a second
+analytical system. The lakehouse pays an order-of-magnitude query-latency premium
+for that openness, the trade-off summarised in \Cref{tab:arch-tradeoffs}. ZSTD is the recommended default codec: near-free on query
 time and consistently smaller on disk. The caveat is hardware: this study used
 a single large host, whereas the streaming results use the small 3-node
 cluster, so the two sets of numbers must not be compared directly

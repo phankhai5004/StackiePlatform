@@ -3,8 +3,8 @@
 
 \section{Overview}
 
-The benchmark system implements a complete streaming top-$K$ pipeline from
-raw GPS data to accuracy-evaluated results.
+The benchmark system implements a complete streaming pipeline from
+raw GPS data to a queryable serving store.
 \Cref{fig:arch-overview} shows the high-level architecture.
 
 \begin{figure}[ht]
@@ -15,12 +15,12 @@ raw GPS data to accuracy-evaluated results.
   pre-exported to twelve partitioned CSV files. \textbf{(2)~Transport}: the
   producer streams JSON keyed by vehicle into the Kafka topic
   \texttt{ufms.telemetry} (12 partitions, RF=3, zstd). \textbf{(3)~Processing}:
-  three competing engines (Spark Structured Streaming, native-JVM Flink
-  DataStream, single-process Python) consume the topic and run the identical
-  sketch set. \textbf{(4)~Sink \& evaluation}: estimates land in
-  \texttt{ufms.topk\_cells} and are scored (P@K, ARE, Kendall's $\tau$) against
-  the exact \texttt{ufms.topk\_oracle} built offline from the same CSV files,
-  with results written to \texttt{ufms.bench\_results}.}
+  three streaming engines (Spark Structured Streaming, native-JVM Flink
+  DataStream, and a single-process Python baseline) consume the topic and compute
+  per-cell windowed aggregates. \textbf{(4)~Sink}: the aggregates land in the
+  serving store, the two-tier Apache Doris warehouse via Stream Load (or, in the
+  lakehouse variant, an open table format on object storage, \Cref{ch:lakehouse}),
+  and per-run platform metrics are written to \texttt{ufms.bench\_results}.}
   \label{fig:arch-overview}
 \end{figure}
 
@@ -30,11 +30,11 @@ The pipeline has four stages:
         Jan--Jun 2025).
   \item \textbf{Transport}: Apache Kafka topic \texttt{ufms.telemetry}
         (12 partitions, RF=3).
-  \item \textbf{Processing}: Three competing engines each running the same
-        set of sketch algorithms.
-  \item \textbf{Sink + Evaluation}: Results written to
-        \texttt{ufms.topk\_cells}; accuracy evaluated against
-        \texttt{ufms.topk\_oracle}.
+  \item \textbf{Processing}: three competing engines each computing the same
+        per-cell windowed aggregates.
+  \item \textbf{Sink}: windowed results written to the serving store
+        (Doris two-tier warehouse, or the lakehouse variant), with platform
+        metrics in \texttt{ufms.bench\_results}.
 \end{enumerate}
 
 \section{Data Source and Slices}
@@ -101,7 +101,8 @@ sleeping when ahead of schedule.
 \section{Streaming Engines}
 
 All three engines consume \texttt{ufms.telemetry} from the earliest offset
-with auto.offset.reset=earliest. Each run uses a unique consumer group ID
+with auto.offset.reset=earliest and compute the same per-cell windowed aggregates.
+Each run uses a unique consumer group ID
 \texttt{topk-\{engine\}-\{run\_id\}} for independent offset tracking.
 
 \subsection{Spark Structured Streaming}
@@ -109,10 +110,10 @@ with auto.offset.reset=earliest. Each run uses a unique consumer group ID
 The Spark job (\texttt{jobs/spark/topk.py}) uses the \texttt{foreachBatch}
 micro-batch pattern. Each micro-batch is triggered every 10 seconds,
 matching the window slide. A driver-side Python dict maps
-\texttt{(window\_start, window\_end)} tuples to sketch objects.
+\texttt{(window\_start, window\_end)} tuples to per-window aggregation state.
 An H3 UDF (registered via \texttt{spark.udf.register}) computes cell IDs
 on the executors; the \texttt{foreachBatch} callback runs on the driver,
-updating the in-memory sketch state.
+updating the in-memory window state.
 
 The driver-side state is appropriate for HCMC's $\approx 5{,}000$ distinct
 cells at resolution 8: the full state fits in driver memory.
@@ -128,12 +129,11 @@ architecture:
         pairs, one per overlapping window. Time complexity: $O(W/S) = O(30)$ per event.
   \item \textbf{Keyed aggregation}: The stream is keyed by \texttt{window\_end}
         (epoch seconds), so all events contributing to the same window land on the
-        same TaskManager slot. A \texttt{KeyedProcessFunction} maintains a sketch
-        in RocksDB \texttt{ValueState} and registers an event-time timer at
-        \texttt{window\_end + WATERMARK\_S} milliseconds.
-  \item \textbf{Emission}: When the timer fires, the process function extracts the
-        top-$K$ from the sketch, emits results to Doris via Stream Load, and clears
-        state.
+        same TaskManager slot. A \texttt{KeyedProcessFunction} maintains the
+        per-window aggregation state in RocksDB \texttt{ValueState} and registers an
+        event-time timer at \texttt{window\_end + WATERMARK\_S} milliseconds.
+  \item \textbf{Emission}: When the timer fires, the process function emits the
+        window's aggregate to Doris via Stream Load, and clears state.
 \end{enumerate}
 
 Flink's event-time watermark is computed from the \texttt{event\_t} field
@@ -144,33 +144,29 @@ with bounded-out-of-orderness of $\Delta W = 30\,\text{s}$.
 The Python baseline (\texttt{python\_baseline/topk.py}) runs as a single
 process on \texttt{stackie1}. It consumes from Kafka using \texttt{confluent-kafka}
 with a batch size of 500 messages per poll. Window management mirrors the Flink
-logic: a dict of \texttt{(window\_start, window\_end) $\to$ sketch} is maintained
-in memory, with completed windows emitted every 10 seconds.
+logic: a dict of \texttt{(window\_start, window\_end) $\to$ aggregation state} is
+maintained in memory, with completed windows emitted every 10 seconds.
 
 The baseline establishes the maximum throughput achievable without JVM or
 distributed overhead, providing a lower-bound reference for interpreting
 engine comparison results.
 
-\section{Sink and Oracle Design}
+\section{Sink Design}
 
-\subsection{topk\_cells}
+\subsection{Two-Tier Stream Load Sink}
 
-Engine output rows are written to \texttt{ufms.topk\_cells} via Doris
-HTTP Stream Load in batches of 5{,}000 rows with a 1-second flush interval.
-The table is a UNIQUE KEY table on
-\texttt{(window\_end, engine, algo, run\_id, rank)}, enabling re-runs to
-overwrite prior results cleanly via Merge-on-Write.
+In the two-tier architecture, each engine's per-window per-cell aggregate rows are
+written to the Doris sink via HTTP Stream Load in batches of 5{,}000 rows with a
+1-second flush interval (\Cref{sec:doris-sink} benchmarks this path). The target is
+a UNIQUE KEY table keyed on \texttt{(window\_end, engine, run\_id, \ldots)}, so
+re-runs overwrite prior results cleanly via Merge-on-Write. The shared sink helper
+(\texttt{stream\_load} in \texttt{common.py}) re-sends \texttt{Basic} auth on the
+FE$\rightarrow$BE 307 redirect.
 
-\subsection{topk\_oracle}
-
-The exact oracle (\texttt{ufms.topk\_oracle}) stores the true top-50
-cells per window for each slice, precomputed from the same CSV files
-used by the producer. The oracle uses a two-pointer O($N$) sliding-window
-algorithm (\texttt{bench/oracle\_build.py}):
-events are sorted by \texttt{event\_t}; for each 10-second window boundary,
-left and right pointers advance to maintain the current window's cell counts,
-and \texttt{heapq.nlargest(50)} extracts the top-50.
-The medium oracle contains 2{,}565{,}585 rows across 60{,}450 windows.
+In the lakehouse variant the same aggregate rows are instead appended to an open
+table format on object storage (\Cref{ch:lakehouse}); the streaming write path for
+that variant is the subject of the proposed benchmark in
+\Cref{sec:future-lakehouse-bench}.
 
 % ==========================================================================
 \section{Technology Stack}
@@ -209,10 +205,9 @@ Apache Doris~\cite{ApacheDoris} serves as both the GPS data source
         accepts JSON Lines payloads. All engine sinks use Stream Load with
         1-second batch intervals and batches of 5{,}000 rows to avoid
         write contention.
-  \item \textbf{UNIQUE KEY with Merge-on-Write (MoW)}: the
-        \texttt{topk\_cells} and \texttt{topk\_oracle} tables use UNIQUE KEY
-        with MoW enabled, providing upsert semantics: re-runs overwrite
-        prior results deterministically.
+  \item \textbf{UNIQUE KEY with Merge-on-Write (MoW)}: the windowed-aggregate
+        sink tables use UNIQUE KEY with MoW enabled, providing upsert semantics:
+        re-runs overwrite prior results deterministically.
   \item \textbf{Light schema change}: the \texttt{bench\_results} table uses
         \texttt{light\_schema\_change=true}, enabling online addition of
         nullable columns without table rebuild.
@@ -230,13 +225,12 @@ The Spark cluster runs in standalone mode: one master on
 \texttt{stackie1:7077} and workers on all three nodes, providing
 3 $\times$ 7 cores = 21 cores and $\approx$31 GB total executor memory.
 
-The key Spark design decision is driver-side sketch state. Spark Structured
+The key Spark design decision is driver-side window state. Spark Structured
 Streaming's \texttt{foreachBatch} callback runs on the driver, which collects
-all micro-batch rows before processing. This avoids serialization of sketch
-objects across executors but limits scalability beyond the driver's memory.
+all micro-batch rows before processing. This avoids serialization of window
+state across executors but limits scalability beyond the driver's memory.
 For the HCMC workload ($\approx$5{,}000 cells $\times$ 30 windows per event
-$\times$ sizeof(sketch) $\approx$ 24 MB peak state), driver-side processing
-is sufficient.
+$\approx$ 24 MB peak state), driver-side processing is sufficient.
 
 \subsection{Flink 1.20.1}
 
@@ -244,7 +238,7 @@ Flink~\cite{ApacheFlink} provides true per-event processing via the
 DataStream API with event-time semantics, watermarks, and managed state.
 
 \begin{itemize}
-  \item \textbf{State backend}: RocksDB for the per-window sketch state,
+  \item \textbf{State backend}: RocksDB for the per-window aggregation state,
         enabling incremental checkpoints and memory-safe operation under
         high window counts.
   \item \textbf{TaskManagers}: three TaskManagers (one per cluster node),
@@ -261,7 +255,7 @@ DataStream API with event-time semantics, watermarks, and managed state.
 The Python baseline uses the \texttt{confluent-kafka} library (librdkafka
 bindings) for Kafka consumption. It runs as a single process on
 \texttt{stackie1}, consuming batches of 500 messages per poll call.
-All sketch computation is in-process with no serialization overhead.
+All aggregation is in-process with no serialization overhead.
 The baseline's purpose is to establish the maximum throughput achievable
 before JVM startup costs, network shuffle, and distributed state management
 are introduced.

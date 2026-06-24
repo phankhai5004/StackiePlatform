@@ -34,7 +34,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from stackie.detectors import make_detector
 from anomaly_ts_metrics import evaluate_series, aggregate_series
 
-DETECTORS = ["ewma_z", "welford_z", "hst", "pagehinkley"]
+DETECTORS = ["ewma_z", "welford_z", "hst", "pagehinkley",
+             "adwin", "holt_winters", "quantile", "loda"]
 MINMAX_DETECTORS = {"hst"}   # need bounded [0,1] feature; others use z-standardization
 
 

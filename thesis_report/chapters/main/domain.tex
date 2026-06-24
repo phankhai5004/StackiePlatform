@@ -6,7 +6,7 @@ application domain. It (i) describes the Bus GPS system and the telemetry
 parameters carried by each report, (ii) summarises the Ho Chi Minh City (HCMC)
 bus operating model that produces the data, and (iii) presents a concrete
 analysis of bus routes and bus stops derived from the dataset, interpreting the
-top-$K$ busiest cells of Chapter~\ref{ch:intro} as operational geography.
+busiest cells of Chapter~\ref{ch:intro} as operational geography.
 All maps in this chapter are reproduced as live, interactive Grafana geomap
 panels backed by the same Doris tables (Section~\ref{sec:domain-grafana}).
 
@@ -62,7 +62,7 @@ position pair $(\texttt{x},\texttt{y})$, the \texttt{speed} (used to separate
 moving vehicles from dwelling ones), and \texttt{heading} (route direction).
 The boolean channels (\texttt{door\_up}/\texttt{door\_down}, \texttt{ignition},
 \texttt{working}) provide ground-truth corroboration for stop detection but are
-not required by the top-$K$ pipeline itself.
+not required by the streaming aggregation pipeline itself.
 
 \section{The HCMC Bus Operating Model}
 \label{sec:domain-hcmc}
@@ -75,15 +75,16 @@ EPSG:4326 with attributes \texttt{ref} (route number), \texttt{name}
 terminals. The fleet exceeds 3{,}000 vehicles reporting at $\approx 1$\,Hz,
 yielding $\approx 9.2$ million GPS events per day. The analysis below uses the
 \emph{medium} slice (one week, 2025-06-16..22, 50 vehicles, $1{,}095{,}348$ rows)
-for the top-$K$ traffic surface and a single busy day (2025-06-20) for stop
+for the busy-cell traffic surface and a single busy day (2025-06-20) for stop
 detection.
 
 \section{Bus-Route Analysis}
 \label{sec:domain-routes}
 
-\paragraph{Method.} The top-$K$ pipeline of Chapter~\ref{ch:intro} produces, per
-sliding window, the busiest H3 resolution-8 cells. Aggregating the oracle
-(exact) output over the medium slice yields a cumulative GPS-density surface:
+\paragraph{Method.} The streaming aggregation pipeline of Chapter~\ref{ch:intro}
+produces, per sliding window, per-cell event counts over H3 resolution-8 cells.
+Aggregating the exact per-cell counts over the medium slice yields a cumulative
+GPS-density surface:
 $260$ hot cells inside the HCMC bounding box, carrying $23.96$ million cumulative
 events, with the single busiest cell at $2.62$ million events. To translate this
 density surface into route geography, each hot cell is matched to its nearest
@@ -99,7 +100,7 @@ Table~\ref{tab:domain-routes} lists the top eight by traffic score.
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.78\linewidth]{graphics/Domain/domain_hotcells_routes.png}
-\caption{Top-$K$ busiest H3 cells (cumulative GPS density) over the HCMC
+\caption{Busiest H3 cells (cumulative GPS density) over the HCMC
 bus-route network. Marker colour and size encode cumulative event count.}
 \label{fig:domain-hotcells}
 \end{figure}
@@ -139,7 +140,7 @@ explains why a route can attain a high traffic score from only a handful of hot
 cells (route~30 scores $1.28$M from $5$ cells): those cells sit on high-density
 interchange zones shared by many routes. The traffic score therefore measures
 load on shared corridors, not per-route ridership, and it points to the segments
-where a dispatcher's real-time top-$K$ query is most useful.
+where a dispatcher's real-time busy-cell query is most useful.
 
 \section{Bus-Stop Analysis}
 \label{sec:domain-stops}
@@ -185,7 +186,7 @@ terminals and depots rather than ordinary kerb-side stops: prolonged dwell
 (layover, refuelling, shift change) accumulates far more low-speed points than a
 few-second passenger stop. The two adjacent cells at $(10.7402,106.6202)$ and
 $(10.7392,106.6194)$ illustrate H3 boundary splitting of a single physical
-facility. This dwell-based detector is thus a robust \emph{terminal/layover}
+facility. This dwell-based heuristic is thus a robust \emph{terminal/layover}
 locator; resolving individual passenger stops would additionally require the
 \texttt{door\_up}/\texttt{door\_down} channels and a minimum-dwell threshold,
 which we leave to future work.
@@ -193,12 +194,12 @@ which we leave to future work.
 \section{Domain Interpretation: From Cells to Operations}
 \label{sec:domain-interp}
 
-Combining the three layers gives an operational reading of the top-$K$ output.
+Combining the three layers gives an operational reading of the busy-cell output.
 The cumulative GPS-density surface (hot cells) shows where the load is. Projecting
 it onto the route network (Section~\ref{sec:domain-routes}) shows which routes
 carry that load. The dwell surface (Section~\ref{sec:domain-stops}) shows where
 vehicles spend stationary time. All three concentrate on the same central spine,
-running from District~1 (Bến Thành) through Bình Thạnh (Văn Thánh). The top-$K$
+running from District~1 (Bến Thành) through Bình Thạnh (Văn Thánh). The busy-cell
 query that the streaming engines compute approximately and in real time therefore
 returns geography a transit operator would recognise, and the following chapters
 measure the accuracy and throughput of producing that surface under load.

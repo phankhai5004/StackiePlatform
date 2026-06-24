@@ -20,9 +20,11 @@ SPARK_JARS_PACKAGES = ",".join([
     "org.apache.hadoop:hadoop-aws:3.3.4",
     "com.amazonaws:aws-java-sdk-bundle:1.12.262",
 
-    # ICEBERG
-    # "org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.10.1",
-    # "org.apache.iceberg:iceberg-aws-bundle:1.10.1"
+    # LAKEHOUSE (Iceberg only; Delta/Hudi dropped — not Flink-compatible on RustFS).
+    # Staged on the cluster by cluster/stage_lakehouse.sh; listed here for bare
+    # get_spark()/notebook runs.
+    "org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.11.0",
+    "org.apache.iceberg:iceberg-aws-bundle:1.11.0",
 ])
 
 def get_spark(app_name: str = "default"):

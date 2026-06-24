@@ -35,3 +35,15 @@ env.java.opts.all: >-
   --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED
   --add-opens=java.base/sun.nio.ch=ALL-UNNAMED
 taskmanager.memory.managed.size: 1g
+# RustFS S3: flink-s3-fs-hadoop plugin (s3a checkpoint storage) + hadoop-aws in lib
+# (Hudi writes via s3a://). flink.hadoop.* keys flow into the Hadoop Configuration.
+s3.access-key: stackie
+s3.secret-key: @@STACKIE_PASS@@
+s3.endpoint: http://stackie1:9000
+s3.path.style.access: true
+flink.hadoop.fs.s3a.access.key: stackie
+flink.hadoop.fs.s3a.secret.key: @@STACKIE_PASS@@
+flink.hadoop.fs.s3a.endpoint: http://stackie1:9000
+flink.hadoop.fs.s3a.path.style.access: true
+flink.hadoop.fs.s3a.connection.ssl.enabled: false
+flink.hadoop.fs.s3a.aws.credentials.provider: org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider

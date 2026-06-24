@@ -14,25 +14,15 @@ mysql -h stackie1 -P 9030 -u root -p -e "
 /opt/flink/bin/start-cluster.sh
 \end{lstlisting}
 
-\section{Oracle Generation}
+\section{Running Platform Benchmarks}
 
-\begin{lstlisting}[caption={Build oracle for medium slice.}]
-uv run python bench/oracle_build.py \
-  --slice medium --k-store 50
-# Result: 2565585 rows, 60450 windows, ~80s
-\end{lstlisting}
+\begin{lstlisting}[caption={Run the platform sweeps.}]
+# Engine throughput / latency sweeps (Spark, Python, Flink)
+bash bench/run.sh --slice medium
 
-\section{Running Benchmarks}
-
-\begin{lstlisting}[caption={Run individual sweeps.}]
-# S1: epsilon sweep
-bash bench/run.sh --slice medium --k 10 --sweep s1
-
-# S2: algorithm sweep
-bash bench/run.sh --slice medium --k 10 --sweep s2
-
-# S3: engine comparison
-bash bench/run.sh --slice medium --k 10 --sweep s3
+# Engine fault recovery and network-condition sensitivity
+bash bench/run_fault_recovery.sh
+bash bench/run_net_latency.sh
 
 # Generate figures
 uv run python bench/aggregate.py --run-prefix ""

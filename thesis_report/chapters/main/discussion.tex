@@ -3,93 +3,78 @@
 
 \section{Summary of Findings}
 
-This thesis benchmarks five heavy-hitter algorithms on 1{,}095{,}348 real HCMC
-bus GPS events (medium slice, 50 vehicles, Jun 16--22 2025) across three engines:
-Spark Structured Streaming, native-JVM Flink, and a Python confluent-kafka
-baseline, under deterministic event-time-ordered ingestion. The key findings are
-as follows.
+This thesis benchmarks a streaming data platform end to end on 1{,}095{,}348 real HCMC bus
+GPS events (medium slice, 50 vehicles, Jun 16--22 2025) replayed through Kafka, and compares
+two serving architectures, a two-tier OLAP warehouse (Doris) and an open-table-format
+lakehouse, with three streaming engines feeding the ingest/process stage. The key findings
+are as follows.
 
 \begin{itemize}
-  \item \textbf{Accuracy is deterministic and engine-independent.}
-        With a fixed event-time ingest order (\Cref{sec:ttv-repro}), every
-        configuration is reproducible ($\sigma{=}0$) and identical across Spark,
-        Python and Flink: the engine has no effect on top-$K$ accuracy. (An
-        earlier, unordered version of the benchmark showed large engine and
-        algorithm gaps; those were artefacts of Kafka partition interleaving and
-        watermark-driven window drops, now eliminated.)
+  \item \textbf{Engine choice is governed by latency and footprint, not correctness.}
+        Under an identical fairness protocol the three engines produce the same windowed
+        results; they separate on end-to-end latency, native-JVM Flink at p95
+        0.6--0.9\,s, the Python baseline at 2.5--7.8\,s, and Spark's micro-batch model at
+        22--32\,s, and on resident set, where the single Python process holds $\sim$0.3\,GB
+        against $\sim$5\,GB for the Spark cluster ($\sim$16$\times$).
 
-  \item \textbf{Algorithms are exact for the top-$K$ on this workload.}
-        Exact, Space-Saving and Misra-Gries all reach P@10$\,{=}\,1.000$,
-        ARE$\,{=}\,0$ at every $\varepsilon \in [0.001, 0.05]$, because the ten
-        busiest cells are heavy hitters never evicted even at the smallest
-        capacity tested ($k'{=}K/\varepsilon{=}200$). Lossy Counting
-        (P@10$\,{=}\,0.9905$) and Count--Min ($\approx 0.9998$) deviate only
-        slightly, from bucket pruning and hash collisions respectively. The
-        50-vehicle slice therefore does not stress sketch approximation.
+  \item \textbf{The Kafka transport sustains the workload with headroom.}
+        The cluster reaches $\sim$29.6\,K\,rps realistic / 123\,K synthetic, and partition
+        count and durability/codec behave as expected; broker-kill costs a bounded recovery
+        under replication factor 3. Network sensitivity is sharp on the
+        \texttt{acks=all}/RF-3 path, sub-100\,ms inter-broker latency is a requirement, but
+        the windowed result is shielded by the window size.
 
-  \item \textbf{The engines differ decisively on latency, not accuracy.}
-        End-to-end processing-latency p95 (Space-Saving, $\varepsilon{=}0.01$):
-        Flink 0.6--0.9\,s, Python 2.5--7.8\,s, Spark 22--32\,s. Flink's
-        event-time timers emit per window; Spark's latency is set by its
-        micro-batch trigger and grows with load.
+  \item \textbf{The two-tier sink ingests fast and the warehouse serves fastest.}
+        Doris Stream Load sustains $\sim$46\,K\,rows/s at a 5{,}000-row batch with p99
+        $\approx$172\,ms, and on the TPC-DS (SF=100) serving comparison
+        (\Cref{ch:serving}) the two-tier warehouse is $\sim$39$\times$ faster than the
+        Iceberg-on-object-storage lakehouse and $\sim$16$\times$ faster than a columnar MPP
+        alternative, at a comparable on-disk footprint.
 
-  \item \textbf{Count--Min does not scale on the distributed engines.}
-        Its fixed per-window counter table exhausts the Flink TaskManager heap
-        across $\sim$60\,k sliding windows, and is driver-side-throughput-limited
-        on Spark; only the single-process Python baseline runs it comfortably.
+  \item \textbf{Fault recovery exposes a deployment trade-off.}
+        A Spark Worker disconnect halts emission and the query does not self-recover within
+        the observation window, a consequence of the driver-side-state, no-dynamic-allocation
+        deployment rather than a generic Spark limit; a checkpoint-backed managed-state
+        model is built to recover from exactly this.
 \end{itemize}
 
 \section{Recommendation}
 \label{sec:recommendation}
 
-\subsection{Algorithm choice}
-
-Because all of Exact, Space-Saving and Misra-Gries are exact for the top-$K$ on
-this workload, accuracy does not select among them; the choice is made on memory
-and guarantees. \textbf{Space-Saving} is recommended: it bounds memory to $k'$
-counters at $\varepsilon$-controlled error and, here, returns the exact top-$K$
-for any $\varepsilon \le 0.05$ (capacity $k'{=}K/\varepsilon \ge 200$). Misra-Gries
-is an equivalent alternative. Lossy Counting (P@10 0.9905) and Count--Min
-($\approx 0.9998$) add a small error without benefit on this slice, and
-Count--Min is impractical on the distributed engines (Flink heap exhaustion,
-Spark driver throughput); the Exact counter is appropriate only while window
-cardinality stays bounded, as it is here.
-
 \subsection{Engine choice}
 
-Accuracy is identical across the three engines, so the engine is chosen on
-\textbf{latency}. \textbf{Native-JVM Flink} is recommended: its event-time timers
-give p95 processing latency of 0.6--0.9\,s, an order of magnitude below the
-Python baseline (2.5--7.8\,s) and roughly 30$\times$ below Spark Structured
-Streaming (22--32\,s, set by the micro-batch trigger), at equal accuracy
-(\Cref{tab:e2e-engine}). Spark remains attractive when a micro-batch
-programming model and its ecosystem are preferred and multi-second latency is
-acceptable; the Python baseline suits low-rate single-process deployments. (The
-earlier recommendation of Spark rested on an accuracy gap that the corrected,
-ordered benchmark shows does not exist.)
+For the ingest/process stage the engine is chosen on latency and resource footprint, since
+correctness is identical. \textbf{Native-JVM Flink} is the fastest engine: its event-time
+timers give p95 processing latency of 0.6--0.9\,s, an order of magnitude below the Python
+baseline (2.5--7.8\,s) and roughly 30$\times$ below Spark (22--32\,s), and it is the
+recommendation when tail latency is the priority. The \textbf{Python confluent-kafka
+baseline} is preferred when footprint dominates: it matches the windowed output at
+$\sim$0.3\,GB resident set against Spark's $\sim$5\,GB, because both are ingest- and
+sink-bound rather than compute-bound. \textbf{Spark Structured Streaming} remains the choice
+when the workload outgrows a single process or its micro-batch ecosystem and existing
+infrastructure are preferred and multi-second latency is acceptable.
 
-\subsection{Operational deployment for HCMC dispatchers}
+\subsection{Architecture choice}
 
-The recommended production configuration for a top-$K$ busy-cell service is
-therefore \textbf{native-JVM Flink} with \textbf{Space-Saving}
-($\varepsilon = 0.01$, $k' = 1{,}000$ counters), a \textbf{5-minute window} with
-a \textbf{10-second slide}, and \textbf{$K = 10$}. On the medium slice this
-returns the exact top-10 busy cells per window (P@10$\,{=}\,1.0$, ARE$\,{=}\,0$)
-at sub-second p95 latency. The error budget $\varepsilon$ leaves headroom for a
-higher-cardinality production stream (the full $\sim$3{,}000-vehicle fleet),
-where Space-Saving's bound $\hat f_i \le f_i + \varepsilon N$ begins to bite and
-the sketch's sub-linear memory becomes the reason to use it over exact counting.
+On the measured workload the \textbf{two-tier warehouse} is the better serving architecture
+when low query latency and operational simplicity dominate: it ingests through a tuned
+Stream Load path and serves an order of magnitude faster than the lakehouse query path,
+from a single system. The \textbf{lakehouse} is preferable when storage openness, cheap
+object storage, multi-engine access, and schema/partition evolution matter more than serving
+latency, since the data lives in Parquet files that Spark, Trino, or the warehouse itself can
+read in place. The two architectures are therefore complements: a common pattern is to land
+the stream in the warehouse for hot, low-latency serving while also writing to the lakehouse
+for open, cheap, long-term analytics, a hybrid whose ingest cost is quantified by the
+benchmark proposed in \Cref{sec:future-lakehouse-bench}.
 
 \subsection{Pass-criteria scoreboard}
 
-\Cref{tab:scoreboard} summarises whether each operational target is met
-under the recommended (Flink + Space-Saving, $\varepsilon = 0.01$,
-$K = 10$) configuration.
+\Cref{tab:scoreboard} summarises whether each platform target is met on the medium slice.
 
 \begin{table}[ht]
 \centering
 \caption{Pass-criteria scoreboard. ``Target'' columns from operational
-SLA; ``Achieved'' from the headline benchmark runs (medium slice).}
+SLA; ``Achieved'' from the platform benchmark runs (medium slice).}
 \label{tab:scoreboard}
 \begin{tabular}{llll}
 \toprule
@@ -99,66 +84,83 @@ Kafka throughput     & $\geq$3\,K rps p99 $<$100\,ms     & 2.73\,K rps, p99 = 40
 Kafka ceiling        & $\geq$30\,K rps                   & 29.6\,K rps realistic / 123\,K synthetic & \checkmark \\
 Spark processing     & processed $\geq$ input            & 67\,K $\geq$ 23\,K @ 20\,K target & \checkmark \\
 Sink throughput      & $\geq$15\,K rows/s sustained      & 46\,K rows/s @ batch=5K (single loader)    & \checkmark \\
-Accuracy             & P@10 $\geq$ 0.80                  & 1.000 (SS/MG, all $\varepsilon$, all engines) & \checkmark \\
-Latency (Flink)      & p95 $<$ 2\,s                      & 0.6--0.9\,s p95 (Flink, SS)       & \checkmark \\
+Latency (Python)     & p95 $<$ 10\,s                     & 2.5--7.8\,s p95                   & \checkmark \\
+Latency (Flink)      & p95 $<$ 2\,s                      & 0.6--0.9\,s p95                   & \checkmark \\
 Recovery             & lag\,$\leq$\,100 in 240\,s        & exceeded budget (RF=3 + 3 brokers) & $\times$ \\
-Partition tuning     & sustain 30\,K\,rps                & 28.5\,K\,rps at 12 partitions      & \checkmark/-- \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \section{Limitations and Future Work}
 
-\subsection{Sliding-Window-Aware Sketches}
+\subsection{Proposed Streaming-Ingest Benchmark: Two-Tier versus Lakehouse}
+\label{sec:future-lakehouse-bench}
 
-The fan-out approach (30 windows per event) is simple but requires $30\times$
-the state of a tumbling-window approach. ECM-sketch~\cite{PapapetrouEtAl2015}
-provides a sliding-window-native summary with $O(1/\varepsilon \cdot \log W)$
-space. Implementing and benchmarking ECM-sketch against the fan-out approach
-is a natural extension.
+The serving comparison in this thesis rests on a query-side TPC-DS study (\Cref{ch:serving})
+and an end-to-end characterisation of the two-tier ingest path; the head-to-head
+\emph{streaming-ingest} comparison against the lakehouse is the main proposed extension. The
+design is as follows.
+
+\begin{itemize}
+  \item \textbf{Symmetric Spark sink jobs.} Write the same Kafka \texttt{ufms.telemetry}
+        stream from a single Spark job to both targets through Spark DataFrame writers: the
+        two-tier leg via the \texttt{spark-doris-connector} (\texttt{format("doris")}), and
+        the lakehouse leg into Apache Iceberg, Delta Lake, and Apache Hudi tables over
+        Parquet on RustFS, catalogued by Gravitino. Using a connector on both sides, rather
+        than a hand-rolled HTTP Stream Load path against a connector, keeps the comparison
+        fair (the connector jars are already staged in \texttt{utils.py}; Delta and Hudi
+        runtimes are added the same way).
+  \item \textbf{Ingest throughput and freshness.} Measure sustained write rate (rows/s) and
+        Kafka-emit$\rightarrow$query-visible latency for the \texttt{spark-doris-connector}
+        sink versus each table-format writer, extending the sink-throughput harness used
+        for D1/D2.
+  \item \textbf{Query latency under write.} Measure query latency cold and under concurrent
+        streaming write on both architectures, building on the TPC-DS numbers.
+  \item \textbf{Storage footprint.} Compare on-disk footprint and compression across the
+        warehouse and the table formats, including table-format metadata overhead (Iceberg
+        manifests, Delta log, Hudi timeline).
+  \item \textbf{Resilience and schema evolution.} Reuse the engine/broker-kill harness and
+        compare schema-change friction (Doris light schema change versus Iceberg/Delta/Hudi
+        metadata evolution).
+\end{itemize}
 
 \subsection{Fault Recovery and Network Sensitivity}
 
-Engine fault recovery is evaluated in \Cref{sec:fault-recovery}: one worker
-(a Spark Worker or a Flink TaskManager) is disconnected mid-stream and the
-throughput drop, recovery time, and lag spike are measured, following the design
-of streamline~\cite{Ifath2025streamline}. Sensitivity to wide-area network
-conditions is evaluated in \Cref{sec:net-sensitivity} by injecting link delay and
-loss with \texttt{tc}\,/\,\texttt{netem}. Both experiments use the native-JVM
-Flink job and their harnesses (\texttt{bench/run\_fault\_recovery.sh},
-\texttt{bench/run\_net\_sweep.sh}) are checked in for re-execution. Two
-extensions remain: a PyFlink DataStream implementation (the Python API could not
-sustain the medium-slice fan-out through the Beam runner) and a true
-geo-distributed deployment rather than emulated link impairment on real nodes.
-
-\subsection{Multi-Partition Mergeability}
-
-A two-producer mergeability experiment, splitting events across two parallel
-producer instances and merging their sketches in a final operator, would
-verify that the sketch merge functions produce results indistinguishable from
-single-source processing.
+Engine fault recovery is evaluated in \Cref{sec:fault-recovery}: disconnecting a Spark
+Worker mid-stream halts emission and the query does not self-recover within the
+observation window, a consequence of the driver-side-state, no-dynamic-allocation
+deployment rather than a generic Spark limit. Enabling Spark checkpoint-backed state
+recovery, or comparing a checkpoint-based recovery model~\cite{Ifath2025streamline}, is
+left as future work. Sensitivity to wide-area network conditions is evaluated in
+\Cref{sec:net-sensitivity} by injecting link delay and loss with
+\texttt{tc}\,/\,\texttt{netem}. The harnesses (\texttt{bench/run\_fault\_recovery.sh},
+\texttt{bench/run\_net\_latency.sh}, \texttt{bench/net\_probe.py}) are checked in for
+re-execution. A true geo-distributed deployment, rather than emulated link impairment on
+real nodes, remains future work.
 
 \subsection{Larger Scale}
 
-The 3-node cluster constrains throughput analysis. A cloud deployment on
-8--16 nodes would enable throughput curves beyond the 1 Gbps LAN ceiling
-and comparison against published results at production scale. A complementary
-direction is to report \emph{scalability} directly, the resource demand needed
-to sustain an increasing load, which is a hardware-relative metric and more
-portable than absolute throughput on a fixed
+The 3-node cluster constrains throughput analysis. A cloud deployment on 8--16 nodes would
+enable throughput curves beyond the 1 Gbps LAN ceiling and comparison against published
+results at production scale. A complementary direction is to report \emph{scalability}
+directly, the resource demand needed to sustain an increasing load, which is a
+hardware-relative metric and more portable than absolute throughput on a fixed
 cluster~\cite{HenningHasselbring2024Scalability}.
 
 \section{Conclusion}
 
-This thesis presented a systematic benchmark of sketch-based top-$K$ heavy-hitter
-algorithms for real-time busy-cell detection over the HCMC bus GPS stream.
-By deploying the same algorithm implementations across Spark, Flink,
-and a Python baseline with rigorous per-run accuracy evaluation against a
-precomputed oracle, the benchmark provides actionable guidance for engineering
-teams deploying real-time geospatial aggregation pipelines over urban mobility
-data.
+This thesis presented an end-to-end benchmark of a streaming data platform on the HCMC bus
+GPS stream, comparing a two-tier OLAP-warehouse architecture against an open-table-format
+lakehouse and three streaming engines that feed them. The central findings, that the
+ingest/process engine is chosen on latency and footprint rather than correctness, and that
+the two-tier warehouse serves an order of magnitude faster than the lakehouse query path
+while the lakehouse offers open, cheap, evolvable storage, give practitioners a concrete
+basis for choosing a streaming-platform architecture rather than a single headline number.
 
-The real-data workload (1.002 billion GPS events, 1{,}095{,}348-event benchmark
-slice), strict accuracy metrics (P@$K$, ARE, Kendall's $\tau$), and open-source
-artifact release distinguish this work from synthetic benchmark studies and
-make the results directly applicable to the HCMC bus telematics context.
+The real-data workload (1.002 billion GPS events, 1{,}095{,}348-event benchmark slice), the
+two-architecture serving comparison, and the open-source artifact release (producer, engine
+jobs, sink, and benchmark harness) distinguish this work from synthetic benchmark studies and
+make the results directly applicable to the HCMC bus telematics context. The proposed
+streaming-ingest benchmark (\Cref{sec:future-lakehouse-bench}) would complete the head-to-head
+comparison across ingest throughput, query latency under write, storage footprint, and
+resilience.

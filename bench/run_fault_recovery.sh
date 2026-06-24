@@ -79,11 +79,11 @@ sample() {  # $1 = event label
   lat=$(timeout 8 mysql -h stackie1 -P 9030 -u root -pStackie@DATN253 ufms -N -B -e \
     "SELECT IFNULL(CAST(AVG(latency_ms) AS SIGNED),-1) FROM topk_cells WHERE run_id='${RUN_ID}' AND window_end=(SELECT MAX(window_end) FROM topk_cells WHERE run_id='${RUN_ID}');" 2>/dev/null | awk '{print $1+0}')
   [[ "$lat" == "-1" || -z "$lat" ]] && lat=""
-  # consumer-group lag (Flink-meaningful; ~0 for Spark)
-  local lag
-  lag=$("$KAFKA_HOME/bin/kafka-consumer-groups.sh" --bootstrap-server "$BS" \
-        --describe --group "$GROUP" 2>/dev/null \
-        | awk 'NR>1 && $6 ~ /^[0-9]+$/ {s+=$6} END{print s+0}')
+  # consumer-group lag is skipped during sampling: kafka-consumer-groups.sh
+  # spawns a JVM per call (~3s), which inflated the fault-phase wall-clock far
+  # beyond FAULT_S. Spark commits no group offsets anyway; cumulative sink rows
+  # and window_end are the recovery signal here.
+  local lag=0
   local now thr=0; now=$(date +%s)
   if [[ $PREV_CNT -ge 0 && $now -gt $PREV_T ]]; then
     thr=$(( (cnt - PREV_CNT) / (now - PREV_T) )); [[ $thr -lt 0 ]] && thr=0

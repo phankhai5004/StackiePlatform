@@ -23,21 +23,6 @@ PROPERTIES ("enable_unique_key_merge_on_write" = "true",
             "light_schema_change" = "true");
 \end{lstlisting}
 
-\subsection{topk\_oracle}
-
-\begin{lstlisting}[language=SQL,caption={Doris DDL for ufms.topk\_oracle.}]
-CREATE TABLE ufms.topk_oracle (
-  window_end  DATETIME     NOT NULL,
-  slice       VARCHAR(16)  NOT NULL,
-  rank        INT          NOT NULL,
-  cell_id     VARCHAR(24)  NOT NULL,
-  exact_cnt   BIGINT       NOT NULL
-) ENGINE=OLAP
-UNIQUE KEY(window_end, slice, rank)
-DISTRIBUTED BY HASH(window_end) BUCKETS 12
-PROPERTIES ("enable_unique_key_merge_on_write" = "true");
-\end{lstlisting}
-
 \section{Kafka Topic Configuration}
 
 \begin{lstlisting}[caption={Kafka topic creation command.}]

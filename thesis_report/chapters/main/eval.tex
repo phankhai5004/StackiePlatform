@@ -37,250 +37,61 @@ Doris BE               & stackie2, stackie3 \\
 \subsection{Benchmark Methodology}
 
 Experiments follow an OFAT (One Factor At a Time) design around a baseline
-configuration: Spark, Space-Saving, $\varepsilon=0.01$, $K=10$, rate
-100{,}000 events/s, medium slice.
+streaming-platform configuration: Spark Structured Streaming, ingestion rate
+100{,}000 events/s, the medium slice, a 10-second micro-batch trigger, 12 Kafka
+partitions, a 30-second watermark, and the Doris Stream Load sink.
 Each configuration is repeated up to 5 times; results report mean $\pm$
 standard deviation.
-Three \emph{streaming} engines are compared: Spark Structured
-Streaming, the Python confluent-kafka baseline, and Flink. Flink is evaluated
-through a native-JVM DataStream job rather than the PyFlink Python API, which
-could not sustain the medium-slice fan-out through Apache Beam's per-record bridge
-(\S\ref{sec:flink-native}). Count--Min
-Sketch is reported for Spark and Python only; it exhausts the Flink TaskManager
-heap (per-window counter tables).
+Up to three \emph{streaming} engines are compared at the process stage: Spark
+Structured Streaming, the Python confluent-kafka single-process baseline, and
+native-JVM Flink. The Python baseline and the distributed micro-batch engine sit at
+opposite ends of the resource-footprint spectrum; Flink is evaluated through a
+native-JVM DataStream job rather than the PyFlink Python API, which could not sustain
+the medium-slice fan-out through Apache Beam's per-record bridge
+(\S\ref{sec:flink-native}).
 
 \paragraph{What is benchmarked (unit of analysis).}
 The hardware configuration is fixed and fully disclosed (\Cref{tab:cluster}), so
 it is a controlled constant rather than an independent variable. The unit of
-analysis is the \emph{design choice}, namely the engine, sketch algorithm,
-$\varepsilon$, watermark slack, and partition count; the contribution is the
-\emph{relative} comparison of those choices together with the accuracy results,
-not absolute performance constants. Accuracy (P@$K$, ARE, Kendall's $\tau$) is a
-function of the algorithm and the data alone and is therefore hardware
-independent; throughput and latency are reported as relative comparisons that
-normalise the hardware. Absolute peak rates are bounded by the cluster by design
-and are not claimed to transfer (\S\ref{sec:ttv}). This separation of the system
-under test from the measurement apparatus, and the discipline of holding
-confounding factors fixed, follow established benchmarking
+analysis is the \emph{platform design choice}, namely the engine, ingestion rate,
+trigger interval, core count, partition count, watermark slack, and sink
+batch/concurrency; the contribution is the \emph{relative} comparison of those
+choices on throughput, end-to-end latency, resource footprint, and resilience,
+not absolute performance constants. Throughput and latency are reported as relative
+comparisons that normalise the hardware. Absolute peak rates are bounded by the
+cluster by design and are not claimed to transfer (\S\ref{sec:ttv}). This separation
+of the system under test from the measurement apparatus, and the discipline of
+holding confounding factors fixed, follow established benchmarking
 practice~\cite{KarimovEtAl2018, Raasveldt2018Fair}.
 
 \begin{table}[ht]
 \centering
-\caption{OFAT sweep parameter space (completed sweeps S1--S3).}
+\caption{OFAT platform sweep dimensions and the sections that report them.}
 \label{tab:sweeps}
-\begin{tabular}{llll}
+\begin{tabular}{lll}
 \toprule
-Sweep & Variable & Values & Other params at baseline \\
+Dimension & Values & Reported in \\
 \midrule
-S1 & $\varepsilon$ & 0.001, 0.005, 0.01, 0.02, 0.05 & Spark, SS \\
-S2 & Algorithm & exact, ss, mg, cms, lc & all engines, $\varepsilon{=}0.01$ \\
-S3 & Engine & Spark, Python, Flink & SS, $\varepsilon{=}0.01$ \\
+Engine             & Spark, Python, Flink         & \Cref{sec:e2e-historical-note} \\
+Ingestion rate     & 3k, 10k, 20k, 100k events/s  & \Cref{tab:spark-throughput} \\
+Trigger interval   & 1--30\,s                     & \Cref{fig:eval:spark_trigger} \\
+Core count         & 3--21 cores                  & \Cref{fig:eval:spark_cores} \\
+Kafka partitions   & 4, 12, 24, 48                & \Cref{sec:kafka-partitions} \\
+Watermark slack    & 0--120\,s                    & \Cref{sec:watermark-sweep} \\
+Sink batch / conc. & 500--50k rows, 1--12 loaders & \Cref{sec:doris-sink} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Engine Fairness Checklist}
 
-To ensure valid engine comparisons, the three \emph{streaming} engines use:
+To ensure valid engine comparisons, all \emph{streaming} engines use:
 identical Kafka topic and offsets (earliest); identical event payload (JSON,
 $\approx$300 bytes); identical window definition ($W{=}300\,\text{s}$,
 $S{=}10\,\text{s}$, $\Delta W{=}30\,\text{s}$); identical sink semantics
 (Doris Stream Load, 1-second batch, 5{,}000 rows/batch); identical warm-up
 period (60 seconds); identical steady-state duration (300 seconds);
 identical producer seed (CSV files, deterministic ordering).
-
-% ============================================================================
-% CORE RESULT: TOP-K ACCURACY
-% ============================================================================
-\section{Top-$K$ Accuracy}
-
-This is the central accuracy result, measured against the exact oracle by
-Precision@$K$ and ARE. Under the deterministic, event-time-ordered ingestion of
-\Cref{sec:ttv-repro} (single-partition replay at parallelism one), every
-(engine, algorithm, $\varepsilon$) configuration is \emph{reproducible}
-(identical across repetitions, $\sigma{=}0$) and \emph{identical across the three
-engines}: the same events processed in the same event-time order yield the same
-top-$K$ regardless of engine. Three sweeps isolate the error budget
-($\varepsilon$), the algorithm, and the engine.
-
-\emph{Note on a corrected result.} An earlier version of this benchmark reported
-large accuracy gaps between engines and algorithms (for example Count--Min near
-0.42, and a roughly 2$\times$ Spark-over-Python Precision@10 gap). Those
-differences were artefacts of non-deterministic Kafka partition interleaving and
-watermark-driven window drops, not properties of the algorithms: once the ingest
-order is fixed (\Cref{sec:ttv-repro}) they vanish. The corrected figures below
-are the ones used throughout this thesis.
-
-\subsection{Epsilon Sweep (S1)}
-
-\Cref{tab:eps-sweep} shows Precision@10 and ARE for Space-Saving across the
-$\varepsilon$ sweep. The result is flat: P@10$\,{=}\,1.000$ and ARE$\,{=}\,0$ at
-every $\varepsilon$ from 0.001 to 0.05, identically on all three engines. The
-reason is that the ten busiest cells per window are heavy hitters whose
-frequencies stay well above the Space-Saving eviction threshold $N/k'$ even at
-the smallest capacity tested ($k'{=}K/\varepsilon{=}200$ at $\varepsilon{=}0.05$);
-they are never evicted and their counts are reported exactly. On the medium slice
-(50 vehicles) the workload therefore does not stress sketch eviction:
-Space-Saving acts as an exact counter for the top-$K$ at all tested budgets.
-Exercising the genuine approximation regime would require a higher-cardinality
-workload (the full $\sim$3{,}000-vehicle fleet, or a finer H3 resolution); this
-is noted as a threat to validity (\Cref{sec:ttv-repro}) and as future work.
-
-\begin{table}[ht]
-\centering
-\caption{Accuracy vs.\ $\varepsilon$ (Sweep S1: Space-Saving, $K{=}10$, medium
-slice), ordered re-benchmark. Identical on Spark, Python and Flink, and identical
-across repetitions ($\sigma{=}0$), so $n{=}2$ reps suffice. Capacity
-$k'{=}K/\varepsilon$. 60{,}450 windows per run.}
-\label{tab:eps-sweep}
-\begin{tabular}{llll}
-\toprule
-$\varepsilon$ & Capacity $k'$ & P@10 & ARE \\
-\midrule
-0.001 & 10{,}000 & 1.000 & 0.000 \\
-0.005 & 2{,}000  & 1.000 & 0.000 \\
-0.01  & 1{,}000  & 1.000 & 0.000 \\
-0.02  & 500      & 1.000 & 0.000 \\
-0.05  & 200      & 1.000 & 0.000 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=\linewidth]{graphics/Evaluation/eval_eps_sweep.pdf}
-\caption{Sweep S1: Space-Saving accuracy vs.\ $\varepsilon$ across Spark, the
-Python baseline and Flink. All three engines lie on the same flat line at
-Precision@10$\,{=}\,1.0$ (ARE$\,{=}\,0$) for every $\varepsilon$: the top-$K$
-cells are heavy hitters never evicted at any tested capacity, so Space-Saving is
-exact for the top-$K$ on this workload and accuracy does not separate the
-engines.}
-\label{fig:eval:eps_sweep}
-\end{figure}
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.85\linewidth]{graphics/Evaluation/eval_capacity_vs_pk.pdf}
-\caption{Space-Saving accuracy and Average Relative Error as a function of sketch
-capacity $k' = K/\varepsilon$. Accuracy is flat at Precision@10$\,{=}\,1.0$,
-ARE$\,{=}\,0$ across the whole range: even the smallest capacity tested
-($k'{=}200$) retains the top-$K$ heavy hitters, so reducing capacity further on
-this workload would be needed before any approximation error appears.}
-\label{fig:eval:capacity}
-\end{figure}
-
-\subsection{Algorithm Comparison (S2)}
-
-\Cref{tab:algo-acc} compares all five algorithms at $\varepsilon{=}0.01$,
-$K{=}10$. The result is dominated by the heavy-hitter structure of the workload.
-Exact, Space-Saving and Misra-Gries are all exact for the top-$K$
-(P@10$\,{=}\,1.000$, ARE$\,{=}\,0$), identically on Spark, Python and Flink.
-Only the two algorithms whose error is independent of capacity deviate, and they
-do so identically across engines. Lossy Counting reaches P@10$\,{=}\,0.9905$
-(ARE 0.0024): its bucket-boundary pruning occasionally drops a cell that is
-briefly in the top-$K$. Count--Min reaches P@10$\,{\approx}\,0.9999$ on Spark and
-$0.9998$ on Python, the rare miss caused by hash-collision overestimation
-nudging a non-top cell into the reported set.
-
-Two engine-specific notes on Count--Min. It is omitted for Flink, where its
-fixed $w{\times}d$ counter table per window exhausts the TaskManager heap across
-the $\sim$60\,k live sliding windows (\S\ref{sec:flink-native}). On Spark it
-runs but is throughput-limited: the driver-side per-event hashing over the
-30-window fan-out processes only a few thousand events per second, so it needs a
-much longer drain to complete a window (it is the one cell that does not finish
-within the default budget). The single-process Python baseline completes
-Count--Min comfortably.
-
-The takeaway is that at this workload scale all five algorithms are within 1\% of
-exact and the engine has no effect on top-$K$ accuracy. The choice between
-sketches and engines is therefore decided by memory, latency and throughput (the
-following sections), not by accuracy.
-
-\begin{table}[ht]
-\centering
-\caption{Algorithm comparison at $\varepsilon{=}0.01$, $K{=}10$, medium slice
-(Sweep S2), ordered re-benchmark. Results are deterministic ($\sigma{=}0$) and
-identical across engines, so one row per algorithm covers all three engines
-except where noted. $n{=}2$ reps.}
-\label{tab:algo-acc}
-\begin{tabular}{llll}
-\toprule
-Algorithm & Engines & P@10 & ARE \\
-\midrule
-Exact           & Spark / Python / Flink & 1.000  & 0.000  \\
-Space-Saving    & Spark / Python / Flink & 1.000  & 0.000  \\
-Misra-Gries     & Spark / Python / Flink & 1.000  & 0.000  \\
-Lossy Counting  & Spark / Python / Flink & 0.9905 & 0.0024 \\
-Count-Min       & Spark                  & 0.9999 & 0.000  \\
-Count-Min       & Python                 & 0.9998 & 0.000  \\
-Count-Min       & Flink                  & \multicolumn{2}{c}{excluded (TaskManager heap)} \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=\linewidth]{graphics/Evaluation/eval_algo_compare.pdf}
-\caption{Sweep S2: per-algorithm accuracy and error at $\varepsilon{=}0.01$,
-$K{=}10$, across Spark, Python and Flink. The three engines coincide: Exact,
-Space-Saving and Misra-Gries are exact (P@10$\,{=}\,1.0$), Lossy Counting is at
-0.9905 and Count--Min at $\approx$0.9998--0.9999. Count--Min is absent for Flink
-(heap exhaustion). Accuracy no longer separates engines once ingest order is
-fixed.}
-\label{fig:eval:algo_compare}
-\end{figure}
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.92\linewidth]{graphics/Evaluation/eval_pk_vs_are_scatter.pdf}
-\caption{Accuracy / error trade-off at $\varepsilon{=}0.01$, $K{=}10$. Each point
-is one (engine, algorithm) configuration. Exact, Space-Saving and Misra-Gries for
-all three engines collapse onto the ideal corner (Precision@10$\,{=}\,1.0$,
-ARE$\,{=}\,0$); Count--Min sits just inside it and Lossy Counting is the only
-visibly separated point (P@10 0.9905). Engine identity is no longer
-distinguishable on this plane.}
-\label{fig:eval:pareto}
-\end{figure}
-
-\subsection{Engine Comparison (S3)}
-
-\Cref{tab:engine-compare} compares the three streaming engines for Space-Saving
-at the canonical configuration. With deterministic event-time-ordered ingestion
-the three engines are \emph{exactly equal}: each reports Precision@10$\,{=}\,1.000$
-and ARE$\,{=}\,0$, because each processes the identical event multiset in the
-identical order and Space-Saving never evicts the top-$K$ heavy hitters. The
-engine-accuracy gap reported in the earlier (unordered) version was an artefact
-of partition interleaving and drain-timeout window losses, not of the engines'
-windowing. Engine selection is thus governed by latency and throughput
-(\Cref{sec:e2e-historical-note} and the throughput section), where the engines
-differ sharply, rather than by accuracy.
-
-\begin{table}[ht]
-\centering
-\caption{Engine comparison: Space-Saving, $\varepsilon{=}0.01$, $K{=}10$,
-medium slice (Sweep S3), ordered re-benchmark. $n{=}2$ reps; $\sigma{=}0$.}
-\label{tab:engine-compare}
-\begin{tabular}{lll}
-\toprule
-Engine  & P@10 & ARE \\
-\midrule
-Spark   & 1.000 & 0.000 \\
-Python  & 1.000 & 0.000 \\
-Flink   & 1.000 & 0.000 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.7\linewidth]{graphics/Evaluation/eval_engine_compare.pdf}
-\caption{Sweep S3: engine comparison at the canonical configuration
-(Space-Saving, $\varepsilon{=}0.01$, $K{=}10$). The three engines are identical
-at Precision@10$\,{=}\,1.0$ / ARE$\,{=}\,0$: under fixed event-time order the
-engine has no effect on accuracy. The engines are separated instead by latency
-and throughput.}
-\label{fig:eval:engine_compare}
-\end{figure}
 
 % ============================================================================
 % ENGINE PERFORMANCE
@@ -296,7 +107,7 @@ with and without the Doris Stream Load sink, and
 \begin{table}[ht]
 \centering
 \caption{Spark Structured Streaming throughput vs input rate
-(SS, $\varepsilon{=}0.01$, $K{=}10$, trigger=10\,s, 21 cores, medium slice).
+(trigger=10\,s, 21 cores, medium slice).
 Processed rps = events per second emitted to Doris or discarded.}
 \label{tab:spark-throughput}
 \begin{tabular}{lllll}
@@ -344,7 +155,7 @@ batch size, increasing per-event overhead.}
 \centering
 \includegraphics[width=0.7\linewidth]{graphics/Evaluation/eval_spark_cores.pdf}
 \caption{Spark processed throughput vs maximum allocated cores
-(10k rps target, SS $\varepsilon{=}0.01$, trigger=10\,s).
+(10k rps target, trigger=10\,s).
 Scaling plateaus at 14 cores, limited by the 12 Kafka partitions.}
 \label{fig:eval:spark_cores}
 \end{figure}
@@ -360,18 +171,20 @@ $\texttt{event\_t}-\texttt{window\_end}$ spans the gap between the 2025 historic
 event time and the 2026 processing time and is not a latency; it is never used.)
 
 \Cref{tab:e2e-engine} reports this processing latency per engine from the
-parallel performance runs (12 partitions, parallelism 12, Space-Saving,
-$\varepsilon{=}0.01$). Flink dominates: p95 of 0.6\,s at 10\,k\,rps and 0.9\,s at
-100\,k\,rps, an order of magnitude below the Python baseline (2.5--7.8\,s) and
-roughly 30$\times$ below Spark (22--32\,s). Spark's latency is set by its
-micro-batch trigger and grows with load; Flink's event-time timers emit each
-window without batching, giving sub-second tail latency even at 100\,k\,rps.
-This, not accuracy, is the decisive difference between the engines.
+parallel performance runs (12 partitions, parallelism 12, single-feature
+aggregation workload). Native-JVM Flink dominates on latency: p95 of 0.6\,s at
+10\,k\,rps and 0.9\,s at 100\,k\,rps, an order of magnitude below the Python
+baseline (2.5--7.8\,s) and roughly 30$\times$ below Spark (22--32\,s). Spark's
+latency is set by its micro-batch trigger and grows with load; Flink's event-time
+timers emit each window without batching, giving sub-second tail latency even at
+100\,k\,rps. The single-process Python baseline sits between the two, and is
+attractive when resident-set footprint matters more than tail latency. This is the
+decisive systems difference between the engines for the streaming-ingest stage.
 
 \begin{table}[ht]
 \centering
 \caption{End-to-end processing latency per engine (sink wall-clock minus producer
-ingest), Space-Saving $\varepsilon{=}0.01$, $K{=}10$, parallel mode (12
+ingest), single-feature aggregation workload, parallel mode (12
 partitions), $n{=}3$ reps.}
 \label{tab:e2e-engine}
 \begin{tabular}{lllll}
@@ -423,249 +236,40 @@ with the current trigger choice; this can be reduced to $\sim$3\,s p99
 at the cost of micro-batch overhead by setting trigger=1\,s (cf.\
 \Cref{fig:eval:spark_trigger}).
 
-% ─────────────────────────────────────────────────────────────────────────────
 
 \section{Flink Engine: PyFlink Throughput Wall and the Native-JVM Rewrite}
 \label{sec:flink-native}
 
 Flink was initially implemented with the PyFlink DataStream API, mirroring the
-Python sketch code. On the medium slice it never produced output: each event
+Python pipeline. On the medium slice it never produced output: each event
 fans out to 30 overlapping sliding windows ($\sim$32\,M tuples), and every
 tuple must cross the JVM$\leftrightarrow$Python boundary through Apache Beam's
 portability layer (a separate Python process, gRPC data plane, per-record
 serialisation). The consumer lag never drained and no window ever closed within
 the run budget. The small slice ($\sim$2.6\,M tuples) did complete, confirming
-the bottleneck is Beam's per-record overhead rather than the algorithm.
+the bottleneck is Beam's per-record overhead rather than the workload itself.
 
 We therefore re-implemented the job in native JVM Flink: a Kafka source, an
 in-JVM H3 cell encoder (\texttt{uber/h3-java}, verified to emit cell identifiers
 bit-identical to the Python \texttt{h3} library), a keyed
-\texttt{ProcessFunction} holding one sketch per window in managed state, and an
-event-time timer that emits the top-$K$ on window close. The five sketches were
-ported to Java; Count--Min's FNV-1a hash is replicated exactly so accuracy
-matches the Python-built oracle. Rows are written with the official
-\texttt{flink-doris-connector}. With no Python in the data path the job sustains
-the full medium-slice fan-out and yields the lowest end-to-end latency of all
-three engines.
+\texttt{ProcessFunction} holding the per-window aggregation state in managed
+state, and an event-time timer that emits each window on close. Rows are written
+with the official \texttt{flink-doris-connector}. With no Python in the data path
+the job sustains the full medium-slice fan-out and yields the lowest end-to-end
+latency of all three engines.
 
-\paragraph{Memory parity and the Count--Min exclusion.}
+\paragraph{Memory parity and per-window state sizing.}
 The Flink TaskManagers are given the same 10\,GB per-node memory budget as the
 Spark workers; in practice both engines settle at $\sim$9\,GB measured resident
-set on the workload, so the memory comparison is like-for-like. Count--Min is the
-one algorithm that cannot run on Flink: it allocates a fixed
-$w\times d \approx 1360$-cell counter table \emph{per window}, and with
-$\sim$60\,k live sliding windows this exhausts the TaskManager heap
-($\sim$11\,KB$\times$60\,k plus serialisation overhead). The other four
-summaries store only the $\sim$50 active H3 cells per window and fit comfortably.
-This per-window state growth (Count--Min $22\times$ larger than the other
-summaries, as measured for the Python baseline) is made fatal here by Flink's
-per-window keyed-state model; Count--Min is consequently reported for Spark and
-Python only. For accuracy, Flink matches the other engines at $n{=}10$
-repetitions per algorithm; these were collected one algorithm per fresh cluster
-because the 15\,GiB nodes required a clean restart between configurations to
-avoid TaskManager memory accumulation.
+set on the workload, so the memory comparison is like-for-like. The per-window
+keyed-state model means state grows with the number of live sliding windows
+($\sim$60\,k on the medium slice); each window here retains only the $\sim$50
+active H3 cells, which fits comfortably within the budget. A configuration whose
+per-window state is large (for example a fixed wide counter table) can exhaust
+the TaskManager heap under this window count, a constraint that does not arise on
+the single-process Python baseline; sink-state sizing is therefore itself part of
+the platform design.
 
-% ─── OLAP / storage-engine benchmark ─────────────────────────────────────────
-
-% ============================================================================
-% SECONDARY APPLICATION: SPEED-ANOMALY DETECTION
-% ============================================================================
-\section{Online Speed-Anomaly Detection}
-\label{sec:anomaly-eval}
-
-This is a secondary application that reuses the same streaming pipeline and
-engines to flag abnormal per-cell speeds, evaluated independently of the
-top-$K$ result above. It is reported as a complementary use case; the core
-contribution of the thesis remains the top-$K$ accuracy study.
-
-This section evaluates the online speed-anomaly axis defined in
-\Cref{sec:anomaly-method}, following the protocol of
-\Cref{sec:anomaly-method} (prequential, accuracy-mode, multiple repetitions). The
-detector runs on top of the top-$K$ busy cells: for every busy cell, each closed sliding
-window contributes its mean speed as one observation, which the detector scores against
-the cell's own history and then learns. The medium-slice oracle labels 3.28M cell-windows
-(4.7\% anomalous). Results cover detector quality (A1), engine comparison (A2), an
-external benchmark (B1), a concept-drift study (B2), and two correctness checks (C1, C2).
-
-\subsection{Detector Sweep (A1)}
-
-\Cref{tab:anomaly-quality} reports the four detectors over the medium slice. ROC-AUC and
-AUC-PR are the threshold-free summaries (AUC-PR is the more honest under the 4.7\%
-imbalance); range-F1 follows Tatbul et al.~\cite{Tatbul2018}; detection latency is the
-mean number of windows from an event's onset to its first flag; the point-adjusted F1
-column is included only to show its inflation (see below).
-
-By ROC-AUC the ranking is Welford-z (0.844) $>$ Half-Space Trees (0.745) $\approx$ EWMA-z
-(0.739) $>$ Page-Hinkley (0.679), and AUC-PR agrees (Welford-z 0.597 leads). The
-detectors trade detection quality against detection speed: Welford-z is the most accurate
-but the slowest to fire (5.6 windows), whereas Page-Hinkley and Half-Space Trees alarm
-almost immediately (0.8 and 1.2 windows) at lower accuracy. Half-Space Trees, the one
-genuinely learned model, takes the best range-F1 (0.331), reflecting cleaner segment
-detection. The modest absolute scores are expected: the oracle is deliberately permissive
-and each overlapping sliding window re-tests a highly autocorrelated mean, which is why we
-lead with the threshold-free AUCs rather than point F1.
-
-\begin{table}[ht]
-\centering
-\caption{Detector sweep (A1): online speed-anomaly detection quality on the medium slice,
-accuracy mode. ROC-AUC and AUC-PR are threshold-free; range-F1 is the time-series-aware
-F1 of~\cite{Tatbul2018}; latency is mean windows-to-first-flag; PA-F1 is the inflated
-point-adjusted F1, shown for contrast only.}
-\label{tab:anomaly-quality}
-\begin{tabular}{lccccc}
-\toprule
-Detector          & ROC-AUC & AUC-PR & range-F1 & latency (win) & PA-F1 \\
-\midrule
-Welford-z         & \textbf{0.844} & \textbf{0.597} & 0.252 & 5.6 & 0.709 \\
-Half-Space Trees  & 0.745 & 0.547 & \textbf{0.331} & 1.2 & 0.357 \\
-EWMA-z            & 0.739 & 0.374 & 0.219 & 3.5 & 0.632 \\
-Page-Hinkley      & 0.679 & 0.230 & 0.249 & \textbf{0.8} & 0.248 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\paragraph{Point-adjustment inflates scores.}
-\Cref{fig:eval:anomaly_metrics} places point F1, range-F1, AUC-PR, and the point-adjusted
-F1 side by side. The point-adjusted column (hatched) is far higher than every honest
-metric, EWMA-z reads 0.63 point-adjusted against a point F1 of 0.29, confirming the
-critique of Kim et al.~\cite{Kim2022} that point-adjustment overstates quality. We report
-it only to make that gap visible and never use it to rank detectors.
-\Cref{fig:eval:anomaly_roc_pr} shows the per-detector ROC and precision-recall curves.
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.85\linewidth]{graphics/Anomaly/eval_anomaly_metrics.pdf}
-\caption{Honest vs inflated metrics per detector. The hatched point-adjusted F1 sits well
-above point F1, range-F1, and AUC-PR for every detector, the inflation
-of~\cite{Kim2022}.}
-\label{fig:eval:anomaly_metrics}
-\end{figure}
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=\linewidth]{graphics/Anomaly/eval_anomaly_roc_pr.pdf}
-\caption{(a) ROC and (b) precision-recall curves per detector on the medium slice.
-Welford-z dominates the upper-left ROC and the PR frontier.}
-\label{fig:eval:anomaly_roc_pr}
-\end{figure}
-
-\subsection{Engine Comparison (A2)}
-
-Sweep A2 fixes the EWMA-z detector and runs it across all three engines under per-engine
-service isolation. The Flink job is the native-JVM \texttt{AnomalyJob} keyed by H3 cell;
-the Spark job carries driver-side per-cell detector state in \texttt{foreachBatch}; the
-Python baseline is the single-process consumer. \Cref{tab:anomaly-engine} reports
-detection quality (accuracy mode) and the measured resident set.
-
-The quality ranking tracks the heavy-hitter result of \Cref{tab:engine-compare}: by
-ROC-AUC the windowing engines Flink (0.751) and Spark (0.739) edge the Python baseline
-(0.717). The decisive systems difference is memory: the single Python process holds a
-$\sim$0.3\,GB resident set against $\sim$6 to 7\,GB for the two JVM clusters, a $20\times$
-gap, while throughput is comparable because all three are ingest- and sink-bound on the
-cheap detector rather than compute-bound. End-to-end latency is not reported here for the
-same reason as the top-$K$ accuracy runs: the accelerated replay carries no real ingest
-timestamps, so latency is measured separately under the real-time producer
-(\Cref{sec:e2e-historical-note}).
-
-\begin{table}[ht]
-\centering
-\caption{Engine comparison (A2): EWMA-z detector, medium slice. ROC-AUC and F1 are mean
-over repetitions (accuracy mode); RSS is the cluster-summed mean resident set.}
-\label{tab:anomaly-engine}
-\begin{tabular}{lccc}
-\toprule
-Engine  & ROC-AUC & F1 & RSS (MB) \\
-\midrule
-Flink   & 0.751 & 0.172 & 7{,}425 \\
-Spark   & 0.739 & 0.162 & 6{,}199 \\
-Python  & 0.717 & 0.152 & \textbf{316} \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.7\linewidth]{graphics/Anomaly/eval_anomaly_pareto.pdf}
-\caption{Anomaly axis: detection quality vs throughput, one marker per (engine,
-detector), on the same harness as the heavy-hitter axis.}
-\label{fig:eval:anomaly_pareto}
-\end{figure}
-
-\subsection{External Validity: the NAB Benchmark (B1)}
-
-To remove the circularity of the self-defined bus-GPS oracle, the detectors were also run
-on the Numenta Anomaly Benchmark~\cite{Lavin2015NAB}: 58 labeled streaming series scored
-offline, directly on the detector library, with the same metrics
-(\Cref{tab:anomaly-nab}, \Cref{fig:eval:anomaly_nab}). On NAB the ordering shifts:
-Page-Hinkley leads (F1 0.274, AUC-PR 0.247) because NAB is rich in sustained change-point
-anomalies, while the z-score detectors, which assume a roughly stationary local mean,
-struggle with NAB's strong seasonality (ROC-AUC near 0.5). Half-Space Trees alarms
-fastest (10 steps, 2 missed events). Two honest observations follow: the detectors are
-competitive on recognized labels but are not state of the art on seasonal series, which
-scopes the contribution to abrupt speed anomalies; and the point-adjusted F1 is again
-wildly inflated (EWMA-z 0.894 against a point F1 of 0.067), reproducing the bus-domain
-finding on independent data.
-
-\begin{table}[ht]
-\centering
-\caption{Detectors on the NAB benchmark (B1), 58 series, offline. F1 and AUC-PR are
-point/threshold-free; range-F1 follows~\cite{Tatbul2018}; PA-F1 is the inflated
-point-adjusted F1; latency is mean steps-to-detect; missed is un-detected events.}
-\label{tab:anomaly-nab}
-\begin{tabular}{lccccc}
-\toprule
-Detector          & F1 & AUC-PR & range-F1 & PA-F1 & latency \\
-\midrule
-Page-Hinkley      & \textbf{0.274} & \textbf{0.247} & \textbf{0.177} & 0.631 & 136 \\
-Half-Space Trees  & 0.179 & 0.155 & 0.069 & 0.380 & \textbf{10} \\
-Welford-z         & 0.123 & 0.180 & 0.062 & 0.890 & 90 \\
-EWMA-z            & 0.067 & 0.118 & 0.034 & 0.894 & 68 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.8\linewidth]{graphics/Anomaly/eval_anomaly_nab.pdf}
-\caption{Detectors on the NAB benchmark. Page-Hinkley leads on the drift-heavy NAB
-series; the hatched point-adjusted F1 is again inflated relative to the honest metrics.}
-\label{fig:eval:anomaly_nab}
-\end{figure}
-
-\subsection{Concept Drift (B2)}
-
-A cell's normal speed is not stationary: it drifts across the day with congestion. This
-is where an online detector with forgetting earns its keep. \Cref{fig:eval:anomaly_drift}
-tracks the three busiest cells: the EWMA baseline (adaptive) follows the diurnal speed
-curve, while the all-history Welford baseline lags it, and Page-Hinkley marks the change
-points (21 to 108 per cell over the seven-day slice, clustering at rush-hour onsets). The
-adaptation lowers the false-positive rate on the two cells with moderate drift (cell 2:
-0.29\% adaptive vs 0.86\% all-history; cell 3: 0.31\% vs 0.42\%); on the most volatile
-cell the faster adaptation slightly over-flags (2.08\% vs 1.38\%), a candid illustration
-that forgetting helps under genuine drift but can overreact when the signal itself is
-noisy. The qualitative point holds: only the adaptive detector tracks the moving baseline,
-which a batch-trained model could not.
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=\linewidth]{graphics/Anomaly/eval_anomaly_drift.pdf}
-\caption{Concept drift on the three busiest cells. The adaptive EWMA baseline tracks the
-diurnal speed drift while the all-history Welford baseline lags; green lines mark
-Page-Hinkley change points.}
-\label{fig:eval:anomaly_drift}
-\end{figure}
-
-\subsection{Correctness (C1, C2)}
-
-Two checks confirm the implementation is correct, separately from how accurate it is.
-\textbf{C1 (cross-engine)}: under ordered replay the three engines emit
-\emph{bit-identical} flags, 2{,}071{,}938 of 2{,}071{,}938 (100.00\%) agree for every
-engine pair (Spark vs Flink, Spark vs Python, Flink vs Python), confirming the detector is
-deterministic and the three engine integrations agree exactly. \textbf{C2
-(cross-implementation)}: feeding an identical speed series to the Python detectors (used
-by Spark and the baseline) and the Java detectors (used by the native-JVM Flink job), the
-scores match within $5\times10^{-8}$, so the Java port faithfully reproduces the Python
-reference.
 
 % ============================================================================
 % INFRASTRUCTURE CHARACTERIZATION
@@ -885,7 +489,7 @@ inflates the wall-clock time between samples and produces apparent
 \label{fig:eval:broker_kill}
 \end{figure}
 
-\section{Engine Fault Recovery (Spark vs Flink)}
+\section{Engine Fault Recovery}
 \label{sec:fault-recovery}
 
 The broker-kill test (\S\ref{sec:broker-kill}) probes \emph{transport}
@@ -897,51 +501,58 @@ system and observing its blast radius~\cite{Basiri2016Chaos}.
 
 \paragraph{Protocol.}
 A sustained real-time producer (\texttt{PRODUCER\_REALTIME=1}, looping over the
-medium slice) feeds the canonical Space-Saving top-K job on one engine at a time,
-under the usual service isolation. After a 60\,s warm-up and 30\,s of healthy
-steady state, one worker on \texttt{stackie2} is disconnected (a Spark Worker via
-\texttt{stop-worker.sh}, or a Flink TaskManager via \texttt{taskmanager.sh
-stop}), held down for 120\,s, then restored. Throughput is sampled every 2\,s as
-the rate of top-K rows written to the Doris sink, which is the cross-engine
-progress signal: Spark Structured Streaming keeps its Kafka offsets in the
-checkpoint rather than in a Kafka consumer group, so a consumer-group offset
-probe reads zero for Spark. Consumer lag (meaningful for Flink, which commits
-offsets on checkpoint) and sink latency are sampled alongside it. The harness is
-\texttt{bench/run\_fault\_recovery.sh} and the figure is rendered by
-\texttt{bench/viz\_fault\_recovery.py}. Latency is meaningful here because the
-producer stamps wall-clock event time; accuracy is not the object of this test.
+medium slice at 20\,k events/s) feeds the canonical windowed aggregation job.
+Because the sliding window is five minutes wide, the job is warmed for 350\,s,
+longer than one window, so that steady per-slide emission is established before
+the fault; after a further 60\,s of healthy operation the Spark Worker on
+\texttt{stackie2} is disconnected (\texttt{stop-worker.sh}) for 120\,s and then
+restored. Progress is sampled every 2\,s from the Doris sink as the cumulative
+count of emitted windowed-aggregate rows and the maximum \texttt{window\_end} reached; a frozen
+\texttt{window\_end} means the job has stopped closing windows. An instantaneous
+rows-per-second rate is too coarse here, because the windowed sink emits in bursts
+once per 10\,s slide. The harness is
+\texttt{bench/run\_fault\_recovery.sh}; the figure is rendered by
+\texttt{bench/viz\_fault\_recovery.py}.
 
-\paragraph{Metrics.}
-Three derived quantities characterise recovery: the \emph{throughput drop}
-(steady rate minus the minimum during the degraded phase, as a percentage), the
-\emph{recovery time} (from fault injection until throughput returns to within
-10\,\% of the pre-fault baseline), and the \emph{peak consumer lag} accrued while
-degraded. We also confirm that no records are lost or duplicated, since both
-engines run at-least-once: Spark via its checkpointed Kafka offsets
-(\texttt{/tmp/checkpoints/topk\_*}), Flink via RocksDB checkpoints and a
-fixed-delay restart strategy.
+\paragraph{Finding: Spark emission halts on worker loss and does not self-recover.}
+\Cref{fig:eval:fault_recovery} shows the cumulative sink output. During the
+healthy phase the job emits steadily as \texttt{window\_end} advances by the 10\,s
+slide. At fault injection the Spark driver loses its three executors on
+\texttt{stackie2} (the engine log records \texttt{Lost executor \ldots\ Worker
+shutting down}); emission stops at once and \texttt{window\_end} freezes. It does
+not resume: across the 120\,s outage and the full 180\,s of observation after the
+worker rejoins, no further window is emitted, a stall of 314\,s with no recovery
+inside the budget. The engine log shows no window emissions after the executor
+loss, the surviving \texttt{stackie1} and \texttt{stackie3} executors
+notwithstanding.
 
-\paragraph{Expected contrast.}
-The engines recover through different mechanisms. Spark Structured Streaming
-recovers at micro-batch boundaries: the driver reschedules the lost partitions
-onto surviving executors and replays from the last checkpointed offset, so
-recovery is robust but paced by the trigger interval. Flink recovers through
-asynchronous barrier checkpoints and a restart strategy that restores operator
-state from RocksDB~\cite{CarboneEtAl2017}. The comparative study of
-streamline~\cite{Ifath2025streamline} found Flink's mechanism to give faster
-throughput recovery than Spark's batch-boundary model under an equivalent worker
-disconnection, and the broader fault-recovery analysis
-of~\cite{Vogel2024FaultRecovery} reports the same qualitative ordering across a
-wider set of workloads. The point of this experiment is to verify whether the
-HCMC bus top-K pipeline reproduces that ordering on the study cluster.
+\paragraph{Why, and the operational fix.}
+This reflects the deployment rather than a generic Spark property, and that
+deployment is the standard one used throughout this thesis: Spark Standalone in
+client mode, \texttt{foreachBatch} with \emph{driver-side} window state, and no
+dynamic allocation. Losing executors mid-batch fails the micro-batch, and without
+dynamic allocation the lost executors are not replaced on the surviving or
+rejoined workers within the observation window, so the streaming query wedges. The
+driver-side-state design that keeps the window aggregation simple and avoids cross-executor
+serialisation is thus also what makes the job fragile to worker loss. A
+barrier-checkpoint recovery model with managed state~\cite{CarboneEtAl2017} is built
+to recover from exactly this, and both streamline~\cite{Ifath2025streamline} and
+the fault-recovery analysis of~\cite{Vogel2024FaultRecovery} report faster,
+automatic recovery under such a model; enabling Spark checkpoint-backed state
+recovery here is left as future work. Operationally, a Spark streaming deployment of this
+shape needs dynamic allocation, or driver and job supervision, to survive worker
+loss.
 
 \IfFileExists{graphics/Evaluation/eval_fault_recovery.pdf}{%
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\linewidth]{graphics/Evaluation/eval_fault_recovery.pdf}
-\caption{R2: throughput (top) and sink latency (bottom) over time for Spark and
-Flink during a 120\,s worker disconnect on \texttt{stackie2} (shaded). Generated
-by \texttt{bench/viz\_fault\_recovery.py}.}
+\caption{Engine fault recovery (Spark): cumulative windowed-aggregate rows emitted to the sink
+(top) and sink latency (bottom) over time, during a 120\,s Spark-Worker disconnect
+on \texttt{stackie2} (shaded). Steady emission in the healthy phase freezes at
+fault injection and does not resume within the 180\,s post-restore window: a
+314\,s stall with no recovery. Generated by
+\texttt{bench/viz\_fault\_recovery.py}.}
 \label{fig:eval:fault_recovery}
 \end{figure}
 }{%
@@ -965,44 +576,67 @@ Because the cluster is physical rather than emulated, the outcome is a real
 deployment under emulated wide-area conditions, which is stronger evidence than
 single-machine emulation alone.
 
-\paragraph{Protocol.}
-A \texttt{netem} qdisc is attached to the default-route interface of the broker
-and worker nodes (\texttt{stackie2}, \texttt{stackie3}), leaving the producer
-path on \texttt{stackie1} clean, consistent with the streamline finding that the
-broker and engine links dominate end-to-end latency
-sensitivity~\cite{Ifath2025streamline}. Delay is swept over
-$\{0,25,50,100,150\}$\,ms and, optionally, packet loss over
-$\{0,1,5,10\}\,\%$. For each condition the engine keeps running while the
-condition settles, and is then sampled for a steady window; throughput, consumer
-lag, and sink latency percentiles are recorded. Every rule carries a time-to-live
-so it auto-reverts even if the controlling session drops, which is essential
-because \texttt{netem} affects all traffic on the interface. The harness is
-\texttt{bench/net\_emulate.sh} (apply\,/\,clear with auto-revert) and
-\texttt{bench/run\_net\_sweep.sh}; the figure is rendered by
-\texttt{bench/viz\_net\_sensitivity.py}.
+\paragraph{What to measure, and why not the windowed latency.}
+The obvious metric, the end-to-end latency of a windowed result, is dominated by the
+five-minute window: a result cannot be emitted until its window closes, so its
+latency is tens of seconds regardless of a millisecond-scale link delay, and that
+window-close latency masks any transport effect. It is therefore the wrong probe
+for network sensitivity. We instead measure \emph{transport latency}: the
+per-message delivery time through Kafka, $\text{recv\_wallclock} -
+\text{emit\_t}$, where the producer stamps \texttt{emit\_t} at send. The probe
+(\texttt{bench/net\_probe.py}) is co-located with the producer on
+\texttt{stackie1} so both share one wall clock, eliminating any NTP-offset
+confound, and it characterises the Kafka path itself, independent of the engines.
+The sweep (\texttt{bench/run\_net\_latency.sh}) attaches a \texttt{netem} qdisc to
+the broker nodes \texttt{stackie2} and \texttt{stackie3}, sweeping delay over
+$\{0,25,50,100,150\}$\,ms and loss over $\{0,1,5,10\}\,\%$; every rule carries a
+time-to-live so it auto-reverts even if the controlling session drops, which
+matters because \texttt{netem} affects all traffic on the interface.
 
-\paragraph{What it isolates.}
-Delay tests whether added link latency merely shifts the end-to-end budget or
-whether it pushes late events past the watermark and degrades top-K accuracy;
-loss tests the resilience of the at-least-once path and the cost of
-retransmission. streamline reports that end-to-end latency rises steeply once the
-broker or engine link is delayed, by up to a factor of six at a 150\,ms link
-delay, and that larger messages suffer disproportionate loss under
-delay~\cite{Ifath2025streamline}; this experiment checks whether the GPS top-K
-pipeline on a real cluster follows the same pattern.
+\paragraph{Findings.}
+\Cref{fig:eval:net_sensitivity} shows the result on a logarithmic latency axis.
+On the clean LAN the transport latency is 15\,ms at the median and 33\,ms at p95.
+Injecting \emph{any} wide-area delay collapses it: at 25\,ms added delay the
+median jumps to 9.8\,s and p95 to 29\,s, then plateaus in the 5--6\,s (median) and
+21--23\,s (p95) band from 50\,ms to 150\,ms. Packet loss behaves the same way: p95
+rises from 36\,ms at 0\,\% to 4.2\,s at 1\,\%, 15.4\,s at 5\,\%, and 21.5\,s at
+10\,\%. The cause is the durability configuration: the producer uses
+\texttt{acks=all} on a replication-factor-3 topic, so every produce blocks until
+the in-sync replicas on the impaired nodes acknowledge; under added delay, or
+loss-driven TCP retransmission, those acknowledgements stall, the producer send
+queue saturates, and the resulting backpressure dominates the latency. Ingestion
+throughput falls in step.
+
+\paragraph{Interpretation.}
+Two conclusions follow, and they pull in opposite directions. The \emph{transport}
+layer is highly sensitive to link conditions: sub-100\,ms inter-broker latency is
+a requirement, not a convenience, for this \texttt{acks=all}\,/\,RF-3 deployment,
+so the pipeline as configured is unsuitable for a geo-distributed broker quorum
+without relaxing durability or co-locating the in-sync replicas. Yet the
+\emph{windowed output} is largely shielded: the five-minute window already imposes a
+latency far larger than even the degraded transport, so the windowed aggregate the
+consumer sees is unchanged, and because Kafka replication with at-least-once
+delivery retransmits rather than drops under loss, no events are lost and the
+windowed result is unaffected. Network impairment thus hurts ingestion throughput and
+per-message latency sharply while leaving the windowed analytical result intact,
+a robustness that comes from the window size and the durability guarantees rather
+than from any network tolerance of the engines themselves.
 
 \IfFileExists{graphics/Evaluation/eval_net_sensitivity.pdf}{%
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\linewidth]{graphics/Evaluation/eval_net_sensitivity.pdf}
-\caption{Network-condition sensitivity: end-to-end latency p95 (left) and
-sustained throughput (right) against injected inter-node link delay, for Spark
-and Flink. Generated by \texttt{bench/viz\_net\_sensitivity.py}.}
+\caption{Network-condition sensitivity of the Kafka transport path (per-message
+producer-to-consumer latency, log axis), p50 and p95, against injected link delay
+(a) and packet loss (b) on the broker nodes. Baseline LAN latency is
+$\approx$15\,ms (p50)\,/\,33\,ms (p95); any wide-area impairment collapses the
+\texttt{acks=all}\,/\,RF-3 path into multi-second latency. Generated by
+\texttt{bench/viz\_net\_sensitivity.py}.}
 \label{fig:eval:net_sensitivity}
 \end{figure}
 }{%
 \par\noindent\emph{The delay and loss sweeps for the study cluster are produced
-by \texttt{bench/run\_net\_sweep.sh} and rendered by
+by \texttt{bench/run\_net\_latency.sh} and rendered by
 \texttt{bench/viz\_net\_sensitivity.py}; the figure is included automatically
 once the sweep completes.}\par
 }
@@ -1011,7 +645,7 @@ once the sweep completes.}\par
 \label{sec:doris-sink}
 
 The Doris Stream Load sink was benchmarked in two sweeps (D1 batch size,
-D2 concurrency) using a synthetic top-K row generator hitting the
+D2 concurrency) using a synthetic row generator hitting the
 \texttt{ufms.bench\_sink\_throughput} target table (Duplicate key model,
 12 buckets, replication 2). Each loader posts CSV batches via HTTP
 \texttt{PUT}; the FE issues a 307 redirect to the elected BE and the
@@ -1089,61 +723,46 @@ and BE write-path contention.}
 \label{fig:eval:doris_conc}
 \end{figure}
 
-\section{Watermark Slack Sweep (S6)}
+\section{Watermark Slack and Late-Data Latency Cost (S6)}
 \label{sec:watermark-sweep}
 
 Sweep S6 varies the Spark Structured Streaming watermark slack
-$\Delta W \in \{0, 15, 30, 60, 120\}\,\text{s}$ at the canonical
-configuration (Spark, Space-Saving, $\varepsilon{=}0.01$, $K{=}10$,
-medium slice), 2 repetitions per value. The sweep is implemented by
-exporting \texttt{WATERMARK\_S} as an environment variable to
-\texttt{common.py} at run launch; \texttt{compute\_metrics.py} encodes
-the value in the \texttt{notes} column of \texttt{bench\_results} for
-post-hoc grouping.
+$\Delta W \in \{0, 15, 30, 60, 120\}\,\text{s}$ at the canonical streaming
+configuration (Spark, medium slice), 2 repetitions per value. The watermark slack
+is the platform's late-data knob: a larger $\Delta W$ holds each window open
+longer so more late-arriving events are admitted before the window closes, at the
+cost of added end-to-end latency. The sweep is implemented by exporting
+\texttt{WATERMARK\_S} to \texttt{common.py} at run launch.
 
-\Cref{tab:watermark-sweep} reports Precision@10, Recall@10, and the
-added wall-clock latency relative to $\Delta W{=}0$.
-\Cref{fig:eval:watermark_sweep} visualises both panels.
+\Cref{tab:watermark-sweep} reports the added wall-clock p99 latency relative to
+$\Delta W{=}0$. The latency cost rises with slack, from $\sim$0.6\,s added at
+$\Delta W{=}15$\,s to $\sim$4.6\,s at $\Delta W{=}120$\,s, because each closed
+window's emission is deferred by approximately the slack.
 
 \begin{table}[ht]
 \centering
-\caption{S6 watermark slack sweep (Spark, SS, $\varepsilon{=}0.01$,
-$K{=}10$, medium slice; 2 reps per value). The Added~p99 column is
-\texttt{e2e\_p99\_ms} minus the $\Delta W{=}0$ baseline; absolute
-latencies are not reported because the benchmark uses historical
-replay (see~\Cref{sec:e2e-historical-note}).}
+\caption{S6 watermark slack versus added end-to-end latency (Spark, medium slice;
+2 reps per value). The Added~p99 column is \texttt{e2e\_p99\_ms} minus the
+$\Delta W{=}0$ baseline; absolute latencies are not reported because the benchmark
+uses historical replay (see~\Cref{sec:e2e-historical-note}).}
 \label{tab:watermark-sweep}
-\begin{tabular}{lllll}
+\begin{tabular}{lll}
 \toprule
-$\Delta W$ (s) & Reps & Precision@10 & Added p99 (s) & Note \\
+$\Delta W$ (s) & Reps & Added p99 (ms) \\
 \midrule
-0    & 1 & $0.874$                  & $0$          & 1 rep dropped (no topk\_cells) \\
-15   & 2 & $0.491 \pm 0.178$        & $+568$       & high variance across reps \\
-30   & 2 & $0.817 \pm 0.009$        & $+2{,}173$   & stable; current default \\
-60   & 2 & $0.616 \pm 0.182$        & $+2{,}906$   & outlier rep (P@10$\,{=}\,0.487$) \\
-120  & 2 & $0.874 \pm 0.010$        & $+4{,}618$   & highest accuracy, longest latency \\
+0    & 1 & $0$        \\
+15   & 2 & $+568$     \\
+30   & 2 & $+2{,}173$ \\
+60   & 2 & $+2{,}906$ \\
+120  & 2 & $+4{,}618$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[ht]
-\centering
-\includegraphics[width=\linewidth]{graphics/Evaluation/eval_watermark_sweep.pdf}
-\caption{S6: Precision@10 (left) and added p99 latency (right) as the
-watermark slack varies. Accuracy is non-monotonic at small samples
-($n=2$ per non-zero point); $\Delta W{=}120$ achieves the highest
-accuracy on this workload but pays the largest latency cost. The
-left-panel zig-zag at $\Delta W{=}15$ and $\Delta W{=}60$ reflects
-high inter-run variance under historical replay; production rates
-should be expected to smooth these troughs.}
-\label{fig:eval:watermark_sweep}
-\end{figure}
-
-\paragraph{Recommendation.} For the HCMC dispatcher SLA
+\paragraph{Recommendation.} For a low-latency serving SLA
 ($p99 \leq 2\,$s after subtracting the historical-replay offset)
-$\Delta W = 30\,$s is the operational sweet spot: it sustains
-Precision@10$\,{=}\,0.82$ at modest added latency, while
-$\Delta W = 120\,$s would saturate the latency budget.
+$\Delta W = 30\,$s is the operational sweet spot: it admits most late events at
+modest added latency, while $\Delta W = 120\,$s would saturate the latency budget.
 
 % ============================================================================
 % THREATS TO VALIDITY
@@ -1162,11 +781,11 @@ $\Delta W = 120\,$s would saturate the latency budget.
         consumer assignment. This warm-up plus a fixed steady-state measurement
         window over NTP-synchronised clocks follows established
         stream-benchmarking practice~\cite{Ifath2025streamline, KarimovEtAl2018}.
-  \item \textbf{Deterministic ordering}: the accuracy sweeps fix the event
-        ingest order so that every repetition and every engine processes the
-        identical event-time sequence (see \S\ref{sec:ttv-repro}). Throughput
-        and latency sweeps instead use the parallel, vehicle-partitioned
-        replay, for which ingest order does not affect the quantity measured.
+  \item \textbf{Vehicle-partitioned replay}: the throughput and latency sweeps
+        use a parallel, vehicle-partitioned replay across twelve Kafka
+        partitions, reflecting realistic concurrent ingestion; ingest order
+        within a window does not affect the throughput and latency quantities
+        measured.
   \item \textbf{LAN-only NTP}: the cluster cannot reach external NTP
         servers (firewall blocks UDP 123 returns); \texttt{chrony} is
         configured with \texttt{stackie1} as a local-stratum-8 source and
@@ -1178,53 +797,6 @@ $\Delta W = 120\,$s would saturate the latency budget.
         wall-clock times reported in logs should not be compared across
         sessions.
 \end{itemize}
-
-\subsection{Accuracy Reproducibility and Event Ordering}
-\label{sec:ttv-repro}
-
-The approximate heavy-hitter sketches evaluated here are not all order
-independent. Space-Saving, Misra-Gries, and Lossy Counting track a bounded
-subset of keys whose membership and estimated counts depend on the order in
-which keys arrive, so the same window multiset can yield a different top-K under
-a different ingest order. Count-Min and the Exact counter accumulate
-order-independent counts, but the top-K ranking still depends on iteration order
-when several cells tie at the rank-K boundary. Under a streaming engine, ingest
-order is itself nondeterministic: a multi-threaded producer and parallel
-consumption across twelve Kafka partitions interleave records differently on
-each run, which would make the measured precision-at-K and average relative
-error vary between otherwise identical repetitions, and between engines, for
-reasons unrelated to the algorithms under study.
-
-To isolate algorithmic accuracy from this measurement artefact, the accuracy
-sweeps fix the ingest order. Events are replayed in event-time order by a single
-producer thread into a single-partition topic, and each engine runs at
-parallelism one, so every engine and every repetition consumes the identical
-sequence. A single deterministic tie-break (count descending, then cell
-identifier ascending) is applied uniformly in the Python and JVM sketch
-implementations and in the exact oracle, so the rank-K boundary is resolved
-consistently. Under this protocol the Exact, Count-Min, Space-Saving, and
-Misra-Gries results are bit-for-bit reproducible across repetitions and directly
-comparable across engines. Lossy Counting is likewise reproducible across
-repetitions, but its estimate depends on the position of each key relative to
-its bucket boundaries; this is a property of the algorithm rather than a
-measurement artefact, and it accounts for the residual accuracy gap between
-Lossy Counting and the other sketches. One residual remains for Space-Saving:
-when several keys share the minimum count, which one is evicted is decided by
-hash-map iteration order, which is not identical between the Python and JVM
-runtimes, so cross-engine Space-Saving accuracy can differ marginally at
-eviction ties. The throughput and latency sweeps deliberately retain the
-parallel, twelve-partition replay, because those metrics characterise the
-engines under realistic concurrent ingestion and are unaffected by the
-event order within a window.
-
-Latency is reported from a separate real-time sweep rather than the accelerated
-replay: the replayed events carry 2025 timestamps processed in 2026, so
-event-time-derived latency is meaningless, and the producer instead stamps each
-event with wall-clock time at ingest while the window is shortened so the $p99$
-figures reflect genuine processing delay. Latency is measured only for the
-Space-Saving configuration per engine and assumed algorithm-independent given the
-$O(1)$ updates, and the Spark cell averages $n{=}2$ repetitions, so a full
-per-algorithm latency matrix is left as future work.
 
 \subsection{External Validity}
 
@@ -1253,11 +825,13 @@ per-algorithm latency matrix is left as future work.
         Spark workers, Kafka brokers, and the OS. Sustained sink rates
         beyond 15\,K\,rows/s should be treated as stretch goals; the
         baseline pass criterion is set at this conservative ceiling.
-  \item \textbf{Engine scope}: three streaming engines are compared,
-        Spark Structured Streaming, the Python baseline, and native-JVM Flink
-        (\S\ref{sec:flink-native}); the PyFlink Python API was found
-        unable to sustain the medium-slice fan-out. A wider survey
-        (Beam, Storm, Kafka Streams) is left as future work.
+  \item \textbf{Engine scope}: up to three streaming engines are compared,
+        Spark Structured Streaming, the Python confluent-kafka baseline, and
+        native-JVM Flink (\S\ref{sec:flink-native}); the PyFlink Python API was
+        found unable to sustain the medium-slice fan-out. These bracket the
+        deployment spectrum from a distributed micro-batch engine to a
+        single-process consumer. A wider survey (Beam, Storm, Kafka Streams)
+        is left as future work.
   \item \textbf{Single producer process}: the workload uses one Python
         producer with controlled ordering. In production, multiple
         producers across regions would be required; per-partition
@@ -1278,33 +852,4 @@ per-algorithm latency matrix is left as future work.
         other under identical conditions. Each engine--codec configuration was
         built from the same source Parquet; per-query repetition counts vary by
         engine, so single-query outliers are reported as medians.
-\end{itemize}
-
-\subsection{Speed-Anomaly Axis}
-\label{sec:ttv-anomaly}
-
-\begin{itemize}
-  \item \textbf{Self-defined oracle}: the bus-GPS ground truth is a robust-z label
-        computed from the same data, so it is a proxy rather than independent truth.
-        This is mitigated by the NAB benchmark (B1,~\cite{Lavin2015NAB}), which scores the
-        detectors against labels they did not help define, but the bus-domain absolute
-        numbers should still be read as relative detector rankings, not as calibrated
-        detection rates.
-  \item \textbf{Window autocorrelation}: with a 300\,s window sliding every 10\,s each
-        cell-window overlaps its neighbours $\sim$30-fold, so consecutive observations are
-        highly correlated and point-wise F1 is threshold-sensitive. We therefore lead with
-        the threshold-free ROC-AUC and AUC-PR and cross-check with range-based
-        PR~\cite{Tatbul2018}.
-  \item \textbf{Point-adjustment}: point-adjusted F1 is reported only for contrast; as
-        \Cref{fig:eval:anomaly_metrics} and the NAB results show, it inflates scores
-        severely~\cite{Kim2022} and is never used to rank detectors.
-  \item \textbf{Single feature}: detection uses mean speed per cell only. Heading,
-        occupancy, and inter-cell context are ignored, which bounds achievable accuracy
-        and explains the weak performance on NAB's seasonal series; multivariate online
-        detection is future work.
-  \item \textbf{Benchmark scope}: NAB scoring itself is debated, and the detectors are
-        deliberately simple online estimators rather than state-of-the-art seasonal
-        models. The contribution is that bounded-memory online detection plugs into the
-        same streaming pipeline as the heavy-hitter sketches, not a new detection
-        algorithm.
 \end{itemize}

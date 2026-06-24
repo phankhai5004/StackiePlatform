@@ -36,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 try:
     from pyflink.common import (
-        Configuration, Duration, Types, WatermarkStrategy,
+        Configuration, Duration, Types, WatermarkStrategy, Row,
     )
     from pyflink.datastream import StreamExecutionEnvironment
     from pyflink.datastream.connectors.kafka import (
@@ -56,7 +56,8 @@ except ImportError as e:
 from stackie.common import (
     KAFKA_BOOTSTRAP, KAFKA_TOPIC,
     WINDOW_SIZE_S, SLIDE_SIZE_S, WATERMARK_S, K,
-    get_windows, geo_to_h3, ts_to_dt, stream_load,
+    DORIS_FE, DORIS_HTTP_PORT, DORIS_USER, DORIS_PASS,
+    get_windows, geo_to_h3, ts_to_dt,
 )
 from stackie.sketches import make_sketch
 
@@ -68,15 +69,12 @@ class WindowSketchProcess(KeyedProcessFunction):
     Timer: fire at (window_end + WATERMARK_S) * 1000 ms → emit top-K, clear state.
     """
 
-    FLUSH_BATCH = 500  # rows buffered before a stream_load call (reduces HTTP overhead)
-
     def __init__(self, algo: str, epsilon: float, k: int, run_id: str):
         self.algo = algo
         self.epsilon = epsilon
         self.k = k
         self.run_id = run_id
         self._state = None
-        self._buf: list = []  # accumulate rows across on_timer calls
 
     def open(self, runtime_context):
         # Store sketch as pickled bytes
@@ -112,8 +110,8 @@ class WindowSketchProcess(KeyedProcessFunction):
         ctx.timer_service().register_event_time_timer(timer_ts)
 
     def on_timer(self, timestamp, ctx):
-        # PyFlink requires on_timer to be a generator; yield from [] satisfies this.
-        yield from []
+        # Emit one Row per top-K entry downstream; the flink-doris-connector sink
+        # (wired in run() via the Table API) writes them to ufms.topk_cells.
         try:
             import pickle
             raw = self._state.value()
@@ -127,33 +125,15 @@ class WindowSketchProcess(KeyedProcessFunction):
             now_ms = time.time() * 1000.0
             lat_ms = round(now_ms - max_emit * 1000.0, 1) if max_emit else None
             for rank, (cell, cnt) in enumerate(sk.topk(self.k), 1):
-                self._buf.append({
-                    "window_end": ts_to_dt(we),
-                    "engine":     "flink",
-                    "algo":       self.algo,
-                    "run_id":     self.run_id,
-                    "rank":       rank,
-                    "cell_id":    cell,
-                    "approx_cnt": int(cnt),
-                    "emit_t":     emit_dt,
-                    "latency_ms": lat_ms,
-                })
-            if len(self._buf) >= self.FLUSH_BATCH:
-                stream_load("topk_cells", self._buf)
-                self._buf.clear()
+                # field order must match the ROW_NAMED output_type in run()
+                yield Row(ts_to_dt(we), "flink", self.algo, self.run_id, rank,
+                          cell, int(cnt), emit_dt,
+                          float(lat_ms) if lat_ms is not None else None)
         except Exception as e:
             print(f"[flink/on_timer] ERROR ts={timestamp} run={self.run_id}: {e}", flush=True)
         finally:
             self._state.clear()
             self._emit_state.clear()
-
-    def close(self):
-        if self._buf:
-            try:
-                stream_load("topk_cells", self._buf)
-                self._buf.clear()
-            except Exception as e:
-                print(f"[flink/close] flush error: {e}", flush=True)
 
 
 def run(algo: str, epsilon: float, k: int, run_id: str,
@@ -228,18 +208,40 @@ def run(algo: str, epsilon: float, k: int, run_id: str,
         except Exception:
             pass
 
-    keyed = (
+    out_type = Types.ROW_NAMED(
+        ["window_end", "engine", "algo", "run_id", "rank",
+         "cell_id", "approx_cnt", "emit_t", "latency_ms"],
+        [Types.STRING(), Types.STRING(), Types.STRING(), Types.STRING(), Types.INT(),
+         Types.STRING(), Types.LONG(), Types.STRING(), Types.DOUBLE()],
+    )
+    rows = (
         raw
         .flat_map(fanout, output_type=Types.TUPLE([Types.LONG(), Types.STRING(), Types.DOUBLE()]))
         .key_by(lambda x: x[0])
-        .process(WindowSketchProcess(algo, epsilon, k, run_id))
+        .process(WindowSketchProcess(algo, epsilon, k, run_id), output_type=out_type)
     )
 
-    # Sink: WindowSketchProcess writes directly to Doris; this sink is a no-op counter
-    keyed.print()
-
+    # Sink: native flink-doris-connector via the Table API (not the stream_load HTTP
+    # helper). Commits on checkpoint (execution.checkpointing.interval set above).
+    from pyflink.table import StreamTableEnvironment
+    t_env = StreamTableEnvironment.create(env)
+    t_env.execute_sql(f"""
+        CREATE TABLE doris_topk (
+            window_end STRING, engine STRING, algo STRING, run_id STRING, `rank` INT,
+            cell_id STRING, approx_cnt BIGINT, emit_t STRING, latency_ms DOUBLE
+        ) WITH (
+            'connector' = 'doris',
+            'fenodes' = '{DORIS_FE}:{DORIS_HTTP_PORT}',
+            'table.identifier' = 'ufms.topk_cells',
+            'username' = '{DORIS_USER}',
+            'password' = '{DORIS_PASS}',
+            'sink.label-prefix' = 'topk_flink_{run_id}',
+            'sink.properties.format' = 'json',
+            'sink.properties.read_json_by_line' = 'true'
+        )
+    """)
     print(f"[flink/{algo}] run_id={run_id} parallelism={parallelism} — executing")
-    env.execute(f"topk_{algo}_{run_id}")
+    t_env.from_data_stream(rows).execute_insert("doris_topk").wait()
 
 
 def main():

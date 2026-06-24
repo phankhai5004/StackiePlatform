@@ -30,9 +30,12 @@ plt.rcParams.update({
     "savefig.dpi": 150, "savefig.bbox": "tight",
 })
 
-DETECTOR_ORDER = ["ewma_z", "welford_z", "hst", "pagehinkley"]
+DETECTOR_ORDER = ["ewma_z", "welford_z", "hst", "pagehinkley",
+                  "adwin", "holt_winters", "quantile", "loda"]
 DETECTOR_LABEL = {"ewma_z": "EWMA-z", "welford_z": "Welford-z",
-                  "hst": "Half-Space Trees", "pagehinkley": "Page-Hinkley"}
+                  "hst": "Half-Space Trees", "pagehinkley": "Page-Hinkley",
+                  "adwin": "ADWIN", "holt_winters": "Holt-Winters",
+                  "quantile": "Quantile", "loda": "LODA"}
 ENGINE_COLOR = {"spark": "#E25822", "python": "#1f77b4", "flink": "#4CAF50"}
 
 

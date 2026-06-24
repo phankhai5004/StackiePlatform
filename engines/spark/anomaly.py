@@ -30,12 +30,13 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from stackie.common import (
     KAFKA_BOOTSTRAP, KAFKA_TOPIC,
     WINDOW_SIZE_S, SLIDE_SIZE_S, WATERMARK_S,
-    get_windows, ts_to_dt, stream_load,
+    get_windows, ts_to_dt, write_doris_df,
 )
 from stackie.detectors import make_detector
 
 
-DETECTORS = ["ewma_z", "welford_z", "hst", "pagehinkley"]
+DETECTORS = ["ewma_z", "welford_z", "hst", "pagehinkley",
+             "adwin", "holt_winters", "quantile", "loda"]
 
 
 def detector_kwargs(detector: str, threshold):
@@ -67,7 +68,19 @@ def run(detector: str, threshold, run_id: str, topic: str,
     spark.sparkContext.setLogLevel("WARN")
 
     from pyspark.sql import functions as F
-    from pyspark.sql.types import StringType
+    from pyspark.sql.types import (StringType, StructType, StructField,
+                                   DoubleType, BooleanType)
+
+    # cell_anomalies columns (datetimes built as strings then cast); sink_t required
+    # by the native connector V2 write.
+    anom_schema = StructType([
+        StructField("window_end", StringType()), StructField("engine", StringType()),
+        StructField("detector", StringType()), StructField("run_id", StringType()),
+        StructField("cell_id", StringType()), StructField("mean_speed", DoubleType()),
+        StructField("score", DoubleType()), StructField("is_anomaly", BooleanType()),
+        StructField("emit_t", StringType()), StructField("latency_ms", DoubleType()),
+        StructField("sink_t", StringType()),
+    ])
 
     _res = 8
 
@@ -174,9 +187,13 @@ def run(detector: str, threshold, run_id: str, topic: str,
                     "is_anomaly": bool(flag),
                     "emit_t":     emit_dt,
                     "latency_ms": lat_ms,
+                    "sink_t":     emit_dt,
                 })
         if output_rows:
-            stream_load("cell_anomalies", output_rows)
+            df = spark.createDataFrame(output_rows, anom_schema)
+            for c in ("window_end", "emit_t", "sink_t"):
+                df = df.withColumn(c, F.to_timestamp(c))
+            write_doris_df(df, "cell_anomalies")
             print(f"[spark/{detector}] epoch={epoch_id} emitted {len(to_emit)} windows "
                   f"({len(output_rows)} rows) cells_tracked={len(_detectors)} "
                   f"max_event_t={_max_t[0]} active={len(_state)}")

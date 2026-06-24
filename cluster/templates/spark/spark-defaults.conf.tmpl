@@ -1,5 +1,6 @@
-# Spark defaults. @@STACKIE_PASS@@ filled by provision.sh. Host refs use the
-# stackie1 alias. The iceberg/tpcds catalog lines support the OLAP benchmark.
+# Spark defaults. @@STACKIE_PASS@@ filled by provision.sh / stage_lakehouse.sh.
+# Host refs use the stackie1 alias. The lakehouse block wires Iceberg (Gravitino
+# REST catalog) + Delta + Hudi for the platform benchmark.
 spark.master                        spark://stackie1:7077
 spark.serializer                    org.apache.spark.serializer.KryoSerializer
 spark.driver.cores                  2
@@ -14,10 +15,19 @@ spark.eventLog.dir                  /opt/spark/logs/events
 spark.history.fs.logDirectory       /opt/spark/logs/events
 spark.network.timeout               120s
 spark.rpc.askTimeout                120s
+# ── Lakehouse (Iceberg only) ──────────────────────────────────────────────────
 spark.sql.extensions=org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions
+# Iceberg: REST catalog served by Gravitino (stackie1:9181), data on RustFS (S3FileIO).
 spark.sql.catalog.iceberg=org.apache.iceberg.spark.SparkCatalog
-spark.sql.catalog.iceberg.type=hadoop
-spark.sql.catalog.iceberg.warehouse=s3a://tpcds/iceberg
+spark.sql.catalog.iceberg.type=rest
+spark.sql.catalog.iceberg.uri=http://stackie1:9181/iceberg/
+# no client-side warehouse: Gravitino's single REST catalog already owns it
+spark.sql.catalog.iceberg.io-impl=org.apache.iceberg.aws.s3.S3FileIO
+spark.sql.catalog.iceberg.s3.endpoint=http://stackie1:9000
+spark.sql.catalog.iceberg.s3.path-style-access=true
+spark.sql.catalog.iceberg.s3.access-key-id=stackie
+spark.sql.catalog.iceberg.s3.secret-access-key=@@STACKIE_PASS@@
+# RustFS S3A — Delta/Hudi path writes + Lambda raw landing.
 spark.hadoop.fs.s3a.endpoint=http://stackie1:9000
 spark.hadoop.fs.s3a.access.key=stackie
 spark.hadoop.fs.s3a.secret.key=@@STACKIE_PASS@@

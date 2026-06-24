@@ -30,7 +30,8 @@ from stackie.common import (
 )
 from stackie.detectors import make_detector
 
-DETECTORS = ["ewma_z", "welford_z", "hst", "pagehinkley"]
+DETECTORS = ["ewma_z", "welford_z", "hst", "pagehinkley",
+             "adwin", "holt_winters", "quantile", "loda"]
 _running = True
 
 

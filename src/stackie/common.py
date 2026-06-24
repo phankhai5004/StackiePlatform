@@ -61,6 +61,22 @@ def ts_to_dt(epoch_s) -> str:
     return datetime.fromtimestamp(float(epoch_s), tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
 
+def write_doris_df(df, table: str) -> None:
+    """Write a Spark DataFrame to Doris through the native spark-doris-connector
+    (`format("doris")`). Preferred path for Spark/Flink jobs; `stream_load` below is
+    the HTTP fallback for non-JVM Python jobs that have no connector.
+
+    The connector does Doris Stream Load under the hood (that is the correct native
+    write); it is NOT the hand-rolled HTTP helper the implementation policy forbids.
+    """
+    (df.write.format("doris")
+        .option("doris.fenodes", f"{DORIS_FE}:{DORIS_HTTP_PORT}")
+        .option("doris.table.identifier", f"{DORIS_DB}.{table}")
+        .option("user", DORIS_USER)
+        .option("password", DORIS_PASS)
+        .mode("append").save())
+
+
 def stream_load(table: str, rows: list) -> bool:
     """Bulk-insert rows into Doris via HTTP Stream Load (JSON Lines).
 

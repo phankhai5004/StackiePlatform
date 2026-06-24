@@ -6,46 +6,44 @@
 The Ho Chi Minh City (HCMC) public bus network operates more than 3{,}000 vehicles
 across hundreds of routes, each vehicle reporting its GPS position at approximately
 1 Hz via the UFMS (Urban Fleet Management System) telematics platform.
-This generates a continuous stream of roughly 9.2 million GPS events per day.
-A primary operational need for bus dispatchers and traffic managers is to know,
-in near real-time, which geographic regions are currently carrying the highest
-passenger and vehicle load: the \emph{top-$K$ busiest cells}.
+This generates a continuous stream of roughly 9.2 million GPS events per day that a
+fleet operator must ingest, process, and make queryable in near real-time. This is a
+canonical \emph{streaming data platform} problem: a high-velocity event stream has to be
+carried by a message bus, transformed by a streaming engine, and landed in a store from
+which dashboards and analytics read.
 
-Answering this query exactly over a sliding window requires maintaining a full
-count table of every geographic cell observed in the last $W$ seconds, which
-grows linearly in the number of distinct cells. Over the HCMC road network at
-H3 resolution 8 (hexagonal cells of $\approx 0.74\,\text{km}^2$), the city
-contains approximately 5{,}000 relevant cells.
-While this is manageable at low event rates, it becomes a bottleneck when
-scaled to 3{,}000 vehicles at 1 Hz under strict latency requirements.
-
-Sketch-based algorithms (Space-Saving, Misra-Gries, Count-Min Sketch, and
-Lossy Counting) offer sub-linear memory guarantees with provable approximation
-bounds. However, their performance characteristics differ substantially when
-deployed inside distributed streaming engines with stateful operators, replication,
-and network shuffle overhead. No published benchmark evaluates all four algorithms
-across Spark, Flink, and a Python baseline under a real urban GPS workload.
+The architecture of that store is the central design decision, and the industry offers two
+competing answers. In the \emph{two-tier} architecture the streaming engine writes into a
+real-time OLAP warehouse: storage and compute are co-located inside one system tuned for
+low-latency serving, at the cost of a proprietary format and storage that only the
+warehouse can read. In the \emph{lakehouse} architecture the engine writes into an open
+table format (Apache Iceberg, Delta Lake, or Apache Hudi) over columnar files on cheap
+object storage, with a catalog tracking metadata: storage and compute are decoupled and any
+engine can query the same files in place, at the cost of higher query latency and a larger
+operational surface. Which architecture a streaming platform should adopt, and what each
+costs in throughput, latency, storage, and resilience, is the question this thesis sets out
+to benchmark on a real workload.
 
 \section{Problem Statement}
 
-Given a continuous stream of bus GPS events $e = (\text{vehicle}, t, \text{lat}, \text{lon})$
-arriving at up to $R$ events per second, and a sliding window of size $W=300\,\text{s}$
-with slide $S=10\,\text{s}$, determine the top-$K$ most-frequently-appearing
-H3 resolution-8 cells in the current window such that:
+Given a continuous stream of bus GPS events arriving through Apache Kafka at up to $R$
+events per second, processed by a streaming engine into sliding-window aggregates over
+H3 resolution-8 cells, the platform must land those results in a serving store. The thesis
+evaluates two storage architectures for that serving stage:
 \begin{enumerate}
-  \item End-to-end latency from event occurrence to result delivery is $\leq 2\,\text{s}$
-        at the 95th percentile;
-  \item Memory per window state is bounded by a parameter $\varepsilon$;
-  \item Precision@$K$ (fraction of returned cells that truly belong to the exact top-$K$)
-        exceeds $1 - \varepsilon$.
+  \item \textbf{Two-tier}: the engine writes into Apache Doris, a real-time MPP OLAP
+        warehouse, via its native Stream Load path;
+  \item \textbf{Lakehouse}: the engine writes into an open table format (Iceberg / Delta /
+        Hudi) over Apache Parquet on RustFS object storage, catalogued by Apache Gravitino,
+        and queried by Spark.
 \end{enumerate}
 
 The \textbf{anchor question} of this thesis is:
 \begin{quote}
-\textit{For an HCMC bus dispatcher needing the 10 busiest H3 cells right now at
-$p_{95} < 2\,\text{s}$ end-to-end at 3{,}000 vehicles $\times$ 1\,Hz, which
-combination of (engine, algorithm, $\varepsilon$, $K$) is optimal in accuracy,
-memory, and throughput?}
+\textit{For a streaming telemetry workload on a fixed cluster, how do a two-tier
+OLAP-warehouse architecture and an open-table-format lakehouse compare on ingestion
+throughput, end-to-end latency, query performance, storage footprint, and resilience, and
+which streaming engine (Spark, Flink, or a single-process baseline) best feeds each?}
 \end{quote}
 
 \section{Contributions}
@@ -53,53 +51,55 @@ memory, and throughput?}
 This thesis makes the following contributions:
 
 \begin{enumerate}
-  \item \textbf{Real-data streaming benchmark.}
-        We evaluate four canonical heavy-hitter algorithms on 1.002 billion real GPS
-        events from the HCMC UFMS platform, using a reproducible 50-vehicle, 7-day slice
-        as the primary benchmark workload.
+  \item \textbf{An end-to-end streaming-platform benchmark on real telemetry.}
+        We characterise the full Kafka $\rightarrow$ engine $\rightarrow$ store pipeline on
+        1.002 billion real GPS events, measuring Kafka capacity, partitioning, and
+        broker-kill resilience; engine throughput, trigger, and core scaling; end-to-end
+        latency; fault recovery; network sensitivity; and Doris sink throughput.
 
-  \item \textbf{Multi-engine comparison.}
-        We provide the first systematic comparison of Space-Saving, Misra-Gries,
-        Count-Min Sketch, and Lossy Counting under the same sliding-window workload
-        on three streaming engines: Spark 3.5, Flink 1.20, and a
-        Python confluent-kafka single-process baseline.
+  \item \textbf{A three-engine comparison of the ingest/process stage.}
+        Spark Structured Streaming, native-JVM Flink, and a single-process Python
+        confluent-kafka baseline are compared on throughput, latency, and resource
+        footprint under an identical fairness protocol.
 
-  \item \textbf{Quantitative accuracy evaluation.}
-        For each (engine, algorithm, $\varepsilon$) combination we report Precision@$K$,
-        Average Relative Error (ARE), and Kendall's $\tau$ rank correlation against
-        an exact oracle pre-computed from the same data.
+  \item \textbf{A two-architecture serving comparison.}
+        A TPC-DS (SF=100) query study contrasts the two-tier warehouse (Doris) with the
+        lakehouse query path (Iceberg/Spark on object storage) and a columnar MPP
+        alternative, quantifying the query-latency and storage trade-offs between the
+        architectures.
 
-  \item \textbf{Open-source benchmark infrastructure.}
-        The producer, engine jobs, oracle builder, accuracy harness, and visualization
-        pipeline are released as reproducible artifacts alongside the thesis code.
+  \item \textbf{A reproducible platform and a proposed streaming-ingest benchmark.}
+        The producer, engine jobs, sink, and harness are released open-source, and a
+        detailed roadmap (\Cref{sec:future-lakehouse-bench}) specifies the head-to-head
+        streaming-ingest benchmark, across ingest throughput and freshness, query latency
+        under write, storage footprint, and resilience and schema evolution, that would
+        complete the comparison.
 \end{enumerate}
 
 \section{Scope and Limitations}
 
-This thesis compares Spark, Flink, and a Python baseline.
-Apache Storm and Apache Beam are excluded: Storm is largely deprecated in favor
-of Flink~\cite{ChintapalliEtAl2016}; Beam adds runner indirection without
-contributing algorithmic insight to the sketch comparison.
-Novel sketch variants (ECM-sketch, WCSS) are described as related work but not
-implemented; they are proposed as future work.
-The cluster is small (3 nodes, 21 cores total) relative to published cloud
-benchmarks~\cite{KarimovEtAl2018}; throughput conclusions are stated relative
-to the cluster ceiling and are not extrapolated to petabyte scale.
+The comparison is conducted on a fixed 3-node cluster (21 cores total), so systems figures
+are reported as relative comparisons within the cluster ceiling rather than portable
+constants~\cite{KarimovEtAl2018}. The two-tier warehouse is benchmarked end to end on the
+streaming cluster; the lakehouse serving comparison currently rests on the TPC-DS query
+study, and the head-to-head streaming-ingest benchmark across Iceberg, Delta, and Hudi is
+specified as future work rather than executed here. Object storage is provided by RustFS, an
+S3-compatible store; the table-format comparison considers Iceberg as the representative
+format with Delta Lake and Hudi as alternatives.
 
 \section{Thesis Structure}
 
-\Cref{ch:domain} characterises the HCMC bus GPS domain and the busy-cell
-question it motivates.
-\Cref{ch:background} introduces stream processing concepts, the top-$K$
-heavy-hitter problem, and the H3 spatial indexing system.
-\Cref{ch:related} surveys the sketch algorithms and streaming-engine benchmarks
-of prior work.
-\Cref{ch:design} describes the end-to-end system architecture and the technology
-stack.
-\Cref{ch:impl} presents the algorithm implementations and the benchmark harness.
-\Cref{ch:eval} reports the experimental results, leading with top-$K$ accuracy,
-then engine performance, a secondary speed-anomaly study, and infrastructure
-characterisation.
-\Cref{ch:serving} compares serving-layer storage engines in a complementary
-TPC-DS study.
-\Cref{ch:conclusion} synthesises findings and outlines future work.
+\Cref{ch:domain} characterises the HCMC bus GPS domain and the workload it drives.
+\Cref{ch:background} introduces stream-processing concepts (event time, watermarks, sliding
+windows), the H3 spatial index, and storage-architecture background.
+\Cref{ch:related} surveys streaming-engine benchmarks and warehouse-versus-lakehouse
+storage work.
+\Cref{ch:design} describes the end-to-end system architecture and the streaming technology
+stack (Kafka, Spark, Flink, Doris).
+\Cref{ch:lakehouse} describes the two storage architectures and the lakehouse stack (object
+storage, Parquet, table formats, catalog) and their qualitative trade-offs.
+\Cref{ch:eval} reports the platform benchmark: engine throughput and latency, Kafka
+capacity and resilience, fault recovery, network sensitivity, and sink throughput.
+\Cref{ch:serving} compares the serving-layer storage architectures in a TPC-DS study.
+\Cref{ch:conclusion} synthesises the findings and details the proposed streaming-ingest
+benchmark.

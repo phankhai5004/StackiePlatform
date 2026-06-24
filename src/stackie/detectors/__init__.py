@@ -7,12 +7,19 @@ detector. Every detector exposes the same online interface:
     is_anomaly(value)  threshold the score -> bool
 
 A detector instance is held per H3 cell by the streaming jobs. Detector algos are the
-sweep dimension for the anomaly axis, exactly as the five sketches were for top-K.
+sweep dimension for the anomaly axis. The eight detectors span the streaming-anomaly
+families: moving-statistic z-scores (ewma_z, welford_z), a learned isolation model (hst),
+change-point / drift tests (pagehinkley, adwin), a forecasting residual (holt_winters), a
+robust sliding-window quantile (quantile), and a histogram-density estimator (loda).
 """
 from .ewma_z import EwmaZ
 from .welford_z import WelfordZ
 from .hst import HSTDetector
 from .page_hinkley import PageHinkley
+from .adwin import AdwinDetector
+from .holt_winters import HoltWinters
+from .quantile import QuantileDetector
+from .loda import Loda
 
 
 def make_detector(algo: str, **kw):
@@ -29,13 +36,23 @@ def make_detector(algo: str, **kw):
         return HSTDetector(**kw)
     elif algo == "pagehinkley":
         return PageHinkley(**kw)
+    elif algo == "adwin":
+        return AdwinDetector(**kw)
+    elif algo == "holt_winters":
+        return HoltWinters(**kw)
+    elif algo == "quantile":
+        return QuantileDetector(**kw)
+    elif algo == "loda":
+        return Loda(**kw)
     else:
         raise ValueError(
-            f"Unknown detector '{algo}'. "
-            "Choose: ewma_z | welford_z | hst | pagehinkley"
+            f"Unknown detector '{algo}'. Choose: ewma_z | welford_z | hst | "
+            "pagehinkley | adwin | holt_winters | quantile | loda"
         )
 
 
 __all__ = [
-    "EwmaZ", "WelfordZ", "HSTDetector", "PageHinkley", "make_detector",
+    "EwmaZ", "WelfordZ", "HSTDetector", "PageHinkley",
+    "AdwinDetector", "HoltWinters", "QuantileDetector", "Loda",
+    "make_detector",
 ]

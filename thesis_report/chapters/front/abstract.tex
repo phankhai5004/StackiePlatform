@@ -1,32 +1,37 @@
 \begin{preface}{Abstract}
 
-Real-time identification of the busiest geographic regions in a large urban bus network
-poses a classic \emph{heavy-hitter} problem over a high-velocity data stream.
-This thesis benchmarks four sketch-based algorithms (Space-Saving, Misra-Gries,
-Count-Min Sketch, and Lossy Counting) for approximate top-$K$ cell detection
-over the Ho Chi Minh City (HCMC) bus GPS stream, deployed across three streaming
-engines: Spark Structured Streaming, Flink DataStream, and a Python
-confluent-kafka baseline.
+A streaming data platform must ingest a high-velocity event stream, process it, and serve
+the result to downstream analytics. The storage and serving stage admits two dominant
+designs: a \emph{two-tier} architecture, in which the streaming engine writes into a
+tightly coupled real-time OLAP warehouse, and a \emph{lakehouse}, in which the engine
+writes into an open table format on object storage that any engine can query in place. This
+thesis benchmarks these two architectures on a real urban telemetry workload, using Apache
+Doris as the two-tier warehouse and Apache Iceberg (with Delta Lake and Apache Hudi as
+alternatives) over Apache Parquet on RustFS object storage, catalogued by Apache Gravitino,
+as the lakehouse.
 
-The workload is drawn from a real production dataset comprising 1.002 billion GPS
-events from 3{,}077 vehicles collected over January--June 2025 by the UFMS
-telematics system. Experiments use a reproducible 50-vehicle, 7-day slice
-(1{,}095{,}348 events) with sliding windows of 5-minute width and 10-second slide
-over H3 resolution-8 cells. A precomputed oracle provides exact ground truth for
-accuracy evaluation.
+The workload is drawn from a real production dataset of 1.002 billion GPS events from
+3{,}077 Ho Chi Minh City (HCMC) buses collected over January--June 2025 by the UFMS
+telematics system, replayed through Apache Kafka with a reproducible 50-vehicle, 7-day
+slice (1{,}095{,}348 events). The ingestion path is exercised across three streaming
+engines, Spark Structured Streaming, native-JVM Flink, and a single-process Python
+confluent-kafka baseline, and the platform is characterised end to end: Kafka cluster
+capacity, partition count, and broker-kill resilience; engine throughput, micro-batch
+trigger, and core scaling; end-to-end latency; engine fault recovery; wide-area network
+sensitivity; and Doris Stream Load sink throughput.
 
-Under deterministic, event-time-ordered ingestion the results are reproducible
-and identical across the three engines: accuracy does not depend on the engine.
-On the 50-vehicle slice the ten busiest cells are heavy hitters that the
-capacity-bounded sketches never evict, so Space-Saving, Misra-Gries and Exact
-return the top-$K$ exactly (Precision@10~$= 1.000$, ARE~$= 0$) at every
-$\varepsilon \in [0.001, 0.05]$; Lossy Counting (0.9905) and Count-Min
-($\approx 0.9998$) deviate only marginally. The engines instead differ sharply in
-end-to-end latency: native-JVM Flink sustains 0.6--0.9\,s p95, against
-2.5--7.8\,s for the Python baseline and 22--32\,s for Spark's micro-batch model.
-The recommended deployment is therefore native-JVM Flink with Space-Saving,
-$K{=}10$, chosen for latency at equal accuracy. The benchmark infrastructure
-(producer, engine jobs, accuracy harness, and visualization pipeline) is released
-as open-source artifacts.
+The systems results show that the engine choice is governed by latency and resource
+footprint rather than correctness: native-JVM Flink reaches the lowest end-to-end tail
+latency (p95 $0.6$--$0.9$\,s, against $2.5$--$7.8$\,s for the Python baseline and
+$22$--$32$\,s for Spark's micro-batch model), while the single Python process holds a
+$\sim$16$\times$ smaller resident set. On the serving side, a TPC-DS (SF=100) query
+comparison of the two architectures finds the two-tier warehouse roughly $39\times$ faster
+than the Iceberg-on-object-storage lakehouse and $\sim$16$\times$ faster than a columnar
+MPP alternative, at a comparable on-disk footprint, quantifying the latency premium the
+lakehouse pays for open, decoupled storage. The thesis closes with a proposed
+streaming-ingest benchmark that would extend the comparison head-to-head across ingest
+throughput and freshness, query latency under concurrent write, storage footprint, and
+resilience and schema evolution. All platform artifacts (producer, engine jobs, sink, and
+benchmark harness) are released open-source.
 
 \end{preface}

@@ -123,6 +123,7 @@ sink_start() {  # $1=sink $2=engine
         rm -rf "/tmp/checkpoints/lakehouse_${sink}"
         nohup env PYSPARK_PYTHON="$PY" PYSPARK_DRIVER_PYTHON="$PY" \
             "$SPARK_HOME/bin/spark-submit" --master spark://stackie1:7077 \
+            --conf spark.cores.max=10 \
             engines/spark/lakehouse_sink.py --sink "$sink" --topic "$TOPIC" \
             --trigger-s "$TRIGGER_S" > "$log_f" 2>&1 &
         SINK_PID=$!
@@ -166,6 +167,11 @@ reset_sink() {  # $1=sink $2=engine  (clean table for a footprint measurement)
         doris_exec "TRUNCATE TABLE platform_cells_speed;" || true
     else
         local tbl; [[ "$eng" == flink ]] && tbl="platform_cells_flink" || tbl="platform_cells"
+        # REST-catalog drop: deleting only the S3 objects leaves the Gravitino metadata
+        # pointer dangling (next append/read -> NotFoundException on the gone metadata.json),
+        # so purge the table through the Iceberg REST API; the sink's CREATE-IF-NOT-EXISTS
+        # then recreates it cleanly. The boto3 sweep below clears any orphaned data files.
+        curl -s -o /dev/null -X DELETE "http://stackie1:9181/iceberg/v1/namespaces/ufms/tables/${tbl}?purgeRequested=true" || true
         "$PY" - "$tbl" <<'PYEOF' || true
 import sys, boto3
 from botocore.client import Config
@@ -271,8 +277,11 @@ run_query_cell() {
         qcmd=("$PY" bench/query_latency.py --sink doris)
     else
         spark_up   # bring Spark up to read the Iceberg catalog
+        # cap reader cores so the under-write reader coexists with the capped Spark
+        # sink (10) on the 21-core cluster instead of starving for executors (deadlock).
         qcmd=(env PYSPARK_PYTHON="$PY" PYSPARK_DRIVER_PYTHON="$PY" \
               "$SPARK_HOME/bin/spark-submit" --master spark://stackie1:7077 \
+              --conf spark.cores.max=8 \
               bench/query_latency.py --sink iceberg --engine "$eng")
     fi
 

@@ -113,7 +113,7 @@ for h in $NODES; do
 
     # Flink (every node)
     render cluster/templates/flink/config.yaml.tmpl FLINK_SLOTS="$FLINK_SLOTS" \
-        | emit "$h" "$FLINK_HOME/conf/config.yaml"
+        STACKIE_PASS="$STACKIE_PASS" | emit "$h" "$FLINK_HOME/conf/config.yaml"
     cat cluster/templates/flink/masters | emit "$h" "$FLINK_HOME/conf/masters"
     cat cluster/templates/flink/workers | emit "$h" "$FLINK_HOME/conf/workers"
 

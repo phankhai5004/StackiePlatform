@@ -30,8 +30,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from stackie.common import (
     KAFKA_BOOTSTRAP, KAFKA_TOPIC,
     WINDOW_SIZE_S, SLIDE_SIZE_S, WATERMARK_S, K,
-    DORIS_FE, DORIS_USER, DORIS_PASS,
-    get_windows, geo_to_h3, ts_to_dt, stream_load,
+    get_windows, geo_to_h3, ts_to_dt, write_doris_df,
 )
 from stackie.sketches import make_sketch
 
@@ -60,7 +59,18 @@ def run(algo: str, epsilon: float, k: int, run_id: str,
     # (uv sync), so `from stackie...` imports resolve without addPyFile shipping.
 
     from pyspark.sql import functions as F
-    from pyspark.sql.types import StringType
+    from pyspark.sql.types import (StringType, StructType, StructField,
+                                   IntegerType, LongType, DoubleType)
+
+    # topk_cells columns (datetimes built as strings then cast). The native
+    # connector V2 write needs every table column, including sink_t.
+    topk_schema = StructType([
+        StructField("window_end", StringType()), StructField("engine", StringType()),
+        StructField("algo", StringType()), StructField("run_id", StringType()),
+        StructField("rank", IntegerType()), StructField("cell_id", StringType()),
+        StructField("approx_cnt", LongType()), StructField("emit_t", StringType()),
+        StructField("latency_ms", DoubleType()), StructField("sink_t", StringType()),
+    ])
 
     _res = 8
 
@@ -151,9 +161,13 @@ def run(algo: str, epsilon: float, k: int, run_id: str,
                         "approx_cnt": int(cnt),
                         "emit_t":     emit_dt,
                         "latency_ms": lat_ms,
+                        "sink_t":     emit_dt,
                     })
             if output_rows:
-                stream_load("topk_cells", output_rows)
+                df = spark.createDataFrame(output_rows, topk_schema)
+                for c in ("window_end", "emit_t", "sink_t"):
+                    df = df.withColumn(c, F.to_timestamp(c))
+                write_doris_df(df, "topk_cells")
                 print(f"[spark/{algo}] epoch={epoch_id} emitted {len(to_emit)} windows "
                       f"({len(output_rows)} rows) max_event_t={_max_t[0]} "
                       f"active={len(_state)}")

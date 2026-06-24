@@ -1,0 +1,88 @@
+\chapter{Storage Architectures: Two-Tier Warehouse versus Lakehouse}
+\label{ch:lakehouse}
+
+A streaming data platform is, at its core, a pipeline of three stages: \emph{ingest}
+(Apache Kafka), \emph{process} (a streaming engine such as Spark Structured Streaming or
+Flink), and \emph{serve} (a queryable store that downstream analytics read). The first two
+stages were described in \Cref{ch:tech}; they are shared by every architecture studied here.
+What distinguishes the architectures is the third stage, the storage and serving layer, and
+this thesis compares the two dominant designs.
+
+\section{The Two Architectures}
+\label{sec:two-architectures}
+
+\paragraph{Two-tier (streaming engine + OLAP warehouse).}
+In the two-tier design the streaming engine writes directly into a real-time analytical
+(OLAP) warehouse, here Apache Doris (\Cref{sec:cluster}). Storage and compute are co-located
+inside the warehouse: data is ingested through a write path tuned for the warehouse's own
+columnar format, indexed on arrival, and served by the warehouse's massively-parallel (MPP)
+query engine. The result is a tightly coupled system with low query latency and simple
+operations, at the cost of a proprietary on-disk format and storage that cannot be read by
+other engines without going through the warehouse.
+
+\paragraph{Lakehouse (streaming engine + open table format on object storage).}
+In the lakehouse design the streaming engine writes into an \emph{open table format}
+(Apache Iceberg, Delta Lake, or Apache Hudi) layered over columnar files (Apache Parquet) on
+a horizontally scalable object store (here RustFS, an S3-compatible store), with a catalog
+(Apache Gravitino) tracking table metadata. Storage and compute are decoupled: any engine
+that understands the table format (Spark, Trino, or the warehouse acting as an external
+reader) can query the same files in place. The result is an open, engine-agnostic storage
+tier with cheap object storage and schema/partition evolution, at the cost of higher query
+latency and the operational surface of managing object storage, table metadata, and
+compaction.
+
+The remainder of this chapter describes the lakehouse stack bottom-up, the object store, the
+file format, the table format, and the catalog, since the two-tier stack was already covered
+by the warehouse description in \Cref{ch:tech}.
+
+\input{chapters/main/technology_stack/minio.tex}
+
+\paragraph{Deployment note.}
+The object store deployed on the cluster is \textbf{RustFS}, a Rust implementation that
+exposes the same S3 and MinIO-compatible API and the same erasure-coded, shared-nothing
+design described above; the MinIO discussion therefore stands as the reference architecture
+for the object-storage tier used in this thesis.
+
+\input{chapters/main/technology_stack/parquet.tex}
+
+\input{chapters/main/technology_stack/iceberg.tex}
+
+\paragraph{Table-format alternatives.}
+Apache Iceberg is described above as the representative open table format. The two other
+formats in common use, \textbf{Delta Lake} and \textbf{Apache Hudi}, solve the same problem,
+ACID transactions, snapshot isolation, and schema/partition evolution over Parquet files on
+object storage, with different metadata layouts (Delta's JSON transaction log, Hudi's
+timeline and merge-on-read). All three are candidates for the streaming-ingest comparison
+proposed in \Cref{sec:future-lakehouse-bench}.
+
+\input{chapters/main/technology_stack/gravitino.tex}
+
+\section{Architectural Trade-offs}
+\label{sec:arch-tradeoffs}
+
+\Cref{tab:arch-tradeoffs} summarises the qualitative differences that the platform benchmark
+in \Cref{ch:eval} and the serving-layer study in \Cref{ch:serving} make concrete. The
+two-tier warehouse optimises for serving latency and operational simplicity; the lakehouse
+optimises for openness, storage cost, and schema flexibility. Which is preferable depends on
+whether the workload is dominated by low-latency serving (favouring two-tier) or by open,
+multi-engine access over cheap, evolving storage (favouring the lakehouse).
+
+\begin{table}[ht]
+\centering
+\caption{Qualitative trade-offs between the two-tier warehouse and the lakehouse storage
+architectures for a streaming workload.}
+\label{tab:arch-tradeoffs}
+\begin{tabular}{lll}
+\toprule
+Dimension & Two-tier (Doris) & Lakehouse (Iceberg/Delta/Hudi on RustFS) \\
+\midrule
+Storage--compute & coupled (inside warehouse) & decoupled (object store + any engine) \\
+On-disk format & proprietary columnar & open (Parquet + table format) \\
+Query latency & low (MPP, indexed) & higher (object-store reads) \\
+Storage cost & warehouse nodes & cheap object storage \\
+Schema evolution & light schema change & metadata evolution (snapshot) \\
+Multi-engine access & via the warehouse only & native (Spark, Trino, \ldots) \\
+Operational surface & one system & store + table format + catalog + compaction \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -30,7 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from stackie.common import KAFKA_BOOTSTRAP, KAFKA_TOPIC, stream_load
+from stackie.common import KAFKA_BOOTSTRAP, KAFKA_TOPIC, write_doris_df
 
 H3_RES = 8
 
@@ -58,7 +58,22 @@ def run(topic: str, trigger_s: int) -> None:
     # `stackie` is editable-installed in the shared venv on every worker (uv sync).
 
     from pyspark.sql import functions as F
-    from pyspark.sql.types import StringType
+    from pyspark.sql.types import (StringType, StructType, StructField,
+                                   DoubleType, LongType, IntegerType)
+
+    live_cells_schema = StructType([
+        StructField("ts", StringType()), StructField("cell_id", StringType()),
+        StructField("lat", DoubleType()), StructField("lon", DoubleType()),
+        StructField("cnt", LongType()), StructField("n_vehicles", IntegerType()),
+        StructField("avg_speed", DoubleType()),
+    ])
+    live_metrics_schema = StructType([
+        StructField("ts", StringType()), StructField("events", LongType()),
+        StructField("active_vehicles", IntegerType()), StructField("avg_speed", DoubleType()),
+        StructField("ingest_lag_ms", DoubleType()), StructField("top_cell", StringType()),
+        StructField("top_lat", DoubleType()), StructField("top_lon", DoubleType()),
+        StructField("top_cnt", LongType()),
+    ])
 
     def _h3_cell(lat, lon):
         import h3 as _h3
@@ -115,7 +130,8 @@ def run(topic: str, trigger_s: int) -> None:
             "cnt": int(r["cnt"]), "n_vehicles": int(r["n_vehicles"]),
             "avg_speed": round(float(r["avg_speed"] or 0), 2),
         } for r in agg]
-        stream_load("live_cells", cell_rows)
+        cdf = spark.createDataFrame(cell_rows, live_cells_schema).withColumn("ts", F.to_timestamp("ts"))
+        write_doris_df(cdf, "live_cells")
 
         total = sum(r["cnt"] for r in cell_rows)
         veh = sum(r["n_vehicles"] for r in cell_rows)
@@ -124,12 +140,13 @@ def run(topic: str, trigger_s: int) -> None:
         top = max(agg, key=lambda r: r["cnt"])
         avg_speed = round(sum(r["avg_speed"] * r["cnt"] for r in cell_rows) / total, 2) if total else 0
 
-        stream_load("live_metrics", [{
+        mdf = spark.createDataFrame([{
             "ts": ts, "events": int(total), "active_vehicles": int(veh),
             "avg_speed": avg_speed, "ingest_lag_ms": lag_ms,
             "top_cell": top["cell_id"], "top_lat": round(float(top["lat"]), 6),
             "top_lon": round(float(top["lon"]), 6), "top_cnt": int(top["cnt"]),
-        }])
+        }], live_metrics_schema).withColumn("ts", F.to_timestamp("ts"))
+        write_doris_df(mdf, "live_metrics")
         print(f"[live] epoch={epoch_id} ts={ts} events={total} cells={len(cell_rows)} "
               f"vehicles={veh} lag_ms={lag_ms} top={top['cell_id']}({top['cnt']})")
 
