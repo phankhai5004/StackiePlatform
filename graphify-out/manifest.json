@@ -790,8 +790,8 @@
     "semantic_hash": "b98537920f07da3a42019576702ad225"
   },
   "thesis_report/thesis.pdf": {
-    "mtime": 1781937148.7973824,
-    "ast_hash": "3d8c3a8a424596b20a39612d89433f88",
+    "mtime": 1782262665.8432176,
+    "ast_hash": "9c29cb51fa09c6c6c637878404cd1f3f",
     "semantic_hash": ""
   },
   "archive/sketches_demo.png": {
@@ -1245,8 +1245,8 @@
     "semantic_hash": ""
   },
   "bench/run_platform.sh": {
-    "mtime": 1782097147.8061035,
-    "ast_hash": "23d07084e171bac179bb9b8db77522d0",
+    "mtime": 1782187241.8649402,
+    "ast_hash": "e938eef7c1f02f3a4d8c1fada8414825",
     "semantic_hash": ""
   },
   "bench/run_platform_fault.sh": {
