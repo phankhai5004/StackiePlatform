@@ -153,28 +153,53 @@ def fig_query(df):
     _save(fig, "eval_platform_query")
 
 
-# ── Axis 3: storage footprint + metadata overhead ───────────────────────────────
+# ── Axis 3: storage footprint + metadata overhead (raw vs maintained) ────────────
 def fig_footprint(df):
     d = df[df["footprint_gib"].notna()]
     if d.empty:
         print("[viz] no footprint rows; skip"); return
-    g = (d.groupby(["sink", "engine", "codec"])[["footprint_gib", "meta_overhead_pct",
-         "compression_ratio"]].mean().reset_index())
+    want = ["footprint_gib", "meta_overhead_pct", "compression_ratio", "snapshots",
+            "footprint_gib_maintained", "meta_overhead_pct_maintained",
+            "compression_ratio_maintained", "snapshots_maintained"]
+    have = [c for c in want if c in d.columns]
+    g = d.groupby(["sink", "engine", "codec"])[have].mean().reset_index()
+    # maintained falls back to raw when absent (Doris: internal compaction, no table-format
+    # metadata; older rows predating the raw/maintained split)
+    for raw, mnt in [("footprint_gib", "footprint_gib_maintained"),
+                     ("meta_overhead_pct", "meta_overhead_pct_maintained"),
+                     ("compression_ratio", "compression_ratio_maintained"),
+                     ("snapshots", "snapshots_maintained")]:
+        if mnt not in g.columns:
+            g[mnt] = np.nan
+        if raw not in g.columns:
+            g[raw] = np.nan
+        g[mnt] = g[mnt].fillna(g[raw])
     g.to_csv(CSV_DIR / "platform_footprint.csv", index=False)
     cells = [f"{s}/{e}\n{c}" for s, e, c in zip(g["sink"], g["engine"], g["codec"])]
-    x = np.arange(len(cells))
-    meta = g["footprint_gib"] * g["meta_overhead_pct"].fillna(0) / 100.0
-    fig, ax = plt.subplots(figsize=(7.5, 4))
-    ax.bar(x, g["footprint_gib"], 0.6, color=[SINK_COLORS.get(s, "#555") for s in g["sink"]],
-           label="data files")
-    ax.bar(x, meta, 0.6, bottom=g["footprint_gib"], color="#444", alpha=0.7,
-           label="table-format metadata")
-    for xi, cr in zip(x, g["compression_ratio"]):
-        ax.text(xi, 0, f"{cr:.0f}x", ha="center", va="bottom", fontsize=8, color="white")
+    x = np.arange(len(cells)); w = 0.38
+    # sink stores windowed H3-cell aggregates -> sub-GiB; show MiB for readability.
+    # each bar stacks data files + table-format metadata (metadata = data * overhead%).
+    series = [("raw", "footprint_gib", "meta_overhead_pct", "snapshots", -w / 2, 1.0, None),
+              ("maintained", "footprint_gib_maintained", "meta_overhead_pct_maintained",
+               "snapshots_maintained", w / 2, 0.55, "//")]
+    fig, ax = plt.subplots(figsize=(8.5, 4.3))
+    for lab, fcol, mcol, scol, off, alpha, hatch in series:
+        data_mib = g[fcol] * 1024.0
+        meta_mib = data_mib * g[mcol].fillna(0) / 100.0
+        ax.bar(x + off, data_mib, w, alpha=alpha, edgecolor="black", linewidth=0.4,
+               color=[SINK_COLORS.get(s, "#555") for s in g["sink"]],
+               label=f"data files ({lab})")
+        ax.bar(x + off, meta_mib, w, bottom=data_mib, color="#333", alpha=alpha,
+               hatch=hatch, label=f"table-format metadata ({lab})")
+        for xi, (tot, sn) in enumerate(zip(data_mib + meta_mib, g[scol])):
+            if sn == sn:                                     # not NaN
+                ax.text(xi + off, tot, f"{int(round(sn))}", ha="center", va="bottom",
+                        fontsize=7, color="#222")
     ax.set_xticks(x); ax.set_xticklabels(cells, fontsize=8)
-    ax.set_ylabel("On-disk footprint (GiB)")
-    ax.set_title("Axis 3: storage footprint + metadata overhead (label = compression x)")
-    ax.grid(alpha=0.3, axis="y"); ax.legend()
+    ax.set_ylabel("On-disk size (MiB): data files + table-format metadata")
+    ax.set_title("Axis 3: storage footprint, raw vs maintained "
+                 "(number above bar = snapshot count)")
+    ax.grid(alpha=0.3, axis="y"); ax.legend(fontsize=7, ncol=2)
     _save(fig, "eval_platform_footprint")
 
 

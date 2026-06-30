@@ -137,10 +137,17 @@ def run(sink: str, window_s: int, once: bool, topic: str) -> None:
         t_env.execute_sql("CREATE DATABASE IF NOT EXISTS ice.ufms")
         # separate per-engine table so Flink owns its column types (Spark writes
         # ice.ufms.platform_cells with different INT/timestamp precision).
+        # bound metadata.json growth (Iceberg keeps every version by default), auto-merge
+        # per-commit manifests, target a sane file size — same policy as the Spark sink.
         t_env.execute_sql("""
             CREATE TABLE IF NOT EXISTS ice.ufms.platform_cells_flink (
                 window_end TIMESTAMP(3), cell_id STRING, cnt BIGINT,
                 n_vehicles BIGINT, avg_speed DOUBLE, emit_t TIMESTAMP(3)
+            ) WITH (
+                'write.metadata.delete-after-commit.enabled' = 'true',
+                'write.metadata.previous-versions-max' = '10',
+                'commit.manifest-merge.enabled' = 'true',
+                'write.target-file-size-bytes' = '134217728'
             )""")
         stmt = f"INSERT INTO ice.ufms.platform_cells_flink {select}"
     else:

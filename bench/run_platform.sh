@@ -142,6 +142,29 @@ sink_stop() {
     sleep 4
 }
 
+# Bounded single pass (footprint): read ALL of the topic, commit, then finish. Used
+# after the producer has already filled Kafka. Blocks until the sink terminates.
+#   spark: --once -> startingOffsets=earliest + trigger(availableNow) (reads all, stops)
+#   flink: --once -> earliest..latest-offset bounded source; end-of-input emits
+#          MAX_WATERMARK so every event-time window closes (the streaming, cancel-based
+#          path froze the global watermark on idle partitions -> 0 rows). Run attached
+#          (no -d) so the CLI blocks until the bounded job completes.
+sink_once() {  # $1=sink $2=engine $3=log
+    local sink="$1" eng="$2" log_f="$3"
+    if [[ "$eng" == "spark" ]]; then
+        rm -rf "/tmp/checkpoints/lakehouse_${sink}_once"
+        env PYSPARK_PYTHON="$PY" PYSPARK_DRIVER_PYTHON="$PY" \
+            "$SPARK_HOME/bin/spark-submit" --master spark://stackie1:7077 \
+            --conf spark.cores.max=10 \
+            engines/spark/lakehouse_sink.py --sink "$sink" --topic "$TOPIC" \
+            --trigger-s "$TRIGGER_S" --once > "$log_f" 2>&1
+    else
+        "$FLINK_HOME/bin/flink" run -py engines/flink/lakehouse_sink.py \
+            -pyexec "$PY" -pyclientexec "$PY" \
+            -- --sink "$sink" --topic "$TOPIC" --window-s "$WINDOW_S" --once > "$log_f" 2>&1
+    fi
+}
+
 # ── producer loop (PRODUCER_REALTIME=1 so emit_t = wall-clock for freshness) ─────
 PROD_WRAP=""
 producer_start() {  # $1=rate $2=log
@@ -166,7 +189,7 @@ reset_sink() {  # $1=sink $2=engine  (clean table for a footprint measurement)
     if [[ "$sink" == "doris" ]]; then
         doris_exec "TRUNCATE TABLE platform_cells_speed;" || true
     else
-        local tbl; [[ "$eng" == flink ]] && tbl="platform_cells_flink" || tbl="platform_cells"
+        local tbl; [[ "$eng" == flink ]] && tbl="platform_cells_flink" || tbl="platform_cells_spark"
         # REST-catalog drop: deleting only the S3 objects leaves the Gravitino metadata
         # pointer dangling (next append/read -> NotFoundException on the gone metadata.json),
         # so purge the table through the Iceberg REST API; the sink's CREATE-IF-NOT-EXISTS
@@ -232,6 +255,22 @@ run_ingest_cell() {
     log "ingest done -> $d/summary.csv"
 }
 
+# measure one sink's footprint into $3 (CSV). iceberg -> Iceberg metadata tables via
+# Spark (authoritative, location/catalog-agnostic; boto3 prefix-summing was unreliable
+# against the REST catalog + RustFS). doris -> SHOW DATA via storage_footprint.py.
+measure_footprint() {  # $1=sink $2=engine $3=out_csv $4=log
+    local sink="$1" eng="$2" out="$3" log_f="$4"
+    if [[ "$sink" == "iceberg" ]]; then
+        spark_up   # Iceberg metadata-table read is Spark-only (needed on the flink leg too)
+        env PYSPARK_PYTHON="$PY" PYSPARK_DRIVER_PYTHON="$PY" \
+            "$SPARK_HOME/bin/spark-submit" --master spark://stackie1:7077 --conf spark.cores.max=4 \
+            bench/iceberg_footprint.py --engine "$eng" --codec "$CODEC" --out "$out" >> "$log_f" 2>&1 || true
+    else
+        "$PY" bench/storage_footprint.py --sink "$sink" --engine "$eng" --codec "$CODEC" \
+            --out "$out" >> "$log_f" 2>&1 || true
+    fi
+}
+
 # ── Axis 3: storage footprint (clean fixed-slice ingest, then measure) ──────────
 run_footprint_cell() {
     local sink="$1" eng="$2"
@@ -245,20 +284,48 @@ run_footprint_cell() {
     ensure_services "$eng"
     reset_sink "$sink" "$eng"
     kafka_wipe
-    sink_start "$sink" "$eng" "$d/engine.log"
-    sleep 10
+    # fill Kafka first, then a bounded sink pass reads it all and commits. Deterministic,
+    # and it sidesteps the streaming watermark stall that left empty Flink commits.
     producer_once 10000 "$d/producer.log"        # one bounded pass of the slice
-    log "draining ${DRAIN_TIMEOUT_S}s for final commit"; sleep "$DRAIN_TIMEOUT_S"
-    sink_stop
+    log "bounded sink pass (read all -> commit -> finish)"
+    sink_once "$sink" "$eng" "$d/engine.log"
 
-    "$PY" bench/storage_footprint.py --sink "$sink" --engine "$eng" --codec "$CODEC" \
-        --out "$d/footprint.csv" > "$d/footprint.log" 2>&1 || true
-    # tag with run-level dims for the loader
+    # raw measurement: the table as the bounded pass left it (one commit per micro-batch /
+    # checkpoint -> many small files + per-commit manifests + accumulating metadata.json).
+    measure_footprint "$sink" "$eng" "$d/footprint_raw.csv" "$d/footprint.log"
+
+    # maintained measurement: apply standard Iceberg maintenance (compact + rewrite_manifests
+    # + expire_snapshots), then re-measure. Doris compacts internally and has no table-format
+    # metadata, so maintained == raw for the warehouse leg.
+    if [[ "$sink" == "iceberg" ]]; then
+        spark_up   # maintenance procedures are Spark-only; ensure Spark is up even on the flink leg
+        log "maintaining iceberg table (rewrite_data_files + rewrite_manifests + expire_snapshots)"
+        env PYSPARK_PYTHON="$PY" PYSPARK_DRIVER_PYTHON="$PY" \
+            "$SPARK_HOME/bin/spark-submit" --master spark://stackie1:7077 \
+            --conf spark.cores.max=10 \
+            bench/iceberg_maintain.py --engine "$eng" > "$d/maintain.log" 2>&1 || true
+        measure_footprint "$sink" "$eng" "$d/footprint_maintained.csv" "$d/footprint.log"
+    else
+        cp "$d/footprint_raw.csv" "$d/footprint_maintained.csv"
+    fi
+
+    # merge raw + maintained into one per-run summary row (loader maps by column name)
+    local rows bpr fg_r cr_r mo_r sn_r fg_m cr_m mo_m sn_m
+    rows=$(csv_val "$d/footprint_raw.csv" rows_ingested)
+    bpr=$(csv_val "$d/footprint_raw.csv" bytes_per_row)
+    fg_r=$(csv_val "$d/footprint_raw.csv" footprint_gib)
+    cr_r=$(csv_val "$d/footprint_raw.csv" compression_ratio)
+    mo_r=$(csv_val "$d/footprint_raw.csv" meta_overhead_pct)
+    sn_r=$(csv_val "$d/footprint_raw.csv" snapshots)
+    fg_m=$(csv_val "$d/footprint_maintained.csv" footprint_gib)
+    cr_m=$(csv_val "$d/footprint_maintained.csv" compression_ratio)
+    mo_m=$(csv_val "$d/footprint_maintained.csv" meta_overhead_pct)
+    sn_m=$(csv_val "$d/footprint_maintained.csv" snapshots)
     {
-        echo "run_id,arch,sink,engine,codec,slice,phase,commit_hash,$(head -1 "$d/footprint.csv" | cut -d, -f4-)"
-        echo "${run_id},${arch},${sink},${eng},${CODEC},${SLICE},footprint,${COMMIT},$(tail -1 "$d/footprint.csv" | cut -d, -f4-)"
+        echo "run_id,arch,sink,engine,codec,slice,phase,commit_hash,rows_ingested,bytes_per_row,footprint_gib,compression_ratio,meta_overhead_pct,snapshots,footprint_gib_maintained,compression_ratio_maintained,meta_overhead_pct_maintained,snapshots_maintained"
+        echo "${run_id},${arch},${sink},${eng},${CODEC},${SLICE},footprint,${COMMIT},${rows},${bpr},${fg_r},${cr_r},${mo_r},${sn_r},${fg_m},${cr_m},${mo_m},${sn_m}"
     } > "$d/summary.csv"
-    log "footprint done -> $d/summary.csv"
+    log "footprint done (raw snaps=${sn_r} -> maintained snaps=${sn_m}) -> $d/summary.csv"
 }
 
 # ── Axis 2: query latency (cold = sink idle, under-write = sink live) ───────────

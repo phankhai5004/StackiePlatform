@@ -75,7 +75,7 @@ def doris_footprint(table: str):
         c.execute(f"SELECT COUNT(*) FROM {DORIS_DB}.{table}")
         rows = int(c.fetchone()[0])
     conn.close()
-    return data_bytes, 0.0, rows      # doris has no separate table-format metadata
+    return data_bytes, 0.0, rows, 0   # doris has no table-format metadata / snapshots
 
 
 # ── Iceberg (boto3 on RustFS) ───────────────────────────────────────────────────
@@ -90,7 +90,7 @@ def _s3_client():
 
 def iceberg_footprint(engine: str):
     import json
-    tbl = "platform_cells_flink" if engine == "flink" else "platform_cells"
+    tbl = "platform_cells_flink" if engine == "flink" else "platform_cells_spark"
     base = f"{ICEBERG_WAREHOUSE_PREFIX}/ufms/{tbl}/"
     s3 = _s3_client()
     data_bytes, meta_bytes = 0.0, 0.0
@@ -107,13 +107,14 @@ def iceberg_footprint(engine: str):
                     newest_meta, newest_t = key, obj["LastModified"]
             else:                                  # data/ (and any other data files)
                 data_bytes += size
-    rows = 0
+    rows, n_snapshots = 0, 0
     if newest_meta:
         meta = json.loads(s3.get_object(Bucket=S3_BUCKET, Key=newest_meta)["Body"].read())
         snaps = meta.get("snapshots", [])
+        n_snapshots = len(snaps)
         if snaps:
             rows = int(snaps[-1].get("summary", {}).get("total-records", 0))
-    return data_bytes, meta_bytes, rows
+    return data_bytes, meta_bytes, rows, n_snapshots
 
 
 def main():
@@ -127,9 +128,9 @@ def main():
     args = ap.parse_args()
 
     if args.sink == "doris":
-        data_bytes, meta_bytes, rows = doris_footprint(args.table)
+        data_bytes, meta_bytes, rows, n_snapshots = doris_footprint(args.table)
     else:
-        data_bytes, meta_bytes, rows = iceberg_footprint(args.engine)
+        data_bytes, meta_bytes, rows, n_snapshots = iceberg_footprint(args.engine)
     if args.rows:
         rows = args.rows
 
@@ -143,13 +144,14 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w") as fp:
         fp.write("sink,engine,codec,rows_ingested,footprint_gib,compression_ratio,"
-                 "bytes_per_row,meta_overhead_pct,data_bytes,meta_bytes\n")
+                 "bytes_per_row,meta_overhead_pct,snapshots,data_bytes,meta_bytes\n")
         fp.write(f"{args.sink},{args.engine},{args.codec},{rows},{footprint_gib:.4f},"
                  f"{compression_ratio:.2f},{bytes_per_row:.1f},{meta_overhead_pct:.2f},"
-                 f"{int(data_bytes)},{int(meta_bytes)}\n")
+                 f"{n_snapshots},{int(data_bytes)},{int(meta_bytes)}\n")
     print(f"[footprint] {args.sink}/{args.engine} codec={args.codec} rows={rows} "
           f"data={footprint_gib:.3f}GiB ratio={compression_ratio:.1f}x "
-          f"bytes/row={bytes_per_row:.0f} meta={meta_overhead_pct:.1f}% -> {out}")
+          f"bytes/row={bytes_per_row:.0f} meta={meta_overhead_pct:.1f}% "
+          f"snapshots={n_snapshots} -> {out}")
 
 
 if __name__ == "__main__":

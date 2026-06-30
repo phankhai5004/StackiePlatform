@@ -7,7 +7,7 @@ goes to the chosen sink via its NATIVE connector (no HTTP Stream Load; see memor
 doris-write-via-connector).
 
   --sink doris    -> ufms.platform_cells_speed via spark-doris-connector
-  --sink iceberg  -> iceberg.ufms.platform_cells (Gravitino REST catalog, RustFS)
+  --sink iceberg  -> iceberg.ufms.platform_cells_spark (Gravitino REST catalog, RustFS)
 
 Scope: Doris + Iceberg only (Delta/Hudi dropped — not Flink-compatible on RustFS).
 
@@ -34,7 +34,7 @@ from stackie.common import (
 H3_RES = 8
 S3_BUCKET = "stackie"
 LAKE_PREFIX = f"s3a://{S3_BUCKET}/lakehouse"
-ICEBERG_TABLE = "iceberg.ufms.platform_cells"
+ICEBERG_TABLE = "iceberg.ufms.platform_cells_spark"
 
 
 def build_spark(app_name: str):
@@ -77,6 +77,19 @@ def _write_iceberg(df):
 SINKS = {"doris": _write_doris, "iceberg": _write_iceberg}
 
 
+# Streaming writers commit once per micro-batch, so without bounded metadata the table
+# accumulates a *.metadata.json per commit (each cumulative -> tens of MB), since Iceberg
+# never deletes old metadata.json by default and expire_snapshots does not touch them.
+# These properties keep metadata.json bounded, auto-merge per-commit manifests, and target
+# a sane data-file size. Applied on create AND via ALTER so pre-existing tables get them.
+_ICEBERG_TBLPROPS = (
+    "'write.metadata.delete-after-commit.enabled'='true',"
+    "'write.metadata.previous-versions-max'='10',"
+    "'commit.manifest-merge.enabled'='true',"
+    "'write.target-file-size-bytes'='134217728'"
+)
+
+
 def _ensure_iceberg_table(spark):
     spark.sql("CREATE NAMESPACE IF NOT EXISTS iceberg.ufms")
     spark.sql(f"""
@@ -84,7 +97,9 @@ def _ensure_iceberg_table(spark):
             window_end TIMESTAMP, cell_id STRING, cnt BIGINT,
             n_vehicles INT, avg_speed DOUBLE, emit_t TIMESTAMP
         ) USING iceberg
+        TBLPROPERTIES ({_ICEBERG_TBLPROPS})
     """)
+    spark.sql(f"ALTER TABLE {ICEBERG_TABLE} SET TBLPROPERTIES ({_ICEBERG_TBLPROPS})")
 
 
 def run(sink: str, topic: str, trigger_s: int, once: bool, max_batches: int) -> None:

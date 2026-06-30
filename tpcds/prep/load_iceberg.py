@@ -47,7 +47,7 @@ def ensure_tables(spark, ns):
     spark.sql(f"CREATE NAMESPACE IF NOT EXISTS iceberg.{ns}")
 
 
-def load_table(spark, tname, dat_dir, ns):
+def load_table(spark, tname, dat_dir, ns, codec="zstd"):
     if tname not in SCHEMAS:
         print(f"SKIP {tname}: no schema defined", flush=True)
         return
@@ -62,7 +62,14 @@ def load_table(spark, tname, dat_dir, ns):
         # coalesce(1): one writer task -> avoids concurrent RustFS/Gravitino commit
         # contention (the "Lost task" failures). createOrReplace = atomic, idempotent
         # full reload (no separate CREATE/DELETE).
-        df.coalesce(1).writeTo(f"iceberg.{ns}.{tname}").using("iceberg").createOrReplace()
+        # Explicit Parquet codec (the codec-controlled storage rebench): without this the
+        # writer uses Spark's default (zstd). ZSTD is pinned to level 3 to match the
+        # "ZSTD-3" figure label (and the Parquet default level).
+        writer = (df.coalesce(1).writeTo(f"iceberg.{ns}.{tname}").using("iceberg")
+                  .tableProperty("write.parquet.compression-codec", codec))
+        if codec == "zstd":
+            writer = writer.tableProperty("write.parquet.compression-level", "3")
+        writer.createOrReplace()
         rows = spark.sql(f"SELECT count(*) FROM iceberg.{ns}.{tname}").collect()[0][0]
         print(f"OK {tname} rows={rows}", flush=True)
     except Exception as e:
@@ -75,17 +82,19 @@ def main():
     ap.add_argument("--namespace", default=None, help="override iceberg namespace (default tpcds_sf<SF>)")
     ap.add_argument("--table", default=None)
     ap.add_argument("--dat-dir", default=None, help="default /tmp/tpcds_raw/sf<SF>_merged")
+    ap.add_argument("--codec", default="zstd", choices=["lz4", "zstd", "snappy", "gzip"],
+                    help="Parquet compression codec (zstd pinned to level 3)")
     args = ap.parse_args()
     ns = args.namespace or f"tpcds_sf{args.sf}"
     dat_dir = args.dat_dir or f"/tmp/tpcds_raw/sf{args.sf}_merged"
 
-    spark = SparkSession.builder.appName(f"load_iceberg_tpcds_sf{args.sf}").getOrCreate()
+    spark = SparkSession.builder.appName(f"load_iceberg_tpcds_sf{args.sf}_{args.codec}").getOrCreate()
     spark.sparkContext.setLogLevel("ERROR")
 
     ensure_tables(spark, ns)
     tables = [args.table] if args.table else list(SCHEMAS.keys())
     for t in tables:
-        load_table(spark, t, dat_dir, ns)
+        load_table(spark, t, dat_dir, ns, codec=args.codec)
 
     print("LOAD_DONE", flush=True)
     spark.stop()

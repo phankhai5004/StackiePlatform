@@ -193,12 +193,18 @@ CREATE TABLE IF NOT EXISTS ufms.platform_results (
     query_p99_ms     DOUBLE,
     query_mean_ms    DOUBLE,
     query_delta_uw_ms DOUBLE,                 -- under-write minus cold
-    -- axis 3: storage footprint
+    -- axis 3: storage footprint (raw = as streaming left it; *_maintained = after
+    -- Iceberg compact + rewrite_manifests + expire_snapshots; Doris maintained==raw)
     rows_ingested    BIGINT,
     footprint_gib    DOUBLE,
     compression_ratio DOUBLE,
     bytes_per_row    DOUBLE,
     meta_overhead_pct DOUBLE,
+    snapshots        INT,
+    footprint_gib_maintained      DOUBLE,
+    compression_ratio_maintained  DOUBLE,
+    meta_overhead_pct_maintained  DOUBLE,
+    snapshots_maintained          INT,
     -- axis 4: resilience + schema evolution
     recovery_s       DOUBLE,
     tput_drop_pct    DOUBLE,

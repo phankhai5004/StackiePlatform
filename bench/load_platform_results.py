@@ -29,13 +29,16 @@ RESULTS = Path(__file__).parent.parent / "results" / "platform"
 STR_COLS = {"run_id", "arch", "sink", "engine", "codec", "fault", "schema_mode",
             "slice", "query_id", "commit_hash", "notes"}
 INT_COLS = {"rate_rps", "reps", "lag_records", "peak_lag_records", "rows_ingested",
-            "net_delay_ms", "seed", "old_snapshot_readable"}
+            "net_delay_ms", "seed", "old_snapshot_readable",
+            "snapshots", "snapshots_maintained"}
 FLOAT_COLS = {"write_rps", "freshness_p50_ms", "freshness_p95_ms", "freshness_p99_ms",
               "query_p50_ms", "query_p95_ms", "query_p99_ms", "query_mean_ms",
               "query_delta_uw_ms", "footprint_gib", "compression_ratio",
               "bytes_per_row", "meta_overhead_pct", "recovery_s", "tput_drop_pct",
               "max_latency_spike_ms", "net_loss_pct", "net_p50_ms", "net_p95_ms",
-              "net_p99_ms", "schema_change_ms", "reader_downtime_s"}
+              "net_p99_ms", "schema_change_ms", "reader_downtime_s",
+              "footprint_gib_maintained", "compression_ratio_maintained",
+              "meta_overhead_pct_maintained"}
 VALID = STR_COLS | INT_COLS | FLOAT_COLS
 
 

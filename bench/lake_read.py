@@ -19,7 +19,7 @@ from stackie.common import DORIS_FE, DORIS_HTTP_PORT, DORIS_USER, DORIS_PASS
 
 S3_BUCKET = "stackie"
 LAKE = f"s3a://{S3_BUCKET}/lakehouse"
-ICEBERG_TABLE = "iceberg.ufms.platform_cells"
+ICEBERG_TABLE = "iceberg.ufms.platform_cells_spark"
 DORIS_TABLE = "ufms.platform_cells_speed"
 
 
@@ -36,9 +36,9 @@ def build_spark(app):
 
 
 def read_df(spark, sink, engine="spark", table=None):
-    # Spark and Flink write separate per-engine Iceberg tables (*_flink) so their
+    # Spark and Flink write separate per-engine Iceberg tables (_spark / _flink) so their
     # column types do not collide; doris is shared.
-    sfx = "_flink" if engine == "flink" else ""
+    sfx = "_flink" if engine == "flink" else "_spark"
     if sink == "doris":
         return (spark.read.format("doris")
                 .option("doris.fenodes", f"{DORIS_FE}:{DORIS_HTTP_PORT}")
