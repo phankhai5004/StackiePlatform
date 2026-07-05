@@ -70,14 +70,22 @@ kafka_wipe() {
     "$KAFKA_BIN/kafka-configs.sh" --bootstrap-server "$BS" --alter --entity-type topics --entity-name "$TOPIC" --delete-config 'retention.ms,segment.ms' 2>/dev/null || true
 }
 
+RAW="${RAW:-0}"                       # 1 = raw pass-through sink (no aggregation)
+RAW_FLAG=""; [[ "$RAW" == 1 ]] && RAW_FLAG="--raw"
+# sampler/table target for raw: iceberg platform_raw / doris platform_raw_speed
+SAMP_TBL=""; if [[ "$RAW" == 1 ]]; then [[ "$SINK" == iceberg ]] && SAMP_TBL="platform_raw" || SAMP_TBL="platform_raw_speed"; fi
+doris_exec() { mysql -h stackie1 -P 9030 -u root -pStackie@DATN253 ufms -N -B -e "$1" 2>/dev/null; }
+ensure_doris_raw_table() { doris_exec "CREATE TABLE IF NOT EXISTS platform_raw_speed (vehicle varchar(50) NOT NULL, event_t bigint NOT NULL, speed double NULL, x double NULL, y double NULL, emit_t datetime NULL) ENGINE=OLAP DUPLICATE KEY(vehicle, event_t) DISTRIBUTED BY HASH(vehicle) BUCKETS 4 PROPERTIES('replication_num'='1','compression'='ZSTD');" || true; }
+
 SINK_PID=""; FLINK_JOB=""
 sink_start() {
+    [[ "$RAW" == 1 && "$SINK" == doris ]] && { ensure_doris_raw_table; doris_exec "TRUNCATE TABLE platform_raw_speed;" || true; }
     if [[ "$ENGINE" == spark ]]; then
         rm -rf "/tmp/checkpoints/lakehouse_${SINK}"
-        nohup env PYSPARK_PYTHON="$PY" PYSPARK_DRIVER_PYTHON="$PY" "$SPARK_HOME/bin/spark-submit" --master spark://stackie1:7077 engines/spark/lakehouse_sink.py --sink "$SINK" --topic "$TOPIC" --trigger-s "$TRIGGER_S" > "$D/engine.log" 2>&1 &
+        nohup env PYSPARK_PYTHON="$PY" PYSPARK_DRIVER_PYTHON="$PY" "$SPARK_HOME/bin/spark-submit" --master spark://stackie1:7077 engines/spark/lakehouse_sink.py --sink "$SINK" --topic "$TOPIC" --trigger-s "$TRIGGER_S" --codec "$CODEC" $RAW_FLAG > "$D/engine.log" 2>&1 &
         SINK_PID=$!
     else
-        local sub; sub=$("$FLINK_HOME/bin/flink" run -d -py engines/flink/lakehouse_sink.py -pyexec "$PY" -pyclientexec "$PY" -- --sink "$SINK" --topic "$TOPIC" --window-s "$WINDOW_S" 2>&1 | tee "$D/engine.log")
+        local sub; sub=$("$FLINK_HOME/bin/flink" run -d -py engines/flink/lakehouse_sink.py -pyexec "$PY" -pyclientexec "$PY" -- --sink "$SINK" --topic "$TOPIC" --window-s "$WINDOW_S" --codec "$CODEC" $RAW_FLAG 2>&1 | tee "$D/engine.log")
         FLINK_JOB=$(echo "$sub" | grep -oP 'JobID \K[0-9a-f]+' | head -1)
     fi
 }
@@ -122,6 +130,7 @@ producer_start
 # sampler covers the whole window; fault-at = PRE_FAULT_S into sampling
 DUR=$(( PRE_FAULT_S + POST_FAULT_S ))
 nohup "$PY" bench/platform_sampler.py --sink "$SINK" --engine "$ENGINE" \
+    ${SAMP_TBL:+--table "$SAMP_TBL"} \
     ${ENGINE:+$([[ "$ENGINE" == flink ]] && echo "--group lakehouse-flink")} \
     --duration "$DUR" --fault-at "$PRE_FAULT_S" --baseline-window-s "$PRE_FAULT_S" \
     --out "$D/sampler.csv" > "$D/sampler.log" 2>&1 &

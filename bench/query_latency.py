@@ -38,7 +38,7 @@ ICEBERG_TABLE_FLINK = "iceberg.ufms.platform_cells_flink"
 
 
 def queries(table: str, hour_interval: str):
-    """Q1-Q3 for a table; hour_interval is the dialect's 1-hour literal."""
+    """Q1-Q3 for the aggregated cells table; hour_interval is the dialect's 1-hour literal."""
     return {
         "Q1": f"SELECT * FROM {table} "
               f"WHERE window_end = (SELECT MAX(window_end) FROM {table})",
@@ -50,9 +50,25 @@ def queries(table: str, hour_interval: str):
     }
 
 
+def raw_queries(table: str):
+    """Q1-Q3 for the RAW telemetry table (vehicle, event_t epoch-s, speed, x, y). event_t
+    arithmetic is numeric (epoch seconds), so the SQL is dialect-agnostic (doris + spark)."""
+    return {
+        # Q1 point lookup: one vehicle's recent track (serving hot path).
+        "Q1": f"SELECT * FROM {table} WHERE vehicle = (SELECT vehicle FROM {table} LIMIT 1) "
+              f"AND event_t >= (SELECT MAX(event_t) FROM {table}) - 3600",
+        # Q2 range scan: last hour of events, ordered.
+        "Q2": f"SELECT vehicle, event_t, speed FROM {table} "
+              f"WHERE event_t >= (SELECT MAX(event_t) FROM {table}) - 3600 ORDER BY event_t",
+        # Q3 heavy aggregate: per-vehicle activity (join-free decision support).
+        "Q3": f"SELECT vehicle, AVG(speed) AS avg_sp, COUNT(*) AS n FROM {table} "
+              f"GROUP BY vehicle ORDER BY n DESC LIMIT 100",
+    }
+
+
 # ── backends: each returns (run_query(sql)->None, close()) ──────────────────────
 
-def doris_backend(table: str):
+def doris_backend(table: str, raw: bool = False):
     import pymysql
     conn = pymysql.connect(host=DORIS_FE, port=DORIS_MYSQL_PORT, user=DORIS_USER,
                            password=DORIS_PASS, database=DORIS_DB, connect_timeout=8,
@@ -62,10 +78,11 @@ def doris_backend(table: str):
         with conn.cursor() as c:
             c.execute(sql)
             c.fetchall()          # force full materialisation
-    return run, conn.close, queries(table, "INTERVAL 1 HOUR")
+    qs = raw_queries(table) if raw else queries(table, "INTERVAL 1 HOUR")
+    return run, conn.close, qs
 
 
-def iceberg_backend(engine: str):
+def iceberg_backend(engine: str, table_override: str = "", raw: bool = False):
     try:
         import findspark; findspark.init()
     except ModuleNotFoundError:
@@ -76,11 +93,15 @@ def iceberg_backend(engine: str):
              .config("spark.pyspark.python", sys.executable)
              .getOrCreate())
     spark.sparkContext.setLogLevel("ERROR")
-    table = ICEBERG_TABLE_FLINK if engine == "flink" else ICEBERG_TABLE_SPARK
+    if table_override:
+        table = table_override if "." in table_override else f"iceberg.ufms.{table_override}"
+    else:
+        table = ICEBERG_TABLE_FLINK if engine == "flink" else ICEBERG_TABLE_SPARK
 
     def run(sql):
         spark.sql(sql).collect()  # force execution
-    return run, spark.stop, queries(table, "INTERVAL '1' HOUR")
+    qs = raw_queries(table) if raw else queries(table, "INTERVAL '1' HOUR")
+    return run, spark.stop, qs
 
 
 def pct(vals, p):
@@ -93,6 +114,8 @@ def main():
     ap.add_argument("--sink", required=True, choices=["doris", "iceberg"])
     ap.add_argument("--engine", default="spark", choices=["spark", "flink"])
     ap.add_argument("--table", default=None, help="override table id")
+    ap.add_argument("--raw", action="store_true",
+                    help="use the RAW telemetry query set (vehicle-track / range / per-vehicle agg)")
     ap.add_argument("--mode", default="cold", choices=["cold", "warm", "under-write"])
     ap.add_argument("--reps", type=int, default=10)
     ap.add_argument("--warmup", type=int, default=0,
@@ -101,11 +124,9 @@ def main():
     args = ap.parse_args()
 
     if args.sink == "doris":
-        run, close, qs = doris_backend(args.table or DORIS_TABLE)
+        run, close, qs = doris_backend(args.table or DORIS_TABLE, args.raw)
     else:
-        run, close, qs = iceberg_backend(args.engine)
-        if args.table:
-            qs = queries(args.table, "INTERVAL '1' HOUR")
+        run, close, qs = iceberg_backend(args.engine, args.table or "", args.raw)
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

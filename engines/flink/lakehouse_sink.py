@@ -70,14 +70,15 @@ def _kafka_ddl(topic: str, once: bool) -> str:
     """
 
 
-def _sink_ddl(sink: str) -> str:
-    cols = COLS
+def _sink_ddl(sink: str, raw: bool = False) -> str:
+    cols = RAW_COLS if raw else COLS
+    tid = "ufms.platform_raw_speed" if raw else "ufms.platform_cells_speed"
     if sink == "doris":
         return f"""
         CREATE TABLE sink_t ({cols}) WITH (
             'connector' = 'doris',
             'fenodes' = '{DORIS_FE}:{DORIS_HTTP_PORT}',
-            'table.identifier' = 'ufms.platform_cells_speed',
+            'table.identifier' = '{tid}',
             'username' = '{DORIS_USER}',
             'password' = '{DORIS_PASS}',
             'sink.label-prefix' = 'flink_lh',
@@ -117,7 +118,19 @@ GROUP BY TUMBLE(ts, INTERVAL '{w}' SECOND), {cell}
 """
 
 
-def run(sink: str, window_s: int, once: bool, topic: str) -> None:
+# raw pass-through: no window / no aggregation, just the parsed events + emit_t.
+RAW_COLS = ("vehicle STRING, event_t BIGINT, speed DOUBLE, x DOUBLE, y DOUBLE, "
+            "emit_t TIMESTAMP(3)")
+RAW_SELECT = ("SELECT vehicle, CAST(event_t AS BIGINT) AS event_t, speed, x, y, "
+              "CAST(TO_TIMESTAMP_LTZ(CAST(emit_t * 1000 AS BIGINT), 3) AS TIMESTAMP(3)) AS emit_t "
+              "FROM kafka_src")
+
+
+def run(sink: str, window_s: int, once: bool, topic: str, codec: str = "zstd",
+        table: str = "", raw: bool = False) -> None:
+    # fresh table names sidestep the bloated ice.ufms.platform_cells_flink
+    default_ice = "ice.ufms.platform_raw_flink" if raw else "ice.ufms.platform_cells_flink"
+    ice_tbl = ("ice.ufms." + table) if (table and "." not in table) else (table or default_ice)
     # Doris + Iceberg sinks commit on checkpoint; the bounded --once source ends, a
     # final checkpoint commits, and the job finishes.
     settings = EnvironmentSettings.in_streaming_mode()
@@ -130,28 +143,26 @@ def run(sink: str, window_s: int, once: bool, topic: str) -> None:
     t_env.get_config().set("execution.checkpointing.storage", "jobmanager")
 
     t_env.execute_sql(_kafka_ddl(topic, once))
-    select = SELECT_TMPL.format(w=window_s, cell=CELL_SQL)
+    select = RAW_SELECT if raw else SELECT_TMPL.format(w=window_s, cell=CELL_SQL)
 
     if sink == "iceberg":
         t_env.execute_sql(_iceberg_catalog_ddl())
         t_env.execute_sql("CREATE DATABASE IF NOT EXISTS ice.ufms")
-        # separate per-engine table so Flink owns its column types (Spark writes
-        # ice.ufms.platform_cells with different INT/timestamp precision).
-        # bound metadata.json growth (Iceberg keeps every version by default), auto-merge
-        # per-commit manifests, target a sane file size — same policy as the Spark sink.
+        agg_cols = ("window_end TIMESTAMP(3), cell_id STRING, cnt BIGINT, "
+                    "n_vehicles BIGINT, avg_speed DOUBLE, emit_t TIMESTAMP(3)")
+        cols = RAW_COLS if raw else agg_cols
+        # bound metadata.json growth, auto-merge per-commit manifests, sane file size + codec.
         t_env.execute_sql("""
-            CREATE TABLE IF NOT EXISTS ice.ufms.platform_cells_flink (
-                window_end TIMESTAMP(3), cell_id STRING, cnt BIGINT,
-                n_vehicles BIGINT, avg_speed DOUBLE, emit_t TIMESTAMP(3)
-            ) WITH (
+            CREATE TABLE IF NOT EXISTS %s (%s) WITH (
                 'write.metadata.delete-after-commit.enabled' = 'true',
                 'write.metadata.previous-versions-max' = '10',
                 'commit.manifest-merge.enabled' = 'true',
-                'write.target-file-size-bytes' = '134217728'
-            )""")
-        stmt = f"INSERT INTO ice.ufms.platform_cells_flink {select}"
+                'write.target-file-size-bytes' = '134217728',
+                'write.parquet.compression-codec' = '%s'
+            )""" % (ice_tbl, cols, codec))
+        stmt = f"INSERT INTO {ice_tbl} {select}"
     else:
-        t_env.execute_sql(_sink_ddl(sink))
+        t_env.execute_sql(_sink_ddl(sink, raw))
         stmt = f"INSERT INTO sink_t {select}"
 
     print(f"[flink/{sink}] executing (once={once} window={window_s}s)")
@@ -167,8 +178,16 @@ def main():
     ap.add_argument("--topic", default=KAFKA_TOPIC)
     ap.add_argument("--window-s", type=int, default=WINDOW_SIZE_S)
     ap.add_argument("--once", action="store_true", help="bounded source then finish (smoke)")
+    ap.add_argument("--codec", default="zstd", choices=["zstd", "lz4", "snappy", "gzip"],
+                    help="Iceberg Parquet compression codec (Axis 3 codec sweep); "
+                         "ignored by the doris sink")
+    ap.add_argument("--table", default="",
+                    help="override iceberg target table (bare name -> ice.ufms.<name>); "
+                         "fresh names sidestep the bloated platform_cells_flink")
+    ap.add_argument("--raw", action="store_true",
+                    help="pass-through: append raw events (no windowed aggregation) to a raw table")
     args = ap.parse_args()
-    run(args.sink, args.window_s, args.once, args.topic)
+    run(args.sink, args.window_s, args.once, args.topic, args.codec, args.table, args.raw)
 
 
 if __name__ == "__main__":

@@ -34,6 +34,7 @@ SINKS="${SINKS:-doris iceberg}"
 ENGINES="${ENGINES:-spark flink}"
 RATES="${RATES:-3000 10000 20000}"
 CODEC="${CODEC:-zstd}"
+RAW="${RAW:-0}"                       # 1 = raw pass-through sinks (no H3 aggregation)
 SLICE="${SLICE:-medium}"
 TOPIC="${TOPIC:-ufms.telemetry}"
 REPS="${REPS:-3}"
@@ -116,8 +117,9 @@ kafka_wipe() {
 
 # ── sink job start / stop ────────────────────────────────────────────────────────
 SINK_PID=""; FLINK_JOB=""
-sink_start() {  # $1=sink $2=engine
-    local sink="$1" eng="$2" log_f="$3"
+sink_start() {  # $1=sink $2=engine $3=log $4=table(optional)
+    local sink="$1" eng="$2" log_f="$3" tbl="${4:-}"
+    local raw_flag=""; [[ "$RAW" == 1 ]] && raw_flag="--raw"
     SINK_PID=""; FLINK_JOB=""
     if [[ "$eng" == "spark" ]]; then
         rm -rf "/tmp/checkpoints/lakehouse_${sink}"
@@ -125,16 +127,26 @@ sink_start() {  # $1=sink $2=engine
             "$SPARK_HOME/bin/spark-submit" --master spark://stackie1:7077 \
             --conf spark.cores.max=10 \
             engines/spark/lakehouse_sink.py --sink "$sink" --topic "$TOPIC" \
-            --trigger-s "$TRIGGER_S" > "$log_f" 2>&1 &
+            --trigger-s "$TRIGGER_S" --codec "$CODEC" $raw_flag ${tbl:+--table "$tbl"} > "$log_f" 2>&1 &
         SINK_PID=$!
     else
         local sub
         sub=$("$FLINK_HOME/bin/flink" run -d -py engines/flink/lakehouse_sink.py \
             -pyexec "$PY" -pyclientexec "$PY" \
-            -- --sink "$sink" --topic "$TOPIC" --window-s "$WINDOW_S" 2>&1 | tee "$log_f")
+            -- --sink "$sink" --topic "$TOPIC" --window-s "$WINDOW_S" --codec "$CODEC" $raw_flag ${tbl:+--table "$tbl"} 2>&1 | tee "$log_f")
         FLINK_JOB=$(echo "$sub" | grep -oP 'JobID \K[0-9a-f]+' | head -1)
         log "flink sink job=$FLINK_JOB"
     fi
+}
+
+# create the doris raw table (DUPLICATE key, zstd) for raw pass-through ingest, once.
+ensure_doris_raw_table() {
+    doris_exec "CREATE TABLE IF NOT EXISTS platform_raw_speed (
+        vehicle varchar(50) NOT NULL, event_t bigint NOT NULL, speed double NULL,
+        x double NULL, y double NULL, emit_t datetime NULL
+      ) ENGINE=OLAP DUPLICATE KEY(vehicle, event_t)
+      DISTRIBUTED BY HASH(vehicle) BUCKETS 4
+      PROPERTIES('replication_num'='1','compression'='ZSTD');" || true
 }
 sink_stop() {
     [[ -n "$FLINK_JOB" ]] && "$FLINK_HOME/bin/flink" cancel "$FLINK_JOB" 2>/dev/null || true
@@ -157,11 +169,11 @@ sink_once() {  # $1=sink $2=engine $3=log
             "$SPARK_HOME/bin/spark-submit" --master spark://stackie1:7077 \
             --conf spark.cores.max=10 \
             engines/spark/lakehouse_sink.py --sink "$sink" --topic "$TOPIC" \
-            --trigger-s "$TRIGGER_S" --once > "$log_f" 2>&1
+            --trigger-s "$TRIGGER_S" --codec "$CODEC" --once > "$log_f" 2>&1
     else
         "$FLINK_HOME/bin/flink" run -py engines/flink/lakehouse_sink.py \
             -pyexec "$PY" -pyclientexec "$PY" \
-            -- --sink "$sink" --topic "$TOPIC" --window-s "$WINDOW_S" --once > "$log_f" 2>&1
+            -- --sink "$sink" --topic "$TOPIC" --window-s "$WINDOW_S" --codec "$CODEC" --once > "$log_f" 2>&1
     fi
 }
 
@@ -193,29 +205,47 @@ reset_sink() {  # $1=sink $2=engine  (clean table for a footprint measurement)
         # REST-catalog drop: deleting only the S3 objects leaves the Gravitino metadata
         # pointer dangling (next append/read -> NotFoundException on the gone metadata.json),
         # so purge the table through the Iceberg REST API; the sink's CREATE-IF-NOT-EXISTS
-        # then recreates it cleanly. The boto3 sweep below clears any orphaned data files.
-        curl -s -o /dev/null -X DELETE "http://stackie1:9181/iceberg/v1/namespaces/ufms/tables/${tbl}?purgeRequested=true" || true
+        # then recreates it cleanly. The boto3 sweep below is best-effort orphan cleanup only
+        # (the footprint measurement is listing-free), and is time-bounded so a bloated prefix
+        # -- which RustFS cannot list within any sane window -- can never hang the run.
+        curl -s -o /dev/null --max-time 120 -X DELETE "http://stackie1:9181/iceberg/v1/namespaces/ufms/tables/${tbl}?purgeRequested=true" || true
         "$PY" - "$tbl" <<'PYEOF' || true
-import sys, boto3
+import sys, time, boto3
 from botocore.client import Config
 tbl = sys.argv[1]
 s3 = boto3.client("s3", endpoint_url="http://stackie1:9000",
                   aws_access_key_id="stackie", aws_secret_access_key="Stackie@DATN253",
-                  config=Config(s3={"addressing_style": "path"}))
+                  config=Config(s3={"addressing_style": "path"},
+                                connect_timeout=8, read_timeout=30,
+                                retries={"max_attempts": 1}))
 pfx = f"lakehouse/iceberg/ufms/{tbl}/"
-pag = s3.get_paginator("list_objects_v2")
-keys = [o["Key"] for pg in pag.paginate(Bucket="stackie", Prefix=pfx) for o in pg.get("Contents", [])]
-for i in range(0, len(keys), 1000):
-    batch = [{"Key": k} for k in keys[i:i+1000]]
-    if batch:
-        s3.delete_objects(Bucket="stackie", Delete={"Objects": batch})
-print(f"[reset] cleared {len(keys)} objects under {pfx}")
+BUDGET_S = 90                                   # never spend longer than this on cleanup
+t0, n = time.time(), 0
+try:
+    pag = s3.get_paginator("list_objects_v2")
+    for pg in pag.paginate(Bucket="stackie", Prefix=pfx, PaginationConfig={"PageSize": 1000}):
+        batch = [{"Key": o["Key"]} for o in pg.get("Contents", [])]
+        if batch:
+            s3.delete_objects(Bucket="stackie", Delete={"Objects": batch}); n += len(batch)
+        if time.time() - t0 > BUDGET_S:
+            print(f"[reset] budget hit, cleared {n} objects (orphans may remain; harmless)"); break
+    else:
+        print(f"[reset] cleared {n} objects under {pfx}")
+except Exception as e:
+    print(f"[reset] sweep bounded/failed after {n} objects: {str(e)[:80]} (harmless)")
 PYEOF
     fi
 }
 
 # ── helper: parse a single-value CSV column (header + 1 data row) ───────────────
 csv_val() { awk -F, -v c="$2" 'NR==1{for(i=1;i<=NF;i++)if($i==c)k=i} NR==2{print $k}' "$1" 2>/dev/null; }
+
+# drop a (fresh, small) iceberg table via the REST catalog -- server-side, no client listing
+drop_iceberg_table() {  # $1=table
+    curl -s -o /dev/null --max-time 60 -X DELETE \
+        "http://stackie1:9181/iceberg/v1/namespaces/ufms/tables/${1}?purgeRequested=true" 2>/dev/null || true
+}
+reset_iceberg_table() { drop_iceberg_table "$1"; }      # ensure a fresh per-run table starts empty
 
 # ── Axis 1: ingest throughput + freshness ───────────────────────────────────────
 run_ingest_cell() {
@@ -227,24 +257,39 @@ run_ingest_cell() {
     log "=== INGEST $run_id (arch=$arch rate=$rate) ==="
     [[ $DRY_RUN -eq 1 ]] && { log "(dry-run) skip"; return; }
 
+    # per-sink target table. Iceberg: FRESH per-run table (the shared platform_cells{,_flink}
+    # are bloated); doris keeps platform_cells_speed (agg) or platform_raw_speed (raw). RAW=1
+    # switches both to raw pass-through tables.
+    local tbl="" freshtbl=""
+    if [[ "$sink" == "iceberg" ]]; then
+        if [[ "$RAW" == 1 ]]; then tbl="platform_raw_ax1_${eng}_${rate}_s${seed}"
+        else tbl="platform_cells_ax1_${eng}_${rate}_s${seed}"; fi
+        reset_iceberg_table "$tbl"; freshtbl="$tbl"
+    elif [[ "$RAW" == 1 ]]; then
+        tbl="platform_raw_speed"; ensure_doris_raw_table; doris_exec "TRUNCATE TABLE platform_raw_speed;" || true
+    fi
+
     ensure_services "$eng"
     kafka_wipe
-    sink_start "$sink" "$eng" "$d/engine.log"
+    sink_start "$sink" "$eng" "$d/engine.log" "$tbl"
     log "warm-up ${WARM_UP_S}s"; sleep "$WARM_UP_S"
     producer_start "$rate" "$d/producer.log"
 
     local grp=""; [[ "$eng" == flink ]] && grp="lakehouse-flink"
     nohup "$PY" bench/platform_sampler.py --sink "$sink" --engine "$eng" \
+        ${tbl:+--table "$tbl"} \
         ${grp:+--group "$grp"} --duration "$STEADY_STATE_S" --out "$d/sampler.csv" \
         > "$d/sampler.log" 2>&1 &
     local sp=$!
     nohup "$PY" bench/freshness_probe.py --sink "$sink" --engine "$eng" \
+        ${tbl:+--table "$tbl"} \
         --duration "$STEADY_STATE_S" --out "$d/fresh.csv" > "$d/fresh.log" 2>&1 &
     local fp=$!
     wait "$sp" "$fp" 2>/dev/null || true
 
     producer_stop
     sink_stop
+    [[ -n "$freshtbl" ]] && drop_iceberg_table "$freshtbl"   # keep the catalog tidy; data is already summarised
 
     # merge sampler + freshness summaries into one per-run row
     local s="$d/sampler.csv.summary" f="$d/fresh.csv.summary"

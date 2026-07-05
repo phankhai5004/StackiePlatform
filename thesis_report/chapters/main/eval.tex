@@ -27,7 +27,6 @@ RAM per node           & 15 GiB \\
 Network                & 1 Gbps LAN \\
 Kafka brokers          & 3 (KRaft, no ZooKeeper) \\
 Spark workers          & 3 $\times$ 7 cores = 21 total \\
-Flink TaskManagers     & 3 $\times$ 7 slots = 21 total \\
 Doris FE               & stackie1:9030 / 8030 \\
 Doris BE               & stackie2, stackie3 \\
 \bottomrule
@@ -42,13 +41,11 @@ streaming-platform configuration: Spark Structured Streaming, ingestion rate
 partitions, a 30-second watermark, and the Doris Stream Load sink.
 Each configuration is repeated up to 5 times; results report mean $\pm$
 standard deviation.
-Up to three \emph{streaming} engines are compared at the process stage: Spark
-Structured Streaming, the Python confluent-kafka single-process baseline, and
-native-JVM Flink. The Python baseline and the distributed micro-batch engine sit at
-opposite ends of the resource-footprint spectrum; Flink is evaluated through a
-native-JVM DataStream job rather than the PyFlink Python API, which could not sustain
-the medium-slice fan-out through Apache Beam's per-record bridge
-(\S\ref{sec:flink-native}).
+Two \emph{streaming} engines are compared at the process stage: Spark
+Structured Streaming and the Python confluent-kafka single-process baseline. The
+two sit at opposite ends of the deployment spectrum, a distributed micro-batch
+engine against a single-process consumer, so they bracket the resource-footprint
+and latency trade-off a practitioner actually chooses between.
 
 \paragraph{What is benchmarked (unit of analysis).}
 The hardware configuration is fixed and fully disclosed (\Cref{tab:cluster}), so
@@ -72,7 +69,7 @@ practice~\cite{KarimovEtAl2018, Raasveldt2018Fair}.
 \toprule
 Dimension & Values & Reported in \\
 \midrule
-Engine             & Spark, Python, Flink         & \Cref{sec:e2e-historical-note} \\
+Engine             & Spark, Python                & \Cref{sec:e2e-historical-note} \\
 Ingestion rate     & 3k, 10k, 20k, 100k events/s  & \Cref{tab:spark-throughput} \\
 Trigger interval   & 1--30\,s                     & \Cref{fig:eval:spark_trigger} \\
 Core count         & 3--21 cores                  & \Cref{fig:eval:spark_cores} \\
@@ -172,13 +169,14 @@ event time and the 2026 processing time and is not a latency; it is never used.)
 
 \Cref{tab:e2e-engine} reports this processing latency per engine from the
 parallel performance runs (12 partitions, parallelism 12, single-feature
-aggregation workload). Native-JVM Flink dominates on latency: p95 of 0.6\,s at
-10\,k\,rps and 0.9\,s at 100\,k\,rps, an order of magnitude below the Python
-baseline (2.5--7.8\,s) and roughly 30$\times$ below Spark (22--32\,s). Spark's
-latency is set by its micro-batch trigger and grows with load; Flink's event-time
-timers emit each window without batching, giving sub-second tail latency even at
-100\,k\,rps. The single-process Python baseline sits between the two, and is
-attractive when resident-set footprint matters more than tail latency. This is the
+aggregation workload). The single-process Python baseline is roughly an order of
+magnitude faster than Spark: p95 of 2.5\,s at 10\,k\,rps and 7.8\,s at
+100\,k\,rps, against Spark's 22--32\,s. Spark's latency is set by its micro-batch
+trigger and grows with load, while the Python consumer processes each event as it
+arrives and emits a window the moment it closes, without batching. The trade-off
+is deployment shape rather than correctness: the Python baseline is a single
+process with no horizontal scale-out path, whereas Spark's micro-batch latency
+buys a distributed engine that survives outgrowing one machine. This is the
 decisive systems difference between the engines for the streaming-ingest stage.
 
 \begin{table}[ht]
@@ -191,12 +189,10 @@ partitions), $n{=}3$ reps.}
 \toprule
 Rate & Engine & p50 (ms) & p95 (ms) & p99 (ms) \\
 \midrule
-\multirow{3}{*}{10\,k rps}  & Flink  & 159      & 606      & 1{,}715  \\
-                            & Python & 1{,}238  & 2{,}523  & 6{,}262  \\
+\multirow{2}{*}{10\,k rps}  & Python & 1{,}238  & 2{,}523  & 6{,}262  \\
                             & Spark  & 17{,}497 & 22{,}218 & 25{,}697 \\
 \midrule
-\multirow{3}{*}{100\,k rps} & Flink  & 318      & 923      & 2{,}456  \\
-                            & Python & 7{,}203  & 7{,}750  & 13{,}216 \\
+\multirow{2}{*}{100\,k rps} & Python & 7{,}203  & 7{,}750  & 13{,}216 \\
                             & Spark  & 21{,}894 & 32{,}001 & 56{,}911 \\
 \bottomrule
 \end{tabular}
@@ -235,40 +231,6 @@ Total projected live e2e: $\sim$40--60\,s p99 at the 3\,K-events/s target
 with the current trigger choice; this can be reduced to $\sim$3\,s p99
 at the cost of micro-batch overhead by setting trigger=1\,s (cf.\
 \Cref{fig:eval:spark_trigger}).
-
-
-\section{Flink Engine: PyFlink Throughput Wall and the Native-JVM Rewrite}
-\label{sec:flink-native}
-
-Flink was initially implemented with the PyFlink DataStream API, mirroring the
-Python pipeline. On the medium slice it never produced output: each event
-fans out to 30 overlapping sliding windows ($\sim$32\,M tuples), and every
-tuple must cross the JVM$\leftrightarrow$Python boundary through Apache Beam's
-portability layer (a separate Python process, gRPC data plane, per-record
-serialisation). The consumer lag never drained and no window ever closed within
-the run budget. The small slice ($\sim$2.6\,M tuples) did complete, confirming
-the bottleneck is Beam's per-record overhead rather than the workload itself.
-
-We therefore re-implemented the job in native JVM Flink: a Kafka source, an
-in-JVM H3 cell encoder (\texttt{uber/h3-java}, verified to emit cell identifiers
-bit-identical to the Python \texttt{h3} library), a keyed
-\texttt{ProcessFunction} holding the per-window aggregation state in managed
-state, and an event-time timer that emits each window on close. Rows are written
-with the official \texttt{flink-doris-connector}. With no Python in the data path
-the job sustains the full medium-slice fan-out and yields the lowest end-to-end
-latency of all three engines.
-
-\paragraph{Memory parity and per-window state sizing.}
-The Flink TaskManagers are given the same 10\,GB per-node memory budget as the
-Spark workers; in practice both engines settle at $\sim$9\,GB measured resident
-set on the workload, so the memory comparison is like-for-like. The per-window
-keyed-state model means state grows with the number of live sliding windows
-($\sim$60\,k on the medium slice); each window here retains only the $\sim$50
-active H3 cells, which fits comfortably within the budget. A configuration whose
-per-window state is large (for example a fixed wide counter table) can exhaust
-the TaskManager heap under this window count, a constraint that does not arise on
-the single-process Python baseline; sink-state sizing is therefore itself part of
-the platform design.
 
 
 % ============================================================================
@@ -765,6 +727,343 @@ $\Delta W = 30\,$s is the operational sweet spot: it admits most late events at
 modest added latency, while $\Delta W = 120\,$s would saturate the latency budget.
 
 % ============================================================================
+% PLATFORM: TWO-TIER VS LAKEHOUSE UNDER STREAMING INGEST
+% ============================================================================
+\section{Two-Tier Warehouse versus Lakehouse under Streaming Ingest}
+\label{sec:eval-platform}
+
+This section reports the head-to-head streaming-ingest benchmark of the two storage
+architectures of \Cref{ch:lakehouse}: the two-tier warehouse (Doris) and the lakehouse
+(Apache Iceberg on RustFS object storage, catalogued by a Gravitino Iceberg REST service).
+It complements the query-side TPC-DS study of \Cref{ch:serving} with the write path: the
+same Kafka stream is written to both stores by symmetric PySpark jobs through the native
+connectors (\texttt{spark-doris-connector} 26.0.0, Iceberg runtime 1.11.0), never through
+a hand-rolled Stream Load path, so the two legs differ only in the sink. Iceberg stands
+in for the open table formats; Delta Lake and Apache Hudi were brought up, but committing
+them reliably against the RustFS S3 endpoint proved fragile, and a one-format lakehouse
+leg keeps the comparison clean, so they are left to future work
+(\Cref{sec:future-lakehouse-bench}). Results are stored in
+\texttt{ufms.platform\_results}; the harness is \texttt{bench/run\_platform.sh} (figures
+by \texttt{bench/viz\_platform.py}).
+
+\paragraph{Protocol.}
+The producer replays the medium slice into Kafka at a fixed input rate
+$\in \{3, 10, 20, 100\}$\,K\,events/s (\texttt{PRODUCER\_REALTIME=1}), with a 60\,s warm-up
+and a 300\,s steady-state window, $n{=}3$ repetitions per cell, mean\,$\pm$\,sd, following
+the same discipline as the engine benchmarks~\cite{Ifath2025streamline, KarimovEtAl2018}.
+Only the services of the architecture under test run during a measurement (the 15\,GiB
+nodes cannot host Doris, Spark, and Gravitino simultaneously). Two output shapes are
+measured, because they stress the stores differently:
+\emph{aggregated}, the windowed per-cell aggregate (H3 resolution-8 cell $\times$ 300\,s
+window sliding by 10\,s), which is the serving table of the platform; and \emph{raw}, a
+pass-through of the original telemetry events (one committed row per input event), which is
+the master data that dominates disk at scale. The static axes (query latency, storage
+footprint, schema evolution) additionally load one \emph{identical} dataset into both
+stores (\texttt{bench/build\_shared\_dataset.py}; 879{,}441 raw rows, 1{,}246 aggregated
+cells), so any difference is the store, not the data.
+
+\paragraph{Ingest throughput (Axis 1).}
+On the aggregated shape the two stores commit near-identical row rates
+(\Cref{fig:eval:plat-throughput}): the committed rate grows from $\sim$45 to $\sim$91
+aggregate rows/s as the input rate rises from 3\,K to 100\,K\,events/s, and Doris and
+Iceberg tie at every rate. This is expected: the output volume is bounded by the
+aggregation (a few thousand cell-window rows per slide), so the sink is never the
+bottleneck and the aggregated shape cannot separate the stores on throughput. The raw
+shape can (\Cref{fig:eval:plat-throughput-raw}): with one committed row per event, the
+sinks saturate at $\sim$20.8\,K (Doris) versus $\sim$20.3\,K (Iceberg) rows/s at
+100\,K input, a tie within noise. Neither store's connector is the bottleneck below
+saturation; both track the input rate exactly at 3--20\,K\,events/s.
+
+\paragraph{Freshness (Axis 1).}
+Freshness is the emit-to-query-visible delay, the metric that structurally separates a
+warehouse from a lakehouse: Doris makes rows visible when a Stream Load transaction
+commits, while Iceberg exposes data only when a snapshot commits, so the commit cadence is
+a floor on lakehouse freshness. \Cref{fig:eval:plat-freshness} shows the consequence on
+the aggregated shape: Doris reaches a median of $\sim$4.5\,s against Iceberg's
+$\sim$5.0\,s. On raw pass-through (\Cref{fig:eval:plat-freshness-raw}) the gap widens in
+Doris's favour (median 2.6\,s versus 4.4\,s), since no window must close before a row can
+appear. The p95/p99 tails overlap across stores (9--12\,s on the raw shape); the
+structural difference is the median.
+
+\paragraph{Query latency (Axis 2).}
+On the identical shared datasets, Doris answers every query one to two orders of magnitude
+faster (\Cref{fig:eval:plat-query,fig:eval:plat-query-raw}). On the aggregated table the
+suite (Q1 latest-window lookup, Q2 range scan, Q3 heavy aggregate) takes 14--78\,ms on
+Doris against 660--2{,}683\,ms on Iceberg via Spark SQL (34--46$\times$); on the 879\,K-row
+raw table the gap grows to 75--127\,ms versus 6.4--9.8\,s (63--87$\times$), because every
+Iceberg query pays the object-store scan and Spark SQL session overhead while Doris serves
+from its key-sorted, indexed segments over the MySQL protocol. The under-write penalty
+(the same queries issued while a live 10\,K\,events/s raw ingest commits into the table)
+is modest on Iceberg, $+$0.3--1.1\,s per query ($+$3--11\%, the cost of planning against
+freshly committed snapshots), and not measurable on Doris, where the deltas are negative
+because cache warming outweighs any write interference
+(\Cref{fig:eval:plat-query-raw-uw}). This is consistent with, and at the low end of, the
+static TPC-DS gap of \Cref{ch:serving}.
+
+\paragraph{Storage footprint (Axis 3).}
+Footprint is compared at one explicitly fixed codec on both stores, lz4 (Doris tables
+created with \texttt{"compression"="LZ4"}, Iceberg with
+\texttt{write.parquet.compression-codec=lz4}), so the numbers measure the storage
+engines rather than two different compressors. The verdict depends on the data shape and
+reverses between the two shapes
+(\Cref{fig:eval:plat-footprint,fig:eval:plat-footprint-raw}). On the small aggregated
+serving table (1{,}246 identical rows) Iceberg is $\sim$1.9$\times$ denser: 60.5\,B/row
+against Doris's 112.6, because Doris's fixed per-tablet overhead (indexes, merge-on-write
+bitmaps) dominates at this tiny scale. On the raw telemetry the verdict flips: Doris is
+denser on every raw dataset measured, 8.3 versus 12.8\,B/row on the identical
+879{,}441-row medium dataset (1.5$\times$), and still ahead at 11.9 versus 13.5 and 11.3
+versus 12.8 on the sparser compositions of the scale study below (1.1$\times$). The size
+of Doris's margin is set by value repetition: the medium slice samples densely (median
+per-vehicle gap 10\,s) with buses often stationary, so the \emph{median} coordinate delta
+between a vehicle's consecutive rows is exactly zero, and Doris's key-sorted
+duplicate-key storage turns those runs of identical values into near-nothing, where
+unsorted Parquet pages cannot. Parquet is the more stable encoder across compositions
+(12.8--13.5\,B/row) while Doris moves with the repetitiveness of the data
+(8.3--11.9\,B/row); composition sets the margin, not the winner. Iceberg's table-format
+metadata is negligible after maintenance (under 0.2\% of data bytes on the raw
+datasets).
+
+\paragraph{Resilience (Axis 4a).}
+Faults are injected mid-stream at 20\,K\,events/s (Spark worker kill, Kafka broker kill,
+\texttt{netem} link degradation), and recovery is the return of the committed-row rate to
+its pre-fault baseline (\Cref{fig:eval:plat-recovery}). The two sinks separate sharply
+under the same engine and the same faults. The Doris leg recovers within seconds from
+every fault (worker kill 5.3\,s, broker kill 7.3\,s, \texttt{netem} 4.0\,s). The Iceberg
+leg does not return to baseline within the 300\,s observation window for any injected
+fault: after an executor loss the job's Iceberg commit coordination stalls, mirroring the
+driver-side fragility analysed in \S\ref{sec:fault-recovery}. A sink whose visibility
+depends on table-format commits inherits the engine's commit-path fragility, where the
+warehouse's transactional load path degrades more gracefully.
+
+\paragraph{Schema evolution (Axis 4b).}
+Adding a nullable column while ingest runs is fast and online on both stores: Doris light
+schema change applies in 34--38\,ms and Iceberg's metadata-only evolution in
+256--363\,ms, on both the aggregated tables and the 3.9\,M-row raw tables, with zero
+reader downtime (a hot-path reader probe polling across the change never fails on either
+store or shape) and the pre-change snapshot still readable on both
+(\Cref{fig:eval:plat-schema}). Schema agility is thus not a differentiator at this scale;
+both formats deliver it.
+
+\paragraph{Scale and composition validity.}
+To test whether the static-axis conclusions survive a larger table, the footprint and
+query axes were repeated on a second identical-dataset pair built from the large slice:
+3{,}867{,}642 raw rows (189 vehicles over a month, median per-vehicle gap 20\,s) loaded
+into fresh tables in both stores, a 4.4$\times$ size step over the 879\,K medium dataset
+(\Cref{fig:eval:plat-scale}). The query verdict is robust to scale, and neither store
+degrades: Doris stays flat (mean 105\,ms at 879\,K, 75\,ms at 3.9\,M; its indexed,
+key-sorted segments make the lookup and aggregate queries size-insensitive at this range)
+and Iceberg even improves (8.0\,s to 4.2\,s) because its latency is dominated by fixed
+Spark SQL planning and object-store round trips rather than scan volume, leaving a
+25--260$\times$ gap per query at 3.9\,M rows. The na\"ive expectation that the lakehouse
+degrades linearly with table size is therefore wrong at this scale; the gap is structural
+overhead, not scan cost. On the footprint axis Doris's density moves between the two
+datasets (8.3 versus 11.3\,B/row), but the size step is confounded with a composition
+change, so a \emph{controlled} third dataset isolates the cause: a whole-vehicle subset
+of the large slice at the medium dataset's size (896{,}792 rows; whole vehicles rather
+than sampled rows, so each vehicle's cadence is preserved). On it Doris stores
+11.9\,B/row and Iceberg 13.5: the same size as the dense dataset, the same densities as
+the sparse one. Doris's margin therefore follows composition, not size, closing the
+confound, while the raw-shape winner is the same on all three datasets. Doris compaction
+is part of the measurement discipline here: the freshly loaded tables report their sizes
+after rowset compaction settles (verified via the BE compaction status), so the numbers
+are the maintained state, not load-time fragmentation.
+
+\paragraph{Longevity: maintenance debt under sustained ingest.}
+The 300\,s steady-state windows above cannot show the property operators fear most in a
+streaming lakehouse: the accumulation of small files and snapshots over hours of
+continuous commits. A 90-minute sustained run measures it directly: each store ingests
+the raw stream at a committed $\sim$7.9\,K\,rows/s (43.0\,M rows), sampled every minute
+(\Cref{fig:eval:plat-longevity}). Iceberg accrues debt linearly, one snapshot per 5\,s
+micro-batch commit and roughly ten data files per commit, reaching 10{,}441 data files
+and 1{,}066 snapshots after 90 minutes. Two things do \emph{not} happen within this
+horizon: freshness does not drift (visibility age holds at $\sim$2\,s throughout,
+because the manifest-merge writer settings keep planning cost bounded), and the
+table-format metadata stays small (0.65\% of data bytes). The debt is nonetheless real
+and must be repaid by an operator: the standard maintenance pass
+(\texttt{rewrite\_data\_files}, \texttt{rewrite\_manifests}, \texttt{expire\_snapshots})
+ran for eight minutes on this table and halved Iceberg's own footprint, 10.0 to
+4.8\,B/row, while collapsing 1{,}078 snapshots to one. Doris under the identical load
+needs none of this: its internal compaction runs continuously (visibility age steady at
+$\sim$1\,s, no operator action), and there is no table-format metadata to expire. The
+operational contrast, scheduled maintenance compute versus built-in continuous
+compaction, is thus the real cost axis of the lakehouse, rather than any measured
+freshness or metadata degradation at this timescale. (This run uses the sinks'
+operational zstd default and loops the medium slice $\sim$49$\times$; its density panel
+is therefore Iceberg's own before/after-maintenance behaviour, and the cross-store
+density comparison is drawn only from the codec-controlled lz4 datasets above.)
+
+\begin{table}[ht]
+\centering
+\caption{Two-tier (Doris) versus lakehouse (Iceberg) head-to-head, by output shape.
+Identical shared datasets for query/footprint/schema; footprint rows at an explicitly
+fixed lz4 codec on both stores; means over $n{\geq}3$ repetitions (queries: 10).
+Generated by \texttt{bench/viz\_platform.py}
+(\texttt{raw\_vs\_aggregated\_headtohead.csv}).}
+\label{tab:plat-headtohead}
+\begin{tabular}{llrrl}
+\toprule
+Metric & Shape & Doris & Iceberg & Winner \\
+\midrule
+Commit rate @100\,K input (rows/s) & aggregated & 91 & 91 & tie \\
+                                   & raw        & 20{,}774 & 20{,}266 & tie \\
+Freshness p50 (ms)                 & aggregated & 4{,}456 & 5{,}010 & Doris \\
+                                   & raw        & 2{,}586 & 4{,}352 & Doris \\
+Query Q1 mean (ms)                 & aggregated & 78 & 2{,}683 & Doris \\
+                                   & raw        & 127 & 7{,}950 & Doris \\
+Query Q3 mean (ms)                 & aggregated & 14 & 660 & Doris \\
+                                   & raw        & 75 & 6{,}396 & Doris \\
+Footprint (B/row, lz4)             & aggregated & 112.6 & 60.5 & Iceberg \\
+                                   & raw        & 8.3 & 12.8 & Doris \\
+Schema change (ms)                 & aggregated & 34 & 256 & Doris \\
+                                   & raw        & 34 & 363 & Doris \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Verdict.}
+\Cref{tab:plat-headtohead} summarises (the query and footprint rows report the identical
+879\,K medium dataset; \Cref{fig:eval:plat-scale} shows how each behaves at 4.4$\times$
+the size). On the serving aggregate the lakehouse's single genuine performance win is
+storage density. On the raw master data, the workload that actually grows with the fleet,
+the two-tier warehouse wins every latency axis measured, robustly across both table
+sizes: it matches Iceberg's ingest rate, is fresher at the median, serves queries
+25--260$\times$ faster, and changes schema online an order of magnitude faster. It is
+also the denser raw store on every dataset measured, by 1.5$\times$ on repetition-heavy
+telemetry and 1.1$\times$ on sparser compositions; the data's composition sets that
+margin, and the aggregated serving table is where Iceberg's density win lives
+(1.9$\times$). The lakehouse retains its architectural advantages,
+open Parquet files on cheap object storage readable in place by any engine, but on this
+cluster and workload they are not performance advantages. These findings feed the
+architecture recommendation in \Cref{sec:recommendation}.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{graphics/Platform/eval_platform_throughput.pdf}
+\caption{Platform Axis 1, aggregated shape: committed aggregate rows/s versus input rate
+(symlog). The two stores tie at every rate; the output volume is aggregation-bounded, so
+the aggregated shape cannot separate the stores on throughput.}
+\label{fig:eval:plat-throughput}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{graphics/Platform/eval_platform_throughput_raw.pdf}
+\caption{Platform Axis 1, raw pass-through: one committed row per event. Both sinks track
+the input rate exactly up to 20\,K\,events/s and saturate at $\sim$20\,K\,rows/s at
+100\,K input, a tie within noise.}
+\label{fig:eval:plat-throughput-raw}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{graphics/Platform/eval_platform_freshness.pdf}
+\caption{Platform Axis 1: end-to-end freshness (emit to query-visible), aggregated shape.
+Doris is fresher at the median; Iceberg's snapshot-commit cadence is the floor on its
+freshness.}
+\label{fig:eval:plat-freshness}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{graphics/Platform/eval_platform_freshness_raw.pdf}
+\caption{Platform Axis 1: end-to-end freshness on the raw pass-through shape. With no
+window to close, Doris reaches a 2.6\,s median against Iceberg's 4.4\,s snapshot-commit
+floor; the p95/p99 tails overlap.}
+\label{fig:eval:plat-freshness-raw}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{graphics/Platform/eval_platform_query.pdf}
+\caption{Platform Axis 2: query latency on the identical aggregated dataset (log scale),
+cold and under concurrent write. Doris serves 34--46$\times$ faster; the under-write
+penalty is negligible on both stores.}
+\label{fig:eval:plat-query}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{graphics/Platform/eval_platform_query_raw.pdf}
+\caption{Platform Axis 2 on the identical 879\,K-row raw table (log scale): 75--127\,ms
+(Doris) versus 6.4--9.8\,s (Iceberg via Spark SQL), a 63--87$\times$ gap.}
+\label{fig:eval:plat-query-raw}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\linewidth]{graphics/Platform/eval_platform_query_raw_uw.pdf}
+\caption{Platform Axis 2, read-under-write on the raw table (log scale): the same
+queries cold and while a live 10\,K\,events/s raw ingest commits into the table. Iceberg
+pays a $+$3--11\% penalty for planning against freshly committed snapshots; Doris shows
+no measurable penalty.}
+\label{fig:eval:plat-query-raw-uw}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.9\linewidth]{graphics/Platform/eval_platform_footprint.pdf}
+\caption{Platform Axis 3, aggregated shape (lz4 on both stores): on-disk size before and
+after table maintenance, with table-format metadata stacked. On small aggregated tables
+Iceberg is $\sim$1.9$\times$ denser than Doris (60.5 versus 112.6\,B/row).}
+\label{fig:eval:plat-footprint}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.8\linewidth]{graphics/Platform/eval_platform_footprint_raw.pdf}
+\caption{Platform Axis 3, raw shape (lz4 on both stores): the identical 879{,}441 raw
+rows occupy 8.3\,B/row in Doris versus 12.8\,B/row in Iceberg; the footprint verdict
+reverses on the master data.}
+\label{fig:eval:plat-footprint-raw}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.9\linewidth]{graphics/Platform/eval_platform_recovery.pdf}
+\caption{Platform Axis 4a: fault recovery per injected fault (aggregated shape,
+20\,K\,events/s). The Doris leg recovers in seconds from every fault; the Iceberg leg
+does not return to baseline within the 300\,s window for any fault.}
+\label{fig:eval:plat-recovery}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.8\linewidth]{graphics/Platform/eval_platform_schema.pdf}
+\caption{Platform Axis 4b: online schema evolution (add a nullable column during ingest).
+Both stores apply the change online with zero reader downtime; Doris in $\sim$34\,ms,
+Iceberg in $\sim$256\,ms.}
+\label{fig:eval:plat-schema}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{graphics/Platform/eval_platform_longevity.pdf}
+\caption{Longevity: 90 minutes of sustained raw ingest ($\sim$7.9\,K committed rows/s,
+43\,M rows per store). Left: Iceberg accumulates data files and snapshots linearly
+(Doris's tablet version is the analogous cumulative commit counter; its live rowsets are
+compacted away continuously). Middle: Iceberg's own on-disk density over time under its
+operational codec; the annotation is the maintenance repayment (an 8-minute
+rewrite+expire job, 10.0 to 4.8\,B/row). Right: visibility age of the newest data holds
+steady on both stores; the lakehouse debt at this timescale is operational (maintenance
+compute), not freshness.}
+\label{fig:eval:plat-longevity}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{graphics/Platform/eval_platform_scale.pdf}
+\caption{Scale and composition validity of the raw static axes (footprint at lz4 on both
+stores). Left: on-disk density across the three raw datasets, dense 879\,K (medium
+slice), the whole-vehicle sparse subset at the same size (composition control), and the
+sparse 3.9\,M large slice. Doris wins all three; its margin moves with composition (8.3
+versus 11.9\,B/row at the \emph{same} size) while Parquet stays at 12.8--13.5, so
+composition sets the margin, not the winner. Right: the query gap is robust to a
+4.4$\times$ size step, and both stores are flat or improving (Iceberg's latency is fixed
+Spark SQL and object-store overhead, not scan cost).}
+\label{fig:eval:plat-scale}
+\end{figure}
+
+% ============================================================================
 % THREATS TO VALIDITY
 % ============================================================================
 \section{Threats to Validity}
@@ -825,13 +1124,11 @@ modest added latency, while $\Delta W = 120\,$s would saturate the latency budge
         Spark workers, Kafka brokers, and the OS. Sustained sink rates
         beyond 15\,K\,rows/s should be treated as stretch goals; the
         baseline pass criterion is set at this conservative ceiling.
-  \item \textbf{Engine scope}: up to three streaming engines are compared,
-        Spark Structured Streaming, the Python confluent-kafka baseline, and
-        native-JVM Flink (\S\ref{sec:flink-native}); the PyFlink Python API was
-        found unable to sustain the medium-slice fan-out. These bracket the
-        deployment spectrum from a distributed micro-batch engine to a
-        single-process consumer. A wider survey (Beam, Storm, Kafka Streams)
-        is left as future work.
+  \item \textbf{Engine scope}: two streaming engines are compared, Spark
+        Structured Streaming and the Python confluent-kafka baseline. These
+        bracket the deployment spectrum from a distributed micro-batch engine to
+        a single-process consumer. A wider engine survey (Flink, Beam, Storm,
+        Kafka Streams) is left as future work.
   \item \textbf{Single producer process}: the workload uses one Python
         producer with controlled ordering. In production, multiple
         producers across regions would be required; per-partition
@@ -852,4 +1149,32 @@ modest added latency, while $\Delta W = 120\,$s would saturate the latency budge
         other under identical conditions. Each engine--codec configuration was
         built from the same source Parquet; per-query repetition counts vary by
         engine, so single-query outliers are reported as medians.
+\end{itemize}
+
+\subsection{Platform-Benchmark Validity (\Cref{sec:eval-platform})}
+
+\begin{itemize}
+  \item \textbf{Steady-state duration}: the per-cell measurements hold 300\,s of
+        steady state; the longevity study extends this to 90 minutes of continuous
+        commits per store and finds no freshness or metadata degradation within that
+        horizon, with the lakehouse's file/snapshot debt repaid by an 8-minute
+        maintenance job. Multi-day horizons, where expired-snapshot garbage and
+        partition growth also come into play, remain unmeasured.
+  \item \textbf{Rate grid}: the input-rate sweep is \{3, 10, 20, 100\}\,K\,events/s.
+        The raw-shape saturation point lies between 20\,K (sustained) and 100\,K
+        (saturated at $\sim$20--23\,K committed rows/s) and was not located more
+        precisely; the reported ceiling is the committed rate at 100\,K input.
+  \item \textbf{Storage co-tenancy}: RustFS (the lakehouse object store) and the
+        Doris BEs run on the same three nodes, so storage-layer isolation between
+        the architectures is imperfect even though only one architecture's services
+        are up during a measurement.
+  \item \textbf{Static-axis scale}: the identical-dataset axes are measured at two
+        sizes, 879\,K and 3.9\,M raw rows (\Cref{fig:eval:plat-scale}); the query
+        verdict is stable across them. The two datasets are different slices of the
+        production stream (50 vehicles over a week versus 189 over a month), so the raw
+        size step alone would confound size with composition; the whole-vehicle
+        composition-control subset (896\,K sparse rows: same size as the dense dataset,
+        same densities as the sparse one) resolves that confound for the footprint
+        axis. Footprint comparisons are made at a fixed lz4 codec on both stores; other
+        codecs may shift the margins.
 \end{itemize}

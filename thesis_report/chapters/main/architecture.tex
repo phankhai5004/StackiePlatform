@@ -15,8 +15,8 @@ raw GPS data to a queryable serving store.
   pre-exported to twelve partitioned CSV files. \textbf{(2)~Transport}: the
   producer streams JSON keyed by vehicle into the Kafka topic
   \texttt{ufms.telemetry} (12 partitions, RF=3, zstd). \textbf{(3)~Processing}:
-  three streaming engines (Spark Structured Streaming, native-JVM Flink
-  DataStream, and a single-process Python baseline) consume the topic and compute
+  two streaming engines (Spark Structured Streaming and a single-process Python
+  baseline) consume the topic and compute
   per-cell windowed aggregates. \textbf{(4)~Sink}: the aggregates land in the
   serving store, the two-tier Apache Doris warehouse via Stream Load (or, in the
   lakehouse variant, an open table format on object storage, \Cref{ch:lakehouse}),
@@ -120,31 +120,12 @@ cells at resolution 8: the full state fits in driver memory.
 For global cardinality (millions of cells), a distributed
 \texttt{applyInPandasWithState} approach would be required.
 
-\subsection{Flink DataStream}
-
-The Flink job (\texttt{jobs/flink/topk.py}) uses a two-stage fan-out
-architecture:
-\begin{enumerate}
-  \item \textbf{Fan-out}: Each event is flat-mapped to 30 \texttt{(window\_end, cell)}
-        pairs, one per overlapping window. Time complexity: $O(W/S) = O(30)$ per event.
-  \item \textbf{Keyed aggregation}: The stream is keyed by \texttt{window\_end}
-        (epoch seconds), so all events contributing to the same window land on the
-        same TaskManager slot. A \texttt{KeyedProcessFunction} maintains the
-        per-window aggregation state in RocksDB \texttt{ValueState} and registers an
-        event-time timer at \texttt{window\_end + WATERMARK\_S} milliseconds.
-  \item \textbf{Emission}: When the timer fires, the process function emits the
-        window's aggregate to Doris via Stream Load, and clears state.
-\end{enumerate}
-
-Flink's event-time watermark is computed from the \texttt{event\_t} field
-with bounded-out-of-orderness of $\Delta W = 30\,\text{s}$.
-
 \subsection{Python Baseline}
 
 The Python baseline (\texttt{python\_baseline/topk.py}) runs as a single
 process on \texttt{stackie1}. It consumes from Kafka using \texttt{confluent-kafka}
-with a batch size of 500 messages per poll. Window management mirrors the Flink
-logic: a dict of \texttt{(window\_start, window\_end) $\to$ aggregation state} is
+with a batch size of 500 messages per poll. Window management is explicit: a dict
+of \texttt{(window\_start, window\_end) $\to$ aggregation state} is
 maintained in memory, with completed windows emitted every 10 seconds.
 
 The baseline establishes the maximum throughput achievable without JVM or
@@ -231,24 +212,6 @@ all micro-batch rows before processing. This avoids serialization of window
 state across executors but limits scalability beyond the driver's memory.
 For the HCMC workload ($\approx$5{,}000 cells $\times$ 30 windows per event
 $\approx$ 24 MB peak state), driver-side processing is sufficient.
-
-\subsection{Flink 1.20.1}
-
-Flink~\cite{ApacheFlink} provides true per-event processing via the
-DataStream API with event-time semantics, watermarks, and managed state.
-
-\begin{itemize}
-  \item \textbf{State backend}: RocksDB for the per-window aggregation state,
-        enabling incremental checkpoints and memory-safe operation under
-        high window counts.
-  \item \textbf{TaskManagers}: three TaskManagers (one per cluster node),
-        each with 7 slots, providing 21 total slots, matching Spark's core count.
-  \item \textbf{Checkpointing}: 30-second interval with fixed-delay restart
-        strategy (3 attempts, 15-second delay) for fault tolerance experiments.
-  \item \textbf{Fan-out parallelism}: the flat-map operator (fan-out to 30
-        windows) and the KeyedProcessFunction (keyed by window\_end) are
-        both at parallelism 12, matching the Kafka partition count.
-\end{itemize}
 
 \subsection{Python Confluent-Kafka Baseline}
 

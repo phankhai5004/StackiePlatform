@@ -19,7 +19,8 @@ Keeps every table's real BUCKETS n so the lz4 and zstd dbs differ ONLY by codec
 Runs locally (DDL over the Doris MySQL port). After applying it verifies that
 SHOW CREATE TABLE <db>.store_sales echoes "compression" = "<codec>", and aborts loudly
 if absent (that silent fallback is exactly the bug this fixes). Load data afterwards with
-tpcds/prep/load_doris.py --db <db> (run on the node holding the .dat).
+the spark-doris-connector loader:
+  spark-submit tpcds/prep/load_doris.py --db <db>   (reads the .dat via Spark).
 """
 import argparse
 import re

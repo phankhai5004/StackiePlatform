@@ -10,14 +10,12 @@ uv sync
 mysql -h stackie1 -P 9030 -u root -p -e "
   SELECT COUNT(*) FROM stackie.gps_raw;"
 # Expected: 1002322490
-
-/opt/flink/bin/start-cluster.sh
 \end{lstlisting}
 
 \section{Running Platform Benchmarks}
 
 \begin{lstlisting}[caption={Run the platform sweeps.}]
-# Engine throughput / latency sweeps (Spark, Python, Flink)
+# Engine throughput / latency sweeps (Spark, Python)
 bash bench/run.sh --slice medium
 
 # Engine fault recovery and network-condition sensitivity

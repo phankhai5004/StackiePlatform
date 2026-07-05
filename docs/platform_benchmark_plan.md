@@ -283,12 +283,18 @@ schema      in {static, add-nullable-col}              (axis 4)
 
 ## Result storage
 
-Platform-only table `ufms.infra_bench_results` (no algorithm tables). Keys + dims:
-`run_id, sink, engine, codec, rate_rps, fault, schema`. Metric columns (see the metrics
-summary): `write_rps, lag_records, freshness_p50/p95/p99_ms, query_p50/p95/p99_ms,
-query_delta_uw_ms, footprint_gib, compression_ratio, meta_overhead_pct, recovery_s,
-tput_drop_pct, net_p50/p95/p99_ms, schema_change_ms, reader_downtime_s`. Each row also
-stores `reps`, `mean`, `sd`. Visualise with the `bench/viz_*` pattern.
+Platform-only table **`ufms.platform_results`** (one row per run; `infra_bench_results` is
+the older component-tuning table and is NOT used here). Keys + dims:
+`run_id, arch, sink, engine, codec, rate_rps, fault, schema_mode, slice, dataset`. The
+`dataset` dim distinguishes the two output shapes: `aggregated` (windowed H3-cell rows,
+run_ids `plat_*`/`shared_*`) vs `raw` (event pass-through, run_ids `rawplat_*`/
+`rawstatic_*`/`rawscale_*`; the loader derives it from the run_id prefix). Metric columns
+(see the metrics summary): `write_rps, lag_records, freshness_p50/p95/p99_ms,
+query_p50/p95/p99_ms, query_delta_uw_ms, footprint_gib, compression_ratio, bytes_per_row,
+meta_overhead_pct, recovery_s, tput_drop_pct, net_p50/p95/p99_ms, schema_change_ms,
+reader_downtime_s`. Load from disk with `bench/load_platform_results.py` (globs
+`results/platform/*/summary.csv` + `*/schema.csv`; full rebuild = TRUNCATE then reload);
+figures + the raw-vs-aggregated head-to-head CSV by `bench/viz_platform.py`.
 
 ## Phases
 
@@ -301,6 +307,68 @@ stores `reps`, `mean`, `sd`. Visualise with the `bench/viz_*` pattern.
 4. Axis 4 (resilience + schema evolution).
 5. Aggregate -> `infra_bench_results`; figures; fold numbers into the thesis eval chapter.
 
+## Raw-data extension (executed 2026-07-02/03)
+
+The four axes above measure the **aggregated** output shape (windowed H3-cell rows). A
+second pass measures the **raw** shape: `--raw` pass-through in both sink jobs (one
+committed row per input event: vehicle/event_t/speed/x/y[/emit_t]), because raw master
+data is what dominates disk and IO at scale, and because the aggregated shape is
+aggregation-bounded (~1e2 rows/s output) and cannot separate the stores on throughput.
+
+- Axis 1 raw: `RAW=1 bench/run_platform.sh` (`rawplat_*` run_ids, 4 sinks x 4 rates x n=3).
+- Static axes raw: `bench/run_raw_static.sh` — footprint + query (`--raw` query set:
+  vehicle-track / range / per-vehicle aggregate) + schema on ONE identical 879k-row raw
+  dataset in fresh tables (`bench/build_shared_dataset.py --window-s -1`).
+- Scale validity: `bench/run_raw_scale.sh` repeats footprint + query on the large slice
+  (`data/large`, 3,867,642 rows after the HCMC bbox filter, 189 vehicles / 30 days) —
+  `rawscale_*` run_ids, `DORIS_ONLY=1` re-runs just the doris leg.
+- Axis 4a raw is skipped (fault recovery is data-shape-invariant; measured on aggregated).
+- **Result: on raw data Doris wins every LATENCY axis, robustly across a 4.4x size step**
+  (throughput tie ~20k rows/s; freshness 2.6 vs 4.4s; query 25-260x at both 879k and 3.9M;
+  schema 34 vs 363ms). **Footprint has NO fixed winner — it is data-composition-dependent:**
+  doris 4.2 B/row vs iceberg 8.8 on the dense idle-heavy medium slice (median per-vehicle
+  gap 10s, median coordinate delta = 0 -> key-sorted runs compress to ~nothing), but doris
+  10.6 vs iceberg 8.3 on the sparser large slice (gap 20s, coordinates change every row).
+  Parquet is the stable encoder (8.3-8.8 across compositions); doris swings (4.2-10.6).
+  Iceberg query latency is fixed-overhead-bound (Spark SQL planning + object-store round
+  trips), NOT scan-bound at this range: it *improved* 8.0s -> 4.2s at 4.4x the rows.
+  See `sec:eval-platform` + `fig:eval:plat-scale` in the thesis.
+- **Composition control (2026-07-03, `bench/run_raw_followup.sh`):** whole-vehicle 897k
+  subset of the large slice (same size as the dense medium set, sparse cadence preserved;
+  `build_shared_dataset.py --stage subset`) -> doris 11.2 vs iceberg 9.1 B/row. Same size,
+  same footprint as the 3.9M sparse set -> **density follows composition, not size; confound
+  closed.**
+- **Raw under-write (same script):** Q1-Q3 cold then under live 10k events/s raw ingest
+  (fresh 879k tables + streaming sink): iceberg +255-1115ms (+3-11%); doris deltas negative
+  (cache warming > write interference) = no measurable penalty.
+- **Raw schema 4b re-run with fixed probe** (`schema_evolution.py --raw`, probes the
+  vehicle-track query instead of the aggregated-only `window_end`): zero reader downtime on
+  raw for BOTH stores (doris 38ms / iceberg 336ms change latency); previous raw downtime
+  numbers were probe artifacts.
+- **Longevity (2026-07-03, `bench/run_raw_longevity.sh` + `longevity_sampler.py`):** 90 min
+  sustained raw ingest per store (~7.9k committed rows/s, 43.0M rows). Iceberg: linear debt
+  (10,441 data files, 1,066 snapshots), freshness steady ~2s, metadata 0.65%; maintenance
+  (`iceberg_maintain.py --table`, 8-minute job) repaid 10.0 -> 4.8 B/row and 1,078 -> 1
+  snapshots. Doris: freshness steady ~1s, density settles ~9 B/row, zero operator action.
+  The lakehouse cost at this timescale is operational (scheduled maintenance compute), not
+  freshness/metadata degradation. Caveat: medium slice looped ~49x, so absolute densities
+  are not comparable to the static sets. Figures: `eval_platform_longevity`,
+  `eval_platform_query_raw_uw`, `eval_platform_scale` (composition bars).
+
+## Report conventions (2026-07-03 decisions)
+
+- **Footprint comparisons in the thesis are lz4-only** (both stores at an explicitly fixed
+  lz4 codec: doris `"compression"="LZ4"`, iceberg `write.parquet.compression-codec=lz4`);
+  `bench/run_raw_fp_lz4.sh` produced the `rawlz4{dense,comp,scale}_fp_*` runs. Under lz4
+  doris wins ALL raw datasets (8.3/11.9/11.3 vs iceberg 12.8/13.5/12.8 B/row; composition
+  sets the margin, not the winner) and iceberg keeps the aggregated win (60.5 vs 112.6).
+  The zstd-era numbers (doris 4.2 dense, iceberg edging sparse) remain in platform_results
+  but are not compared in the report.
+- **Flink is excluded from all thesis text and visualizations** (viz_platform.py filters
+  engine='spark'); the flink benchmark data stays in platform_results and results/ dirs
+  untouched. The report's platform comparison is Spark-fed {Doris vs Iceberg}; the engine
+  study is Spark vs Python.
+
 ## Known limitations & operational notes (from bring-up)
 
 - **Scope = {Spark, Flink} x {Doris, Iceberg}; Delta + Hudi dropped.** All four matrix cells
@@ -311,6 +379,11 @@ stores `reps`, `mean`, `sd`. Visualise with the `bench/viz_*` pattern.
   deep `delta-standalone`/`delta-kernel`/parquet4s/shapeless dependency chain and still does not
   terminate a bounded write. Spark can sink all formats, but to keep the matrix symmetric the
   study uses Doris + Iceberg only. See git history / memory for the full Flink-Delta/Hudi notes.
+- **Flink -> Doris raw ingest is broken.** The flink-doris-connector finalises no Stream
+  Load transactions under sustained per-event (`--raw`) load: the job submits and runs with
+  no client-side error, but 0 rows commit and consumer lag grows to millions. The same
+  connector sustains the aggregated shape. Raw Doris numbers therefore come from the Spark
+  leg; disclosed in the thesis threats-to-validity.
 - **Flink checkpoint storage = JobManager.** Flink Iceberg/Doris sinks commit on checkpoint;
   checkpointing to `s3a://` (RustFS) failed and stalled commits, so the jobs use
   `execution.checkpointing.storage = jobmanager` (in-heap) — reliable for the per-window state

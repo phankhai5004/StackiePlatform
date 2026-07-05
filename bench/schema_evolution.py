@@ -78,7 +78,20 @@ class ReaderProbe(threading.Thread):
 
 # ── Doris backend ───────────────────────────────────────────────────────────────
 
-def doris_backend(table: str):
+def _q1_sql(table: str, raw: bool) -> str:
+    """Reader-probe query: the serving hot path. Aggregated tables have window_end;
+    raw pass-through tables don't, so probe the vehicle-track lookup instead (same
+    query as query_latency.py's raw Q1) -- probing window_end on a raw table just
+    measures a permanent error, not reader downtime."""
+    if raw:
+        return (f"SELECT * FROM {table} WHERE vehicle = "
+                f"(SELECT vehicle FROM {table} LIMIT 1) "
+                f"ORDER BY event_t DESC LIMIT 100")
+    return (f"SELECT * FROM {table} WHERE window_end = "
+            f"(SELECT MAX(window_end) FROM {table})")
+
+
+def doris_backend(table: str, raw: bool = False):
     import pymysql
 
     def conn():
@@ -86,11 +99,11 @@ def doris_backend(table: str):
                                password=DORIS_PASS, database=DORIS_DB, connect_timeout=8)
     probe_conn = conn()
     full = f"{DORIS_DB}.{table}"
+    q1 = _q1_sql(full, raw)
 
     def run_q1():
         with probe_conn.cursor() as c:
-            c.execute(f"SELECT * FROM {full} WHERE window_end = "
-                      f"(SELECT MAX(window_end) FROM {full})")
+            c.execute(q1)
             c.fetchall()
 
     def drop_col():
@@ -120,7 +133,7 @@ def doris_backend(table: str):
 
 # ── Iceberg backend (Spark SQL) ─────────────────────────────────────────────────
 
-def iceberg_backend(engine: str):
+def iceberg_backend(engine: str, table_override: str = "", raw: bool = False):
     try:
         import findspark; findspark.init()
     except ModuleNotFoundError:
@@ -131,7 +144,10 @@ def iceberg_backend(engine: str):
              .config("spark.pyspark.python", sys.executable)
              .getOrCreate())
     spark.sparkContext.setLogLevel("ERROR")
-    table = ICEBERG_TABLE_FLINK if engine == "flink" else ICEBERG_TABLE_SPARK
+    if table_override:
+        table = table_override if "." in table_override else f"iceberg.ufms.{table_override}"
+    else:
+        table = ICEBERG_TABLE_FLINK if engine == "flink" else ICEBERG_TABLE_SPARK
 
     # snapshot id before the change -> verify time-travel still works after
     pre_sid = [None]
@@ -142,9 +158,10 @@ def iceberg_backend(engine: str):
     except Exception:
         pass
 
+    q1 = _q1_sql(table, raw)
+
     def run_q1():
-        spark.sql(f"SELECT * FROM {table} WHERE window_end = "
-                  f"(SELECT MAX(window_end) FROM {table})").collect()
+        spark.sql(q1).collect()
 
     def drop_col():
         try:
@@ -172,6 +189,8 @@ def main():
     ap.add_argument("--sink", required=True, choices=["doris", "iceberg"])
     ap.add_argument("--engine", default="spark", choices=["spark", "flink"])
     ap.add_argument("--table", default=None, help="override table id")
+    ap.add_argument("--raw", action="store_true",
+                    help="probe with the raw vehicle-track query (no window_end col)")
     ap.add_argument("--settle-s", type=float, default=3.0,
                     help="probe time before and after the ALTER")
     ap.add_argument("--out", required=True)
@@ -179,9 +198,10 @@ def main():
 
     if args.sink == "doris":
         run_q1, add_col, drop_col, old_readable, close = doris_backend(
-            args.table or DORIS_TABLE)
+            args.table or DORIS_TABLE, raw=args.raw)
     else:
-        run_q1, add_col, drop_col, old_readable, close = iceberg_backend(args.engine)
+        run_q1, add_col, drop_col, old_readable, close = iceberg_backend(
+            args.engine, args.table or "", raw=args.raw)
 
     schema_change_ms = float("nan")
     try:

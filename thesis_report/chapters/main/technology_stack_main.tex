@@ -63,24 +63,6 @@ For the HCMC workload ($\approx$5{,}000 cells $\times$ 30 windows per event
 $\times$ sizeof(sketch) $\approx$ 24 MB peak state), driver-side processing
 is sufficient.
 
-\section{Flink 1.20.1}
-
-Flink~\cite{ApacheFlink} provides true per-event processing via the
-DataStream API with event-time semantics, watermarks, and managed state.
-
-\begin{itemize}
-  \item \textbf{State backend}: RocksDB for the per-window sketch state,
-        enabling incremental checkpoints and memory-safe operation under
-        high window counts.
-  \item \textbf{TaskManagers}: three TaskManagers (one per cluster node),
-        each with 7 slots, providing 21 total slots, matching Spark's core count.
-  \item \textbf{Checkpointing}: 30-second interval with fixed-delay restart
-        strategy (3 attempts, 15-second delay) for fault tolerance experiments.
-  \item \textbf{Fan-out parallelism}: the flat-map operator (fan-out to 30
-        windows) and the KeyedProcessFunction (keyed by window\_end) are
-        both at parallelism 12, matching the Kafka partition count.
-\end{itemize}
-
 \section{Python Confluent-Kafka Baseline}
 
 The Python baseline uses the \texttt{confluent-kafka} library (librdkafka

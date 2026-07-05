@@ -1,0 +1,309 @@
+\documentclass[aspectratio=169]{beamer}
+\usetheme{metropolis}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+
+% figures live in the thesis tree; reuse in place, no copies
+\graphicspath{{../thesis_report/graphics/Platform/}}
+
+% match the figure colours: Doris = green, Iceberg = blue
+\definecolor{dorisgreen}{HTML}{2CA02C}
+\definecolor{icebergblue}{HTML}{1F77B4}
+\newcommand{\doris}{\textcolor{dorisgreen}{\textbf{Doris}}}
+\newcommand{\iceberg}{\textcolor{icebergblue}{\textbf{Iceberg}}}
+\newcommand{\win}[1]{\textcolor{dorisgreen}{\textbf{#1}}}
+\newcommand{\ice}[1]{\textcolor{icebergblue}{\textbf{#1}}}
+
+\metroset{block=fill}
+\setbeamertemplate{frame numbering}[fraction]
+
+\title{Two-Tier Warehouse vs Lakehouse under Streaming Ingest}
+\subtitle{Apache Doris vs Apache Iceberg on the HCMC bus GPS stream}
+\author{Phan Quoc Khai (2252339) \quad HCMC University of Technology}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+% ------------------------------------------------------------------ 2
+\begin{frame}{The two architectures}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textcolor{dorisgreen}{\textbf{Two-tier warehouse (Doris)}}
+      \begin{itemize}
+        \item Engine writes \emph{into} a real-time OLAP warehouse
+        \item Storage + compute \textbf{coupled}; served over MySQL protocol
+        \item Proprietary indexed columnar format
+        \item[$\Rightarrow$] low latency, simple ops
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \textcolor{icebergblue}{\textbf{Lakehouse (Iceberg)}}
+      \begin{itemize}
+        \item Engine writes an \emph{open table format} on object storage (Parquet on RustFS, Gravitino catalog)
+        \item Storage + compute \textbf{decoupled}; any engine reads in place
+        \item[$\Rightarrow$] open, cheap, evolvable storage
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vfill
+  \begin{alertblock}{Question}
+    On a fixed cluster, how do the two compare on ingest, freshness, query, footprint,
+    resilience, and schema change --- and \emph{why}? \quad
+    (charts: \doris\ green, \iceberg\ blue)
+  \end{alertblock}
+\end{frame}
+
+% ------------------------------------------------------------------ 3
+\begin{frame}{Setup \& method}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \textbf{Workload} --- real UFMS bus GPS
+      \begin{itemize}
+        \item 1.002\,B events, 3{,}077 HCMC buses
+        \item medium slice 879\,K rows; large slice 3.9\,M
+      \end{itemize}
+      \textbf{Cluster} --- 3 nodes, 8 vCPU / 15\,GiB each, 1\,Gbps LAN
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Protocol}
+      \begin{itemize}
+        \item symmetric PySpark, \emph{native} connectors (only the sink differs)
+        \item rates \{3,10,20,100\}\,K ev/s; warm 60\,s, steady 300\,s, $n{=}3$
+        \item identical shared datasets for the static axes
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vfill
+  \begin{block}{Two output shapes stress the stores differently}
+    \textbf{Aggregated} = windowed per-cell serving table \quad$\vert$\quad
+    \textbf{Raw} = one row per event = the master data that dominates disk.
+  \end{block}
+\end{frame}
+
+% ------------------------------------------------------------------ 4  throughput
+\begin{frame}{Ingest throughput --- a tie}
+  \begin{columns}[c]
+    \begin{column}{0.6\textwidth}
+      \includegraphics[width=\linewidth]{eval_platform_throughput_raw.pdf}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      \textbf{Why}
+      \begin{itemize}
+        \item \emph{Aggregated}: output is aggregation-bounded (a few K cell-windows / slide) --- the sink is never the bottleneck
+        \item \emph{Raw}: 1 row / event; both saturate at $\sim$20\,K rows/s
+        \item bottleneck is the \textbf{connector}, not the store
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vfill
+  \centering\small Takeaway: \textbf{ingest rate does not separate the two.}
+\end{frame}
+
+% ------------------------------------------------------------------ 5  freshness
+\begin{frame}{Freshness --- \doris\ fresher at the median}
+  \begin{columns}[c]
+    \begin{column}{0.6\textwidth}
+      \includegraphics[width=\linewidth]{eval_platform_freshness_raw.pdf}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      \textbf{Why}
+      \begin{itemize}
+        \item \doris\ visible on \textbf{Stream Load commit}
+        \item \iceberg\ visible only on \textbf{snapshot commit} $\Rightarrow$ commit cadence is a freshness \emph{floor}
+        \item raw gap widens (2.6 vs 4.4\,s): no window to close
+        \item tails overlap --- the \emph{median} is the structural difference
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------ 5b query set
+\begin{frame}{The query set: three serving access patterns}
+  Same three queries run against both stores (raw event table shown; the aggregated
+  serving table uses the mirror over windowed cells).
+  \vfill
+  \begin{itemize}
+    \item \textbf{Q1 --- point lookup (hot path).} One vehicle's recent track.\\
+      {\small\ttfamily SELECT * WHERE vehicle = <v> AND event\_t >= max - 3600}
+    \item \textbf{Q2 --- range scan.} Last hour of events, filtered + ordered.\\
+      {\small\ttfamily SELECT vehicle, event\_t, speed WHERE event\_t >= max - 3600 ORDER BY event\_t}
+    \item \textbf{Q3 --- heavy aggregate.} Per-vehicle activity (join-free decision support).\\
+      {\small\ttfamily SELECT vehicle, AVG(speed), COUNT(*) GROUP BY vehicle ORDER BY n LIMIT 100}
+  \end{itemize}
+  \vfill
+  \centering\small They span a cheap indexed lookup, a bounded scan, and a full-table aggregate.
+\end{frame}
+
+% ------------------------------------------------------------------ 6  query
+\begin{frame}{Query latency --- \doris\ 25--260$\times$ faster}
+  \begin{columns}[c]
+    \begin{column}{0.58\textwidth}
+      \includegraphics[width=\linewidth]{eval_platform_query_raw.pdf}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \textbf{Why}
+      \begin{itemize}
+        \item \doris: key-sorted, indexed segments + MySQL protocol
+        \item \iceberg: object-store scan + Spark-SQL session/planning \emph{per query}
+        \item 34--46$\times$ on aggregated, 63--87$\times$ on raw (75--127\,ms vs 6.4--9.8\,s)
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------ 7  under-write
+\begin{frame}{Query under concurrent write}
+  \begin{columns}[c]
+    \begin{column}{0.58\textwidth}
+      \includegraphics[width=\linewidth]{eval_platform_query_raw_uw.pdf}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \textbf{Why}
+      \begin{itemize}
+        \item queries run while a live 10\,K ev/s ingest commits
+        \item \iceberg: $+$3--11\% --- planning against freshly committed snapshots
+        \item \doris: \textbf{no measurable penalty} (cache warming outweighs write interference)
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vfill
+  \centering\small Reads stay fast even under sustained write.
+\end{frame}
+
+% ------------------------------------------------------------------ 8  scale + composition
+\begin{frame}{Scale \& composition --- what actually drives footprint}
+  \begin{columns}[c]
+    \begin{column}{0.6\textwidth}
+      \includegraphics[width=\linewidth]{eval_platform_scale.pdf}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      \small\textbf{Why}
+      \begin{itemize}\small
+        \item 3 raw sets: dense 879\,K, sparse-\emph{control} 897\,K, sparse 3.9\,M
+        \item \doris\ wins all three; margin moves 8.3$\to$11.9 at the \textbf{same size}, Parquet stays 12.8--13.5
+        \item[$\Rightarrow$] \textbf{composition} sets the margin, not size
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------ 10 resilience
+\begin{frame}{Resilience --- \doris\ recovers, \iceberg\ stalls}
+  \begin{columns}[c]
+    \begin{column}{0.6\textwidth}
+      \includegraphics[width=\linewidth]{eval_platform_recovery.pdf}
+    \end{column}
+    \begin{column}{0.4\textwidth}
+      \textbf{Why} (same engine, same faults)
+      \begin{itemize}
+        \item \doris: seconds (transactional Stream Load) --- 4--7\,s
+        \item \iceberg: no return within 300\,s --- executor loss stalls \textbf{commit coordination} (driver-side state, client mode, no dynamic allocation)
+        \item table-format-commit visibility inherits the engine's commit-path fragility
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------ 11 schema
+\begin{frame}{Schema evolution --- a tie}
+  \begin{columns}[c]
+    \begin{column}{0.55\textwidth}
+      \includegraphics[width=\linewidth]{eval_platform_schema.pdf}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \textbf{Why}
+      \begin{itemize}
+        \item both online, \textbf{metadata-only}: \doris\ light schema change $\sim$34\,ms; \iceberg\ new schema-id $\sim$256\,ms
+        \item zero reader downtime; old snapshot stays readable
+        \item[$\Rightarrow$] not a differentiator at this scale
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------ 12 scoreboard
+\begin{frame}{Head-to-head scoreboard}
+  \centering\small
+  \begin{tabular}{llrrl}
+    \toprule
+    Metric & Shape & \doris & \iceberg & Winner \\
+    \midrule
+    Commit rate @100K (rows/s) & aggregated & 91 & 91 & tie \\
+                               & raw        & 20{,}774 & 20{,}266 & tie \\
+    Freshness p50 (ms)         & raw        & 2{,}586 & 4{,}352 & \win{Doris} \\
+    Query Q1 mean (ms)         & raw        & 127 & 7{,}950 & \win{Doris} \\
+    Query Q3 mean (ms)         & raw        & 75 & 6{,}396 & \win{Doris} \\
+    Schema change (ms)         & raw        & 34 & 363 & \win{Doris} \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  \small Ingest is a tie; \doris\ wins every latency and freshness axis.
+\end{frame}
+
+% ------------------------------------------------------------------ 14 why-in-one-picture
+\begin{frame}{Why, in one picture}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textcolor{dorisgreen}{\textbf{Doris}}: coupled $+$ indexed $+$ MySQL
+      \begin{itemize}
+        \item commit = Stream Load $\Rightarrow$ fresh, recovers fast
+        \item indexed key-sorted segments $\Rightarrow$ fast queries, dense raw storage
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \textcolor{icebergblue}{\textbf{Iceberg}}: decoupled $+$ snapshot $+$ object store
+      \begin{itemize}
+        \item visibility = snapshot commit $\Rightarrow$ freshness floor, commit-path fragility
+        \item scan + Spark-SQL planning $\Rightarrow$ slower queries
+        \item Parquet stable but not run-length-aware on raw
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vfill
+  \begin{alertblock}{The mechanism}
+    Coupling wins latency, freshness, recovery. Storage density is a \emph{data-shape}
+    question: key-sorted storage wins on raw, Parquet wins on small aggregates.
+  \end{alertblock}
+\end{frame}
+
+% ------------------------------------------------------------------ 15 recommendation
+\begin{frame}{Recommendation}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textbf{Choose \doris\ when}
+      \begin{itemize}
+        \item low-latency serving dominates
+        \item operational simplicity matters
+        \item raw master data is the bulk of storage
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \textbf{Choose the \iceberg\ lakehouse when}
+      \begin{itemize}
+        \item storage openness / multi-engine access
+        \item cheap object storage at scale
+        \item schema \& partition evolution
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vfill
+  \begin{block}{Complements, not either/or}
+    Land the stream in the warehouse for hot, low-latency serving \emph{and} write to the
+    lakehouse for open, cheap, long-term analytics.
+  \end{block}
+\end{frame}
+
+% ------------------------------------------------------------------ 16 takeaway
+\begin{frame}[standout]
+  The choice is a property of the \emph{data shape}, not a blanket ranking.
+
+  \vspace{1em}
+  \normalsize The warehouse wins every latency axis robustly and is denser on raw data;\\
+  the lakehouse's edge is openness and small-aggregate density.
+\end{frame}
+
+\end{document}

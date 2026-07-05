@@ -78,39 +78,53 @@ def _s3_client():
                         config=Config(s3={"addressing_style": "path"}))
 
 
-def iceberg_table_prefix(engine: str) -> str:
-    """S3 key prefix of the Iceberg table the given engine writes."""
-    tbl = "platform_cells_flink" if engine == "flink" else "platform_cells"
-    return f"{ICEBERG_WAREHOUSE_PREFIX}/ufms/{tbl}"
+ICEBERG_REST = "http://stackie1:9181/iceberg/v1/namespaces/ufms/tables"
 
 
-def iceberg_count(engine: str) -> int:
-    """total-records of the latest snapshot, read from the newest metadata.json.
+def iceberg_table_name(engine: str, table: str = "") -> str:
+    if table:
+        return table
+    return "platform_cells_flink" if engine == "flink" else "platform_cells"
 
-    Iceberg writes vNNN-<uuid>.metadata.json on every commit; the most recently
-    modified one is current. Its last snapshot's summary carries total-records, so
-    we get the committed row count without spinning up Spark."""
-    try:
-        s3 = _s3_client()
-        prefix = f"{iceberg_table_prefix(engine)}/metadata/"
-        newest, newest_t = None, None
-        paginator = s3.get_paginator("list_objects_v2")
-        for page in paginator.paginate(Bucket=S3_BUCKET, Prefix=prefix):
-            for obj in page.get("Contents", []):
-                if obj["Key"].endswith(".metadata.json"):
-                    if newest_t is None or obj["LastModified"] > newest_t:
-                        newest, newest_t = obj["Key"], obj["LastModified"]
-        if newest is None:
-            return 0
-        body = s3.get_object(Bucket=S3_BUCKET, Key=newest)["Body"].read()
-        meta = json.loads(body)
-        snaps = meta.get("snapshots", [])
-        if not snaps:
-            return 0
-        return int(snaps[-1].get("summary", {}).get("total-records", 0))
-    except Exception as e:
-        print(f"[sampler] iceberg count error: {str(e)[:120]}", file=sys.stderr)
-        return -1
+
+def _meta_uri_to_bucket_key(uri: str):
+    rest = uri.split("://", 1)[1]
+    bucket, key = rest.split("/", 1)
+    return bucket, key
+
+
+def iceberg_count(engine: str, table: str = "") -> int:
+    """total-records of the current snapshot, resolved WITHOUT listing the metadata/
+    prefix: the Gravitino REST catalog returns the current metadata.json location, whose
+    last snapshot summary carries total-records. Listing-free so it works on a bloated
+    table (RustFS list_objects_v2 times out there); no Spark.
+
+    Retries transient failures before giving up: a fault (broker / worker kill, netem)
+    makes the REST/GetObject call flaky, and a single -1 would drop the sample and corrupt
+    the recovery derivation. The caller also carries forward the last good value, so a hard
+    failure reads as a flat count (rate 0), not a gap."""
+    import requests
+    tbl = iceberg_table_name(engine, table)
+    for attempt in range(3):
+        try:
+            j = requests.get(f"{ICEBERG_REST}/{tbl}",
+                             headers={"Accept": "application/json"}, timeout=10).json()
+            meta_loc = j.get("metadata-location") or j.get("metadata", {}).get("metadata-location")
+            if not meta_loc:
+                return 0
+            bucket, key = _meta_uri_to_bucket_key(meta_loc)
+            s3 = _s3_client()
+            meta = json.loads(s3.get_object(Bucket=bucket, Key=key)["Body"].read())
+            snaps = meta.get("snapshots", [])
+            if not snaps:
+                return 0
+            return int(snaps[-1].get("summary", {}).get("total-records", 0))
+        except Exception as e:
+            if attempt == 2:
+                print(f"[sampler] iceberg count error: {str(e)[:120]}", file=sys.stderr)
+                return -1
+            time.sleep(0.5)
+    return -1
 
 
 # ── kafka consumer lag (records) ────────────────────────────────────────────────
@@ -141,17 +155,97 @@ def kafka_lag(group: str, bootstrap: str) -> int:
 
 def counter_for(sink: str, engine: str, table: str):
     if sink == "doris":
-        return lambda: doris_count(table)
+        return lambda: doris_count(table or DORIS_TABLE)
     if sink == "iceberg":
-        return lambda: iceberg_count(engine)
+        return lambda: iceberg_count(engine, table)          # "" -> engine default
     raise ValueError(sink)
+
+
+def _smooth_rate(series, j, win):
+    """slope of the committed count over the trailing `win` seconds ending at sample j,
+    so a single 2 s gap between bursty commits (spark trigger / flink window cadence) no
+    longer reads as a 0-rate interval. None until a full window of history exists."""
+    tj = series[j][0]
+    i = j
+    while i > 0 and tj - series[i - 1][0] < win:
+        i -= 1
+    dt = tj - series[i][0]
+    if dt <= 0:
+        return None
+    return max(0.0, (series[j][2] - series[i][2]) / dt)
+
+
+def derive_summary(samples, fault_at, baseline_window_s, smooth_window_s):
+    """Derive write_rps / lag / fault-recovery metrics from raw (t,elapsed,rows,lag)
+    samples. Pure function so bench/replay tooling can re-derive from a saved sampler.csv.
+
+    Carries forward the last good count over any -1 read (transient RustFS / Doris
+    failure): a flat count reads as rate 0 (the truth during an outage) and keeps the
+    sample in the series instead of dropping it."""
+    carried = []  # (t_unix, elapsed, rows)
+    last = None
+    for t, el, rows, _lag in samples:
+        if rows >= 0:
+            last = rows
+        if last is not None:
+            carried.append((t, el, last))
+
+    write_rps = 0.0
+    if len(carried) >= 2 and carried[-1][0] > carried[0][0]:
+        write_rps = max(0.0, (carried[-1][2] - carried[0][2]) /
+                        (carried[-1][0] - carried[0][0]))
+    lags = [s[3] for s in samples if s[3] >= 0]
+    lag_mean = sum(lags) / len(lags) if lags else -1
+    lag_peak = max(lags) if lags else -1
+
+    tput_drop_pct, recovery_s = "", ""
+    if fault_at > 0 and len(carried) >= 4:
+        pre = [s for s in carried if s[1] < fault_at]
+        post = [s for s in carried if s[1] >= fault_at]
+        base_seg = [s for s in pre if s[1] >= fault_at - baseline_window_s] or pre
+        base = 0.0
+        if len(base_seg) >= 2 and base_seg[-1][0] > base_seg[0][0]:
+            base = max(0.0, (base_seg[-1][2] - base_seg[0][2]) /
+                       (base_seg[-1][0] - base_seg[0][0]))
+        # flat pre-fault count (e.g. flink's first commit lands only after warm-up): fall
+        # back to the overall write_rps so the row still yields real metrics instead of
+        # being silently zeroed and dropped downstream.
+        if base <= 0:
+            base = write_rps
+        # post-fault smoothed rate; recovery = first time it returns to >= 90% of baseline
+        # and stays there for two consecutive samples.
+        min_rate = base
+        recov_elapsed = None
+        ok_streak = 0
+        for j in range(len(post)):
+            r = _smooth_rate(post, j, smooth_window_s)
+            if r is None:
+                continue
+            min_rate = min(min_rate, r)
+            if base > 0 and r >= 0.9 * base:
+                ok_streak += 1
+                if ok_streak >= 2 and recov_elapsed is None:
+                    recov_elapsed = post[j][1] - fault_at
+            else:
+                ok_streak = 0
+        if base > 0:
+            tput_drop_pct = round(100.0 * (1 - min_rate / base), 1)
+        recovery_s = round(recov_elapsed, 1) if recov_elapsed is not None else ""
+
+    return {
+        "write_rps": write_rps, "lag_mean": lag_mean, "lag_peak": lag_peak,
+        "tput_drop_pct": tput_drop_pct, "recovery_s": recovery_s,
+        "rows_first": carried[0][2] if carried else -1,
+        "rows_last": carried[-1][2] if carried else -1,
+    }
 
 
 def main():
     ap = argparse.ArgumentParser(description="platform ingest sampler (write_rps + lag)")
     ap.add_argument("--sink", required=True, choices=["doris", "iceberg"])
     ap.add_argument("--engine", default="spark", choices=["spark", "flink"])
-    ap.add_argument("--table", default=DORIS_TABLE, help="doris target table")
+    ap.add_argument("--table", default="", help="target table override "
+                    "(doris default platform_cells_speed; iceberg default platform_cells{,_flink})")
     ap.add_argument("--group", default="", help="kafka consumer group (Flink); blank = no lag")
     ap.add_argument("--bootstrap", default=KAFKA_BOOTSTRAP)
     ap.add_argument("--interval", type=float, default=2.0)
@@ -160,6 +254,10 @@ def main():
                     help="elapsed s at which a fault is injected (enables recovery metrics)")
     ap.add_argument("--baseline-window-s", type=float, default=30.0,
                     help="pre-fault window used as the throughput baseline")
+    ap.add_argument("--smooth-window-s", type=float, default=30.0,
+                    help="window over which the committed-row rate is smoothed; must span "
+                         ">= one sink commit cadence (spark trigger / flink window, ~10-30s) "
+                         "so bursty per-commit jumps don't read as a 0-rate interval")
     ap.add_argument("--out", required=True, help="timeseries CSV path")
     args = ap.parse_args()
 
@@ -184,51 +282,17 @@ def main():
                 time.sleep(sleep)
 
     # ── derive summary ──────────────────────────────────────────────────────────
-    good = [s for s in samples if s[2] >= 0]
-    write_rps = 0.0
-    if len(good) >= 2:
-        (t_a, _, r_a, _), (t_b, _, r_b, _) = good[0], good[-1]
-        if t_b > t_a:
-            write_rps = max(0.0, (r_b - r_a) / (t_b - t_a))
-    lags = [s[3] for s in samples if s[3] >= 0]
-    lag_mean = sum(lags) / len(lags) if lags else -1
-    lag_peak = max(lags) if lags else -1
-
-    # fault-recovery derivation (Axis 4a): pre-fault baseline write_rps vs the dip
-    tput_drop_pct, recovery_s = "", ""
-    if args.fault_at > 0 and len(good) >= 4:
-        pre = [s for s in good if s[1] < args.fault_at]
-        post = [s for s in good if s[1] >= args.fault_at]
-        def rate_over(seg):
-            if len(seg) < 2 or seg[-1][0] <= seg[0][0]:
-                return 0.0
-            return max(0.0, (seg[-1][2] - seg[0][2]) / (seg[-1][0] - seg[0][0]))
-        base = rate_over([s for s in pre if s[1] >= args.fault_at - args.baseline_window_s] or pre)
-        # interval-by-interval rate after the fault; recovery = first time it climbs
-        # back to >= 90% of baseline and stays for two consecutive intervals.
-        min_rate = base
-        recov_elapsed = None
-        for i in range(1, len(post)):
-            dt = post[i][0] - post[i-1][0]
-            if dt <= 0:
-                continue
-            r = max(0.0, (post[i][2] - post[i-1][2]) / dt)
-            min_rate = min(min_rate, r)
-            if base > 0 and r >= 0.9 * base and recov_elapsed is None:
-                recov_elapsed = post[i][1] - args.fault_at
-        if base > 0:
-            tput_drop_pct = round(100.0 * (1 - min_rate / base), 1)
-        recovery_s = round(recov_elapsed, 1) if recov_elapsed is not None else ""
+    m = derive_summary(samples, args.fault_at, args.baseline_window_s, args.smooth_window_s)
 
     summary = out.with_suffix(out.suffix + ".summary")
     with summary.open("w") as fp:
         fp.write("write_rps,lag_records,peak_lag_records,tput_drop_pct,recovery_s,"
                  "rows_first,rows_last\n")
-        fp.write(f"{write_rps:.1f},{lag_mean},{lag_peak},{tput_drop_pct},{recovery_s},"
-                 f"{good[0][2] if good else -1},{good[-1][2] if good else -1}\n")
-    print(f"[sampler] {args.sink}/{args.engine} write_rps={write_rps:.0f} "
-          f"lag_mean={lag_mean} lag_peak={lag_peak} "
-          f"drop={tput_drop_pct} recovery_s={recovery_s} -> {summary}")
+        fp.write(f"{m['write_rps']:.1f},{m['lag_mean']},{m['lag_peak']},"
+                 f"{m['tput_drop_pct']},{m['recovery_s']},{m['rows_first']},{m['rows_last']}\n")
+    print(f"[sampler] {args.sink}/{args.engine} write_rps={m['write_rps']:.0f} "
+          f"lag_mean={m['lag_mean']} lag_peak={m['lag_peak']} "
+          f"drop={m['tput_drop_pct']} recovery_s={m['recovery_s']} -> {summary}")
 
 
 if __name__ == "__main__":

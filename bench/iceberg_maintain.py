@@ -55,12 +55,17 @@ def snap_count(spark, fq_table: str) -> int:
 def main():
     ap = argparse.ArgumentParser(description="compact + expire an Iceberg platform table")
     ap.add_argument("--engine", default="spark", choices=["spark", "flink"])
+    ap.add_argument("--table", default="",
+                    help="override table (bare name -> ufms.<name>)")
     ap.add_argument("--retain-last", type=int, default=1,
                     help="snapshots to keep after expire_snapshots")
     args = ap.parse_args()
 
-    sfx = "_flink" if args.engine == "flink" else "_spark"
-    tbl = f"platform_cells{sfx}"
+    if args.table:
+        tbl = args.table.split(".")[-1]
+    else:
+        sfx = "_flink" if args.engine == "flink" else "_spark"
+        tbl = f"platform_cells{sfx}"
     db_tbl = f"{NAMESPACE}.{tbl}"                 # arg form inside CALL <catalog>.system.*
     fq = f"{CATALOG}.{db_tbl}"                    # fully-qualified for spark.table()
 

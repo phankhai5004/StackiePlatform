@@ -27,7 +27,7 @@ RESULTS = Path(__file__).parent.parent / "results" / "platform"
 
 # columns that exist in ufms.platform_results (doris/create_tables.sql)
 STR_COLS = {"run_id", "arch", "sink", "engine", "codec", "fault", "schema_mode",
-            "slice", "query_id", "commit_hash", "notes"}
+            "slice", "dataset", "query_id", "commit_hash", "notes"}
 INT_COLS = {"rate_rps", "reps", "lag_records", "peak_lag_records", "rows_ingested",
             "net_delay_ms", "seed", "old_snapshot_readable",
             "snapshots", "snapshots_maintained"}
@@ -69,6 +69,9 @@ def row_from(d: dict, run_id: str) -> dict:
     # arch fallback from sink
     if "arch" not in out and out.get("sink") in ("doris", "iceberg"):
         out["arch"] = "lambda" if out["sink"] == "doris" else "lakehouse"
+    # dataset dim: raw pass-through runs (rawplat_/rawstatic_/rawfp_/rawscale_...)
+    # vs the windowed-aggregate runs (plat_/shared_/schemaevo_...)
+    out.setdefault("dataset", "raw" if run_id.startswith("raw") else "aggregated")
     return out
 
 
@@ -85,15 +88,21 @@ def load_summary(path: Path, rows: list):
             rows.append(row)
 
 
-def load_schema(path: Path, rows: list):
-    """schema_evolution.py --out: sink,engine,schema_change_ms,reader_downtime_s,old_snapshot_readable."""
+def load_schema(path: Path, rows: list, run_id: str = ""):
+    """schema_evolution.py --out: sink,engine,schema_change_ms,reader_downtime_s,old_snapshot_readable.
+
+    run_id defaults to the parent dir name (results/platform/<run_id>/schema.csv); for the
+    standalone results/schema_evo/*.csv files pass the file stem so the two legs don't
+    collide on one run_id. Each row is further suffixed with sink+engine to stay unique
+    under platform_results' UNIQUE KEY(run_id)."""
     with path.open() as fp:
         recs = list(csv.DictReader(fp))
-    base = path.parent.name
+    base = run_id or path.parent.name
     for r in recs:
         r.setdefault("schema_mode", "add-col")
         r.setdefault("phase", "schema")
-        row = row_from(r, base)
+        rid = f"{base}_{r.get('sink','')}_{r.get('engine','')}".rstrip("_")
+        row = row_from(r, rid)
         if {"sink", "engine"} <= row.keys():
             rows.append(row)
 
@@ -104,6 +113,10 @@ def main():
         load_summary(Path(f), rows)
     for f in sorted(glob.glob(str(RESULTS / "*" / "schema.csv"))):
         load_schema(Path(f), rows)
+    # standalone schema-evolution CSVs kept outside results/platform/ (Axis 4b)
+    schema_evo = RESULTS.parent / "schema_evo"
+    for f in sorted(glob.glob(str(schema_evo / "*.csv"))):
+        load_schema(Path(f), rows, run_id=f"schemaevo_{Path(f).stem}")
 
     if not rows:
         print(f"No per-run CSVs under {RESULTS}/*/ -- nothing to load.")

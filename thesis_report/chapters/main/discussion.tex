@@ -6,16 +6,16 @@
 This thesis benchmarks a streaming data platform end to end on 1{,}095{,}348 real HCMC bus
 GPS events (medium slice, 50 vehicles, Jun 16--22 2025) replayed through Kafka, and compares
 two serving architectures, a two-tier OLAP warehouse (Doris) and an open-table-format
-lakehouse, with three streaming engines feeding the ingest/process stage. The key findings
+lakehouse, with two streaming engines feeding the ingest/process stage. The key findings
 are as follows.
 
 \begin{itemize}
   \item \textbf{Engine choice is governed by latency and footprint, not correctness.}
-        Under an identical fairness protocol the three engines produce the same windowed
-        results; they separate on end-to-end latency, native-JVM Flink at p95
-        0.6--0.9\,s, the Python baseline at 2.5--7.8\,s, and Spark's micro-batch model at
-        22--32\,s, and on resident set, where the single Python process holds $\sim$0.3\,GB
-        against $\sim$5\,GB for the Spark cluster ($\sim$16$\times$).
+        Under an identical fairness protocol the two engines produce the same windowed
+        results; they separate on end-to-end latency, the Python baseline at p95
+        2.5--7.8\,s against Spark's micro-batch model at 22--32\,s, and on resident set,
+        where the single Python process holds $\sim$0.3\,GB against $\sim$5\,GB for the
+        Spark cluster ($\sim$16$\times$).
 
   \item \textbf{The Kafka transport sustains the workload with headroom.}
         The cluster reaches $\sim$29.6\,K\,rps realistic / 123\,K synthetic, and partition
@@ -36,6 +36,17 @@ are as follows.
         the observation window, a consequence of the driver-side-state, no-dynamic-allocation
         deployment rather than a generic Spark limit; a checkpoint-backed managed-state
         model is built to recover from exactly this.
+
+  \item \textbf{The warehouse-versus-lakehouse verdict depends on the data shape.} The
+        streaming-ingest head-to-head (\Cref{sec:eval-platform}) shows the two
+        architectures tie on ingest rate. On the raw master data the two-tier warehouse
+        wins every latency axis, robustly across a 4.4$\times$ size step: fresher results
+        at the median (2.6\,s versus 4.4\,s), queries 25--260$\times$ faster, and online
+        schema change an order of magnitude quicker. At a fixed lz4 codec on both stores,
+        storage density splits by shape: the lakehouse is $\sim$1.9$\times$ denser on the
+        aggregated serving table (60.5 versus 112.6\,B/row), the warehouse is denser on
+        every raw dataset (8.3 versus 12.8\,B/row on dense telemetry, narrowing to
+        1.1$\times$ on sparse compositions).
 \end{itemize}
 
 \section{Recommendation}
@@ -44,28 +55,34 @@ are as follows.
 \subsection{Engine choice}
 
 For the ingest/process stage the engine is chosen on latency and resource footprint, since
-correctness is identical. \textbf{Native-JVM Flink} is the fastest engine: its event-time
-timers give p95 processing latency of 0.6--0.9\,s, an order of magnitude below the Python
-baseline (2.5--7.8\,s) and roughly 30$\times$ below Spark (22--32\,s), and it is the
-recommendation when tail latency is the priority. The \textbf{Python confluent-kafka
-baseline} is preferred when footprint dominates: it matches the windowed output at
-$\sim$0.3\,GB resident set against Spark's $\sim$5\,GB, because both are ingest- and
-sink-bound rather than compute-bound. \textbf{Spark Structured Streaming} remains the choice
-when the workload outgrows a single process or its micro-batch ecosystem and existing
-infrastructure are preferred and multi-second latency is acceptable.
+correctness is identical. The \textbf{Python confluent-kafka baseline} is preferred when
+latency or footprint dominates: it processes each event as it arrives, giving p95 latency
+of 2.5--7.8\,s, roughly an order of magnitude below Spark (22--32\,s), and it matches the
+windowed output at $\sim$0.3\,GB resident set against Spark's $\sim$5\,GB, because the
+workload is ingest- and sink-bound rather than compute-bound. \textbf{Spark Structured
+Streaming} is the choice when the workload outgrows a single process or when its
+micro-batch ecosystem and existing infrastructure are preferred and multi-second latency
+is acceptable.
 
 \subsection{Architecture choice}
 
 On the measured workload the \textbf{two-tier warehouse} is the better serving architecture
 when low query latency and operational simplicity dominate: it ingests through a tuned
-Stream Load path and serves an order of magnitude faster than the lakehouse query path,
-from a single system. The \textbf{lakehouse} is preferable when storage openness, cheap
-object storage, multi-engine access, and schema/partition evolution matter more than serving
-latency, since the data lives in Parquet files that Spark, Trino, or the warehouse itself can
-read in place. The two architectures are therefore complements: a common pattern is to land
-the stream in the warehouse for hot, low-latency serving while also writing to the lakehouse
-for open, cheap, long-term analytics, a hybrid whose ingest cost is quantified by the
-benchmark proposed in \Cref{sec:future-lakehouse-bench}.
+Stream Load path and serves one to two orders of magnitude faster than the lakehouse query
+path, from a single system. The streaming head-to-head (\Cref{sec:eval-platform}) sharpens
+this: the two stores ingest the stream at the same rate, but the warehouse is fresher at
+the median and serves the raw master data 25--260$\times$ faster at both measured table
+sizes. Storage density, often assumed to favour Parquet-on-object-storage, in fact
+favours the warehouse on the raw master data at a fixed lz4 codec: its key-sorted
+storage is 1.5$\times$ denser on dense, repetition-heavy telemetry and still 1.1$\times$
+denser on sparse compositions, while the lakehouse's density win is confined to small
+aggregated serving tables. The \textbf{lakehouse} is preferable when
+storage openness, cheap object storage, multi-engine access, and schema/partition evolution
+matter more than serving latency, since the data lives in Parquet files that Spark, Trino,
+or the warehouse itself can read in place. The two architectures remain complements: a
+common pattern is to land the stream in the warehouse for hot, low-latency serving while
+also writing to the lakehouse for open, cheap, long-term analytics, a hybrid whose
+per-store ingest cost is now quantified in \Cref{sec:eval-platform}.
 
 \subsection{Pass-criteria scoreboard}
 
@@ -85,7 +102,6 @@ Kafka ceiling        & $\geq$30\,K rps                   & 29.6\,K rps realistic
 Spark processing     & processed $\geq$ input            & 67\,K $\geq$ 23\,K @ 20\,K target & \checkmark \\
 Sink throughput      & $\geq$15\,K rows/s sustained      & 46\,K rows/s @ batch=5K (single loader)    & \checkmark \\
 Latency (Python)     & p95 $<$ 10\,s                     & 2.5--7.8\,s p95                   & \checkmark \\
-Latency (Flink)      & p95 $<$ 2\,s                      & 0.6--0.9\,s p95                   & \checkmark \\
 Recovery             & lag\,$\leq$\,100 in 240\,s        & exceeded budget (RF=3 + 3 brokers) & $\times$ \\
 \bottomrule
 \end{tabular}
@@ -93,35 +109,31 @@ Recovery             & lag\,$\leq$\,100 in 240\,s        & exceeded budget (RF=3
 
 \section{Limitations and Future Work}
 
-\subsection{Proposed Streaming-Ingest Benchmark: Two-Tier versus Lakehouse}
+\subsection{Streaming-Ingest Benchmark: Executed Scope and Remaining Extensions}
 \label{sec:future-lakehouse-bench}
 
-The serving comparison in this thesis rests on a query-side TPC-DS study (\Cref{ch:serving})
-and an end-to-end characterisation of the two-tier ingest path; the head-to-head
-\emph{streaming-ingest} comparison against the lakehouse is the main proposed extension. The
-design is as follows.
+The head-to-head \emph{streaming-ingest} comparison between the two-tier warehouse and the
+lakehouse, proposed in earlier drafts of this roadmap, has been executed and is reported in
+\Cref{sec:eval-platform}: symmetric PySpark jobs write the same Kafka stream
+through native connectors into Doris and Iceberg-on-RustFS (Gravitino REST catalog), across
+ingest throughput and freshness, query latency cold and under write, storage footprint per
+codec, fault recovery, and schema evolution, on both the aggregated serving shape and the
+raw master data. The extensions that remain are these.
 
 \begin{itemize}
-  \item \textbf{Symmetric Spark sink jobs.} Write the same Kafka \texttt{ufms.telemetry}
-        stream from a single Spark job to both targets through Spark DataFrame writers: the
-        two-tier leg via the \texttt{spark-doris-connector} (\texttt{format("doris")}), and
-        the lakehouse leg into Apache Iceberg, Delta Lake, and Apache Hudi tables over
-        Parquet on RustFS, catalogued by Gravitino. Using a connector on both sides, rather
-        than a hand-rolled HTTP Stream Load path against a connector, keeps the comparison
-        fair (the connector jars are already staged in \texttt{utils.py}; Delta and Hudi
-        runtimes are added the same way).
-  \item \textbf{Ingest throughput and freshness.} Measure sustained write rate (rows/s) and
-        Kafka-emit$\rightarrow$query-visible latency for the \texttt{spark-doris-connector}
-        sink versus each table-format writer, extending the sink-throughput harness used
-        for D1/D2.
-  \item \textbf{Query latency under write.} Measure query latency cold and under concurrent
-        streaming write on both architectures, building on the TPC-DS numbers.
-  \item \textbf{Storage footprint.} Compare on-disk footprint and compression across the
-        warehouse and the table formats, including table-format metadata overhead (Iceberg
-        manifests, Delta log, Hudi timeline).
-  \item \textbf{Resilience and schema evolution.} Reuse the engine/broker-kill harness and
-        compare schema-change friction (Doris light schema change versus Iceberg/Delta/Hudi
-        metadata evolution).
+  \item \textbf{Delta Lake and Apache Hudi legs.} Both formats were brought up and
+        dropped: committing them reliably against the RustFS S3 endpoint proved fragile
+        (Hudi initialises its timeline but writes no data files), and a one-format
+        lakehouse leg keeps the comparison clean. A three-format comparison, or a re-test
+        against an S3 implementation the formats support better, remains open.
+  \item \textbf{Multi-day maintenance horizons.} The 90-minute longevity study
+        (\Cref{sec:eval-platform}) measured the lakehouse's linear file/snapshot
+        accumulation and its 8-minute maintenance repayment, with no freshness drift at
+        that timescale; horizons of days, where expired-snapshot garbage collection,
+        partition growth, and repeated maintenance cycles interact, remain open.
+  \item \textbf{Saturation-point location.} The raw-shape sustainable rate lies between the
+        20\,K\,events/s grid point (sustained) and 100\,K (saturated at
+        $\sim$20--23\,K\,rows/s committed); a finer rate sweep would pin the knee.
 \end{itemize}
 
 \subsection{Fault Recovery and Network Sensitivity}
@@ -151,16 +163,20 @@ cluster~\cite{HenningHasselbring2024Scalability}.
 
 This thesis presented an end-to-end benchmark of a streaming data platform on the HCMC bus
 GPS stream, comparing a two-tier OLAP-warehouse architecture against an open-table-format
-lakehouse and three streaming engines that feed them. The central findings, that the
+lakehouse and the streaming engines that feed them. The central findings, that the
 ingest/process engine is chosen on latency and footprint rather than correctness, and that
 the two-tier warehouse serves an order of magnitude faster than the lakehouse query path
 while the lakehouse offers open, cheap, evolvable storage, give practitioners a concrete
 basis for choosing a streaming-platform architecture rather than a single headline number.
 
 The real-data workload (1.002 billion GPS events, 1{,}095{,}348-event benchmark slice), the
-two-architecture serving comparison, and the open-source artifact release (producer, engine
-jobs, sink, and benchmark harness) distinguish this work from synthetic benchmark studies and
-make the results directly applicable to the HCMC bus telematics context. The proposed
-streaming-ingest benchmark (\Cref{sec:future-lakehouse-bench}) would complete the head-to-head
-comparison across ingest throughput, query latency under write, storage footprint, and
-resilience.
+two-architecture comparison measured on both the query side (TPC-DS, \Cref{ch:serving}) and
+the streaming-ingest side (\Cref{sec:eval-platform}), and the open-source artifact release
+(producer, engine jobs, sinks, and benchmark harness) distinguish this work from synthetic
+benchmark studies and make the results directly applicable to the HCMC bus telematics
+context. The head-to-head streaming-ingest benchmark showed that the choice between the
+architectures is a property of the data shape, not a blanket ranking: the warehouse wins
+ingest freshness, query latency, schema agility, and storage density on the raw master
+data robustly across table sizes, while the lakehouse's density win is confined to the
+aggregated serving tables, with the data's composition setting the raw-density margin
+(\Cref{sec:future-lakehouse-bench} lists the remaining extensions).

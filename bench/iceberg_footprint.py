@@ -8,13 +8,18 @@ the table's metadata/ for some tables and counts stale orphan data files left by
 snapshots). Iceberg's metadata tables are location- and catalog-agnostic ground truth:
 
   <t>.files          active data files of the current snapshot  (size, count)
-  <t>.snapshots      snapshot (commit) count
-  <t>.all_manifests  every manifest on disk + its byte length
+  <t>.snapshots      snapshot (commit) count + the manifest-list of each
+  <t>.manifests      the manifests referenced by the *current* snapshot + byte length
 
-Table-format metadata bytes = sum(all_manifests.length) plus the manifest-lists and
-*.metadata.json, which Iceberg does not expose as a table; those are summed best-effort
-via boto3 over the table's real metadata/ prefix (from DESCRIBE FORMATTED Location).
-We never report less metadata than the manifests Iceberg knows about.
+Table-format metadata bytes = the *live* metadata tree only: sum(manifests.length) +
+the current snapshot's manifest-list + the current *.metadata.json. All three paths come
+from Iceberg's own metadata tables (.manifests, .snapshots.manifest_list,
+.metadata_log_entries) and are sized with single head_object calls -- NO prefix listing.
+We deliberately do NOT sum the whole metadata/ prefix: Iceberg keeps a fresh cumulative
+metadata.json per commit, so it grows O(N^2) in commit count and dwarfs the data (the old
+code reported 15351% overhead for the Spark micro-batch table); worse, on a bloated table
+RustFS list_objects_v2 over that prefix times out. The maintained measurement (after
+expire_snapshots) then shows the steady-state metadata footprint.
 
 Run via spark-submit so the Gravitino catalog + extensions are in effect. Emits the same
 CSV schema as storage_footprint.py so bench/run_platform.sh consumes it identically:
@@ -55,46 +60,64 @@ def _scalar(spark, sql, col, default=0):
         return default
 
 
-def _metadata_dir_bytes(location: str) -> float:
-    """best-effort sum of <location>/metadata/ objects (manifest-lists + metadata.json)
-    over RustFS; returns 0.0 if the listing is empty/unavailable."""
+def _s3():
+    import boto3
+    from botocore.client import Config
+    from stackie.common import DORIS_PASS
+    return boto3.client("s3", endpoint_url=S3_ENDPOINT, aws_access_key_id="stackie",
+                        aws_secret_access_key=DORIS_PASS,
+                        config=Config(s3={"addressing_style": "path"}))
+
+
+def _obj_size(s3, uri: str) -> float:
+    """byte length of a single s3://bucket/key object; 0.0 if missing/unreadable."""
     try:
-        import boto3
-        from botocore.client import Config
-        from stackie.common import DORIS_PASS
-        # s3://bucket/key... -> (bucket, key)
-        rest = location.split("://", 1)[1]
+        rest = uri.split("://", 1)[1]
         bucket, key = rest.split("/", 1)
-        prefix = key.rstrip("/") + "/metadata/"
-        s3 = boto3.client("s3", endpoint_url=S3_ENDPOINT, aws_access_key_id="stackie",
-                          aws_secret_access_key=DORIS_PASS,
-                          config=Config(s3={"addressing_style": "path"}))
-        total = 0.0
-        for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
-            for o in page.get("Contents", []):
-                total += o["Size"]
-        return total
+        return float(s3.head_object(Bucket=bucket, Key=key)["ContentLength"])
     except Exception:
         return 0.0
 
 
-def measure(spark, engine: str):
-    sfx = "_flink" if engine == "flink" else "_spark"
-    t = f"{CATALOG}.{NAMESPACE}.platform_cells{sfx}"
+def _current_metadata_json_bytes(spark, s3, t: str) -> float:
+    """size of only the *current* metadata.json, resolved WITHOUT listing the metadata/
+    prefix. Iceberg keeps a fresh cumulative metadata.json per commit; on a bloated table
+    that prefix has thousands of objects and RustFS list_objects_v2 times out (>2 min).
+    The `<t>.metadata_log_entries` metadata table gives the current metadata.json path
+    directly (newest row's `file`), so a single head_object sizes it -- no listing."""
+    try:
+        rows = spark.sql(f"SELECT file FROM {t}.metadata_log_entries "
+                         f"ORDER BY timestamp DESC LIMIT 1").collect()
+        uri = rows[0][0] if rows else ""
+        return _obj_size(s3, uri) if uri else 0.0
+    except Exception:
+        return 0.0
+
+
+def measure(spark, engine: str, table: str = ""):
+    if table:
+        t = table if "." in table else f"{CATALOG}.{NAMESPACE}.{table}"
+    else:
+        sfx = "_flink" if engine == "flink" else "_spark"
+        t = f"{CATALOG}.{NAMESPACE}.platform_cells{sfx}"
     rows = spark.table(t).count()
     data_bytes = _scalar(spark, f"SELECT coalesce(sum(file_size_in_bytes),0) b FROM {t}.files", "b")
     snapshots = _scalar(spark, f"SELECT count(*) c FROM {t}.snapshots", "c")
-    manifest_bytes = _scalar(spark, f"SELECT coalesce(sum(length),0) b FROM {t}.all_manifests", "b")
-    # table's real metadata/ prefix comes from its Location (REST catalog assigns it)
+    # Current metadata tree only (NOT the cumulative history): the manifests referenced by
+    # the current snapshot (.manifests, not .all_manifests) + that snapshot's manifest-list
+    # + the newest metadata.json. This is the live on-disk metadata Iceberg actually needs
+    # to read the table, independent of how many stale commits linger before maintenance.
+    cur_manifest_bytes = _scalar(spark, f"SELECT coalesce(sum(length),0) b FROM {t}.manifests", "b")
     try:
-        loc_rows = spark.sql(f"DESCRIBE FORMATTED {t}").where("col_name = 'Location'").collect()
-        location = loc_rows[0]["data_type"] if loc_rows else ""
+        ml_rows = spark.sql(f"SELECT manifest_list FROM {t}.snapshots "
+                            f"ORDER BY committed_at DESC LIMIT 1").collect()
+        manifest_list_uri = ml_rows[0][0] if ml_rows else ""
     except Exception:
-        location = ""
-    meta_dir_bytes = _metadata_dir_bytes(location) if location else 0.0
-    # never report less metadata than Iceberg's own manifests; if boto3 saw the metadata/
-    # dir it already includes those manifests, so take the larger of the two
-    meta_bytes = max(meta_dir_bytes, float(manifest_bytes))
+        manifest_list_uri = ""
+    s3 = _s3()
+    ml_bytes = _obj_size(s3, manifest_list_uri) if manifest_list_uri else 0.0
+    metajson_bytes = _current_metadata_json_bytes(spark, s3, t)
+    meta_bytes = float(cur_manifest_bytes) + ml_bytes + metajson_bytes
     return rows, float(data_bytes), float(meta_bytes), int(snapshots)
 
 
@@ -102,12 +125,15 @@ def main():
     ap = argparse.ArgumentParser(description="iceberg footprint via metadata tables")
     ap.add_argument("--engine", default="spark", choices=["spark", "flink"])
     ap.add_argument("--codec", default="zstd")
+    ap.add_argument("--table", default="",
+                    help="override table name (bare name -> iceberg.ufms.<name>); "
+                         "default is platform_cells_{spark,flink} by --engine")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
     spark = build_spark(f"iceberg_footprint_{args.engine}")
     spark.sparkContext.setLogLevel("ERROR")
-    rows, data_bytes, meta_bytes, snapshots = measure(spark, args.engine)
+    rows, data_bytes, meta_bytes, snapshots = measure(spark, args.engine, args.table)
     spark.stop()
 
     footprint_gib = data_bytes / 2**30

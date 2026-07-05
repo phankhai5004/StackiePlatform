@@ -130,13 +130,11 @@ claims are comparative and configuration-disclosed rather than absolute.
 \section{Dataflow and Stateful Stream Processing}
 
 The Dataflow Model~\cite{AkidauEtAl2015} provides the theoretical foundation
-for window semantics used by both Spark and Flink. It unifies batch and
+for the window semantics used by Spark Structured Streaming. It unifies batch and
 streaming under a single model of event-time windows with watermarks.
 
 Carbone~et~al.~\cite{CarboneEtAl2017} describe barrier-based checkpointing and
 managed-state integration with RocksDB, the reference design for fault-tolerant
-stateful stream processing. In this thesis the native-JVM Flink jobs use the
-RocksDB state backend for the per-window aggregation state, enabling incremental
-checkpoints; the Spark deployment instead keeps per-window state driver-side
-(\Cref{ch:design}), and checkpoint-backed Spark state recovery is noted as future work
-in \Cref{sec:fault-recovery}.
+stateful stream processing. The Spark deployment in this thesis instead keeps
+per-window state driver-side (\Cref{ch:design}); checkpoint-backed Spark state
+recovery is noted as future work in \Cref{sec:fault-recovery}.

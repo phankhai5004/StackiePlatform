@@ -43,7 +43,7 @@ The \textbf{anchor question} of this thesis is:
 \textit{For a streaming telemetry workload on a fixed cluster, how do a two-tier
 OLAP-warehouse architecture and an open-table-format lakehouse compare on ingestion
 throughput, end-to-end latency, query performance, storage footprint, and resilience, and
-which streaming engine (Spark, Flink, or a single-process baseline) best feeds each?}
+which streaming engine (Spark or a single-process baseline) best feeds each?}
 \end{quote}
 
 \section{Contributions}
@@ -57,10 +57,10 @@ This thesis makes the following contributions:
         broker-kill resilience; engine throughput, trigger, and core scaling; end-to-end
         latency; fault recovery; network sensitivity; and Doris sink throughput.
 
-  \item \textbf{A three-engine comparison of the ingest/process stage.}
-        Spark Structured Streaming, native-JVM Flink, and a single-process Python
-        confluent-kafka baseline are compared on throughput, latency, and resource
-        footprint under an identical fairness protocol.
+  \item \textbf{An engine comparison of the ingest/process stage.}
+        Spark Structured Streaming and a single-process Python confluent-kafka
+        baseline are compared on throughput, latency, and resource footprint under
+        an identical fairness protocol.
 
   \item \textbf{A two-architecture serving comparison.}
         A TPC-DS (SF=100) query study contrasts the two-tier warehouse (Doris) with the
@@ -68,24 +68,25 @@ This thesis makes the following contributions:
         alternative, quantifying the query-latency and storage trade-offs between the
         architectures.
 
-  \item \textbf{A reproducible platform and a proposed streaming-ingest benchmark.}
-        The producer, engine jobs, sink, and harness are released open-source, and a
-        detailed roadmap (\Cref{sec:future-lakehouse-bench}) specifies the head-to-head
-        streaming-ingest benchmark, across ingest throughput and freshness, query latency
-        under write, storage footprint, and resilience and schema evolution, that would
-        complete the comparison.
+  \item \textbf{An executed head-to-head streaming-ingest benchmark.}
+        The same Kafka stream is written through native connectors into both stores and
+        compared across ingest throughput and freshness, query latency cold and under
+        write, storage footprint, fault recovery, schema evolution, and long-duration
+        maintenance behaviour (\Cref{sec:eval-platform}), with scale and
+        data-composition controls; the producer, engine jobs, sinks, and harness are
+        released open-source.
 \end{enumerate}
 
 \section{Scope and Limitations}
 
 The comparison is conducted on a fixed 3-node cluster (21 cores total), so systems figures
 are reported as relative comparisons within the cluster ceiling rather than portable
-constants~\cite{KarimovEtAl2018}. The two-tier warehouse is benchmarked end to end on the
-streaming cluster; the lakehouse serving comparison currently rests on the TPC-DS query
-study, and the head-to-head streaming-ingest benchmark across Iceberg, Delta, and Hudi is
-specified as future work rather than executed here. Object storage is provided by RustFS, an
-S3-compatible store; the table-format comparison considers Iceberg as the representative
-format with Delta Lake and Hudi as alternatives.
+constants~\cite{KarimovEtAl2018}. Both architectures are benchmarked end to end on the
+streaming cluster: the serving side through a TPC-DS query study and the write side
+through the executed streaming-ingest benchmark of \Cref{sec:eval-platform}. Object
+storage is provided by RustFS, an S3-compatible store; the table-format comparison
+considers Iceberg as the representative open format, with Delta Lake and Hudi left as
+future work.
 
 \section{Thesis Structure}
 
@@ -95,7 +96,7 @@ windows), the H3 spatial index, and storage-architecture background.
 \Cref{ch:related} surveys streaming-engine benchmarks and warehouse-versus-lakehouse
 storage work.
 \Cref{ch:design} describes the end-to-end system architecture and the streaming technology
-stack (Kafka, Spark, Flink, Doris).
+stack (Kafka, Spark, Doris).
 \Cref{ch:lakehouse} describes the two storage architectures and the lakehouse stack (object
 storage, Parquet, table formats, catalog) and their qualitative trade-offs.
 \Cref{ch:eval} reports the platform benchmark: engine throughput and latency, Kafka

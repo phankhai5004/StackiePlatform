@@ -16,12 +16,15 @@ under test, which holds the node under service isolation):
            Poll MAX(emit_t) via pymysql; when a newer value appears,
            freshness_ms = poll_wallclock - emit_t.
 
-  iceberg  Poll the table's newest *.metadata.json on RustFS via boto3. When a new
-           snapshot appears at observe-time, freshness_ms = observe_wallclock -
-           previous_snapshot_commit_ms -- the wait an event produced just after the
-           previous commit endured before this commit made it visible (~= the commit
-           interval, the dominant lakehouse freshness term). Semantics differ from the
-           Doris emit-based number by construction; disclosed in the thesis.
+  iceberg  Same emit_t -> visible semantics as Doris (fair comparison). Resolve the
+           table's CURRENT metadata.json from the Gravitino REST catalog (listing-free,
+           so it works even on a bloated table), then read MAX(emit_t) of the live
+           snapshot with DuckDB's iceberg_scan (pushed down to Parquet column stats, no
+           full data scan). When MAX(emit_t) advances, freshness_ms = poll_wallclock -
+           emit_t -- identical construction to the Doris probe. (The earlier version
+           measured only the inter-commit interval, which omits the kafka+window+
+           processing wait and made the lakehouse look unfairly fresher than the
+           warehouse.)
 
 Run on stackie1 so the poll wall-clock and producer emit_t / commit clock are coherent.
 
@@ -85,54 +88,73 @@ def probe_doris(table, duration, poll_s, fp):
     return samples
 
 
-# ── Iceberg: snapshot-commit visibility (boto3, no Spark) ───────────────────────
+# ── Iceberg: emit_t -> visible (DuckDB + REST catalog, no Spark, listing-free) ──
 
-def _s3_client():
-    import boto3
-    from botocore.client import Config
-    return boto3.client("s3", endpoint_url=S3_ENDPOINT,
-                        aws_access_key_id=S3_KEY, aws_secret_access_key=S3_SECRET,
-                        config=Config(s3={"addressing_style": "path"}))
+ICEBERG_REST = "http://stackie1:9181/iceberg/v1/namespaces/ufms/tables"
 
 
-def probe_iceberg(engine, duration, poll_s, fp):
-    tbl = "platform_cells_flink" if engine == "flink" else "platform_cells"
-    prefix = f"{ICEBERG_WAREHOUSE_PREFIX}/ufms/{tbl}/metadata/"
-    s3 = _s3_client()
+def _duckdb_con():
+    import duckdb
+    con = duckdb.connect()
+    for ext in ("httpfs", "iceberg"):
+        con.execute(f"INSTALL {ext}; LOAD {ext};")
+    con.execute(
+        "SET s3_endpoint='stackie1:9000'; SET s3_use_ssl=false; SET s3_url_style='path';"
+        f"SET s3_access_key_id='{S3_KEY}'; SET s3_secret_access_key='{S3_SECRET}';")
+    return con
 
-    def latest_snapshot():
-        """(snapshot_id, commit_ms) of the current table's last snapshot, or None."""
-        newest, newest_t = None, None
-        for page in s3.get_paginator("list_objects_v2").paginate(
-                Bucket=S3_BUCKET, Prefix=prefix):
-            for obj in page.get("Contents", []):
-                if obj["Key"].endswith(".metadata.json"):
-                    if newest_t is None or obj["LastModified"] > newest_t:
-                        newest, newest_t = obj["Key"], obj["LastModified"]
-        if newest is None:
+
+def _iceberg_table(engine, table):
+    if table:
+        return table
+    return "platform_cells_flink" if engine == "flink" else "platform_cells"
+
+
+def probe_iceberg(engine, duration, poll_s, fp, table=None):
+    """emit_t -> visible freshness, same construction as probe_doris.
+
+    Current metadata.json comes from the REST catalog (no S3 listing); MAX(emit_t) of the
+    live snapshot is read with DuckDB (Parquet stats push-down, so it stays cheap even as
+    the table grows during a run)."""
+    import requests
+    tbl = _iceberg_table(engine, table)
+    rest_url = f"{ICEBERG_REST}/{tbl}"
+    con = _duckdb_con()
+
+    def max_emit():
+        """epoch-seconds of MAX(emit_t) across the table's data files, or None.
+
+        Reads the Parquet data files directly (read_parquet over the table's data/ prefix)
+        rather than iceberg_scan: DuckDB's iceberg reader returns 0 rows for Flink-written
+        commits (works for Spark but not Flink), whereas read_parquet reads both. The data
+        prefix comes from the current metadata-location (from the REST catalog, listing-
+        free). On a fresh per-run table the data/ glob is small, and max(emit_t) is pushed
+        down to Parquet column stats (~0.3s)."""
+        try:
+            j = requests.get(rest_url, headers={"Accept": "application/json"}, timeout=10).json()
+            meta_loc = j.get("metadata-location") or j.get("metadata", {}).get("metadata-location")
+            if not meta_loc:
+                return None
+            base = meta_loc.rsplit("/metadata/", 1)[0]      # s3://.../<table>
+            glob = f"{base}/data/**/*.parquet"
+            row = con.execute(
+                f"SELECT max(epoch_ms(emit_t)) FROM read_parquet('{glob}')").fetchone()
+            return (row[0] / 1000.0) if row and row[0] else None
+        except Exception:
             return None
-        meta = json.loads(s3.get_object(Bucket=S3_BUCKET, Key=newest)["Body"].read())
-        snaps = meta.get("snapshots", [])
-        if not snaps:
-            return None
-        s = snaps[-1]
-        return s.get("snapshot-id"), float(s.get("timestamp-ms", 0)) / 1000.0
 
-    samples = []
-    prev_id, prev_commit = None, None
+    samples, last_emit = [], None
     t_end = time.time() + duration
     poll_s = max(0.5, poll_s)
     while time.time() < t_end:
-        cur = latest_snapshot()
+        cur = max_emit()
         now = time.time()
-        if cur is not None:
-            sid, commit = cur
-            if prev_id is not None and sid != prev_id and prev_commit:
-                fr_ms = (now - prev_commit) * 1000.0
-                if 0 <= fr_ms < 600000:
-                    samples.append(fr_ms)
-                    fp.write(f"{now:.3f},{prev_commit:.3f},{fr_ms:.1f}\n"); fp.flush()
-            prev_id, prev_commit = sid, commit
+        if cur is not None and (last_emit is None or cur > last_emit):
+            fr_ms = (now - cur) * 1000.0
+            if 0 <= fr_ms < 600000:
+                samples.append(fr_ms)
+                fp.write(f"{now:.3f},{cur:.3f},{fr_ms:.1f}\n"); fp.flush()
+            last_emit = cur
         slp = poll_s - (time.time() - now)
         if slp > 0:
             time.sleep(slp)
@@ -143,7 +165,9 @@ def main():
     ap = argparse.ArgumentParser(description="end-to-end freshness probe (emit_t/snapshot -> visible)")
     ap.add_argument("--sink", required=True, choices=["doris", "iceberg"])
     ap.add_argument("--engine", default="spark", choices=["spark", "flink"])
-    ap.add_argument("--table", default=DORIS_TABLE, help="doris target table")
+    ap.add_argument("--table", default="",
+                    help="target table override; doris default platform_cells_speed, "
+                         "iceberg default platform_cells{,_flink}")
     ap.add_argument("--duration", type=float, default=300.0)
     ap.add_argument("--poll-ms", type=float, default=250.0)
     ap.add_argument("--out", required=True, help="per-sample CSV path")
@@ -155,9 +179,9 @@ def main():
     with out.open("w") as fp:
         fp.write("observe_unix,ref_unix,freshness_ms\n")
         if args.sink == "doris":
-            samples = probe_doris(args.table, args.duration, poll_s, fp)
+            samples = probe_doris(args.table or DORIS_TABLE, args.duration, poll_s, fp)
         else:
-            samples = probe_iceberg(args.engine, args.duration, poll_s, fp)
+            samples = probe_iceberg(args.engine, args.duration, poll_s, fp, args.table or None)
 
     summary = out.with_suffix(out.suffix + ".summary")
     with summary.open("w") as fp:
