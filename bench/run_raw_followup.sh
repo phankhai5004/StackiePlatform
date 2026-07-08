@@ -43,9 +43,9 @@ start_lambda() {
 }
 DORIS_RAW_DDL() {  # $1 = table name; $2 = "emit" -> add emit_t (streaming raw-sink schema)
     local extra=""
-    [ "${2:-}" = "emit" ] && extra=", emit_t datetime NULL"
+    [ "${2:-}" = "emit" ] && extra=", emit_t datetime(3) NULL"
     DORIS "DROP TABLE IF EXISTS $1;" >/dev/null
-    DORIS "CREATE TABLE $1 (vehicle varchar(50) NOT NULL, event_t bigint NOT NULL, speed double NULL, x double NULL, y double NULL${extra}) ENGINE=OLAP DUPLICATE KEY(vehicle, event_t) DISTRIBUTED BY HASH(vehicle) BUCKETS 4 PROPERTIES('replication_num'='1','compression'='ZSTD');" | grep -i error && PB "WARN create $1" || true
+    DORIS "CREATE TABLE $1 (vehicle varchar(50) NOT NULL, event_t bigint NOT NULL, event_dt datetime NOT NULL, speed double NULL, x double NULL, y double NULL${extra}) ENGINE=OLAP DUPLICATE KEY(vehicle, event_t, event_dt) AUTO PARTITION BY RANGE (date_trunc(event_dt, 'day')) () DISTRIBUTED BY HASH(vehicle) BUCKETS 4 PROPERTIES('replication_num'='1','compression'='ZSTD');" | grep -i error && PB "WARN create $1" || true
     DORIS "SHOW TABLES LIKE '$1';" | grep -q "$1" || { PB "FATAL: $1 missing after CREATE"; exit 1; }
 }
 uw_summary() {  # $1=q_cold.csv $2=q_uw.csv $3=arch $4=sink $5=out_dir

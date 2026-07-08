@@ -68,9 +68,13 @@ def probe_doris(table, duration, poll_s, fp):
     try:
         while time.time() < t_end:
             with conn.cursor() as c:
-                # emit_t is DATETIME; UNIX_TIMESTAMP gives epoch back (session tz must
-                # match the producer wall-clock; nodes are NTP-coherent -- disclose).
-                c.execute(f"SELECT UNIX_TIMESTAMP(MAX(emit_t)) FROM {DORIS_DB}.{table}")
+                # emit_t is DATETIME(3) (DDL-parity 2026-07-08): UNIX_TIMESTAMP alone
+                # floors to whole seconds, which quantized doris freshness while iceberg
+                # was read at ms -- add the sub-second part back explicitly. Session tz
+                # must match the producer wall-clock; nodes are NTP-coherent -- disclose.
+                c.execute(f"SELECT FLOOR(UNIX_TIMESTAMP(MAX(emit_t)))"
+                          f" + MICROSECOND(MAX(emit_t)) / 1000000.0"
+                          f" FROM {DORIS_DB}.{table}")
                 v = c.fetchone()[0]
             now = time.time()
             cur = float(v) if v else None

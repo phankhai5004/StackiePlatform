@@ -120,15 +120,33 @@ def _ensure_iceberg_table(spark, codec: str):
 RAW_ICEBERG_TABLE = "iceberg.ufms.platform_raw"
 
 
+# DDL-parity convention (2026-07-08, docs/platform_benchmark_plan.md): both stores are
+# day-partitioned on a derived event-time column and share the (vehicle, event_t) sort —
+# doris via DUPLICATE KEY + AUTO PARTITION on event_dt, iceberg via days(event_ts) +
+# WRITE ORDERED BY. event_ts/event_dt = event_t (epoch s) as timestamp, derived at write.
 def _ensure_raw_iceberg_table(spark, codec):
     props = _iceberg_tblprops(codec)
     tbl = _iceberg_target()
     spark.sql("CREATE NAMESPACE IF NOT EXISTS iceberg.ufms")
     spark.sql(f"""
         CREATE TABLE IF NOT EXISTS {tbl} (
-            vehicle STRING, event_t BIGINT, speed DOUBLE, x DOUBLE, y DOUBLE, emit_t TIMESTAMP
-        ) USING iceberg TBLPROPERTIES ({props})""")
+            vehicle STRING NOT NULL, event_t BIGINT NOT NULL, event_ts TIMESTAMP NOT NULL,
+            speed DOUBLE, x DOUBLE, y DOUBLE, emit_t TIMESTAMP
+        ) USING iceberg
+        PARTITIONED BY (days(event_ts))
+        TBLPROPERTIES ({props})""")
     spark.sql(f"ALTER TABLE {tbl} SET TBLPROPERTIES ({props})")
+    spark.sql(f"ALTER TABLE {tbl} WRITE ORDERED BY vehicle, event_t")
+
+
+# Spark DSv2 refuses a nullable-schema write into NOT NULL iceberg columns even when no
+# nulls remain after upstream filters; coalesce flips the column nullability flag only.
+def _required(df, defaults):
+    from pyspark.sql import functions as F
+    types = dict(df.dtypes)
+    for c, d in defaults.items():
+        df = df.withColumn(c, F.coalesce(F.col(c), F.lit(d).cast(types[c])))
+    return df
 
 
 def run(sink: str, topic: str, trigger_s: int, once: bool, max_batches: int,
@@ -185,11 +203,23 @@ def run(sink: str, topic: str, trigger_s: int, once: bool, max_batches: int,
     def process_batch(batch_df, epoch_id):
         now = datetime.now()
         if raw:
-            # pass-through: append the raw events (no aggregation)
-            out = batch_df.select(
-                "vehicle", F.col("event_t").cast("bigint"), "speed", "x", "y",
-                F.coalesce(F.col("emit_t").cast("timestamp"),
-                           F.lit(now).cast("timestamp")).alias("emit_t"))
+            # pass-through: append the raw events (no aggregation). Column order must
+            # match the target DDL exactly (connector maps positionally); each store
+            # gets its derived day-partition column.
+            emit = F.coalesce(F.col("emit_t").cast("timestamp"),
+                              F.lit(now).cast("timestamp")).alias("emit_t")
+            if sink == "doris":
+                out = batch_df.select(
+                    "vehicle", F.col("event_t").cast("bigint").alias("event_t"),
+                    F.from_unixtime("event_t").cast("timestamp").alias("event_dt"),
+                    "speed", "x", "y", emit)
+            else:
+                out = batch_df.select(
+                    "vehicle", F.col("event_t").cast("bigint").alias("event_t"),
+                    F.timestamp_seconds("event_t").alias("event_ts"),
+                    "speed", "x", "y", emit)
+                out = _required(out, {"vehicle": "", "event_t": 0,
+                                      "event_ts": "1970-01-01 00:00:00"})
         else:
             out = (batch_df.groupBy("cell_id")
                    .agg(F.count("*").cast("bigint").alias("cnt"),

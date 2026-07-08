@@ -61,7 +61,7 @@ for i in "${!DS_NAMES[@]}"; do
     ds="${DS_NAMES[$i]}"; path="${DS_PATHS[$i]}"; tbl="fp4_${ds}_doris"
     PB ">>> doris lz4 $ds ($path)"
     DORIS "DROP TABLE IF EXISTS $tbl;" >/dev/null
-    DORIS "CREATE TABLE $tbl (vehicle varchar(50) NOT NULL, event_t bigint NOT NULL, speed double NULL, x double NULL, y double NULL) ENGINE=OLAP DUPLICATE KEY(vehicle, event_t) DISTRIBUTED BY HASH(vehicle) BUCKETS 4 PROPERTIES('replication_num'='1','compression'='LZ4');" | grep -i error && PB "WARN create $tbl" || true
+    DORIS "CREATE TABLE $tbl (vehicle varchar(50) NOT NULL, event_t bigint NOT NULL, event_dt datetime NOT NULL, speed double NULL, x double NULL, y double NULL) ENGINE=OLAP DUPLICATE KEY(vehicle, event_t, event_dt) AUTO PARTITION BY RANGE (date_trunc(event_dt, 'day')) () DISTRIBUTED BY HASH(vehicle) BUCKETS 4 PROPERTIES('replication_num'='1','compression'='LZ4');" | grep -i error && PB "WARN create $tbl" || true
     DORIS "SHOW TABLES LIKE '$tbl';" | grep -q "$tbl" || { PB "FATAL: $tbl missing"; exit 1; }
     SS bench/build_shared_dataset.py --stage doris --table "$tbl" \
         --agg-path "$path" >>"$LOG" 2>&1 || PB "WARN doris load $ds"

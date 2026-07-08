@@ -85,7 +85,7 @@ fi
 # ─────────────────────────── DORIS (lambda) ───────────────────────────
 start_lambda
 DORIS "DROP TABLE IF EXISTS long_raw_doris;" >/dev/null
-DORIS "CREATE TABLE long_raw_doris (vehicle varchar(50) NOT NULL, event_t bigint NOT NULL, speed double NULL, x double NULL, y double NULL, emit_t datetime NULL) ENGINE=OLAP DUPLICATE KEY(vehicle, event_t) DISTRIBUTED BY HASH(vehicle) BUCKETS 4 PROPERTIES('replication_num'='1','compression'='ZSTD');" | grep -i error && PB "WARN doris create" || true
+DORIS "CREATE TABLE long_raw_doris (vehicle varchar(50) NOT NULL, event_t bigint NOT NULL, event_dt datetime NOT NULL, speed double NULL, x double NULL, y double NULL, emit_t datetime(3) NULL) ENGINE=OLAP DUPLICATE KEY(vehicle, event_t, event_dt) AUTO PARTITION BY RANGE (date_trunc(event_dt, 'day')) () DISTRIBUTED BY HASH(vehicle) BUCKETS 4 PROPERTIES('replication_num'='1','compression'='ZSTD');" | grep -i error && PB "WARN doris create" || true
 DORIS "SHOW TABLES LIKE 'long_raw_doris';" | grep -q long_raw_doris || { PB "FATAL: long_raw_doris missing"; exit 1; }
 rm -rf /tmp/checkpoints/lakehouse_doris
 d="$OUT/rawlong_doris_spark_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$d"

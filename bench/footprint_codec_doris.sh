@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Doris LZ4 storage footprint (Axis 3 codec sweep, doris side).
 #
-# Doris 4.0.5 offers only LZ4 / LZ4F / ZLIB / SNAPPY page compression -- NOT ZSTD (a "compression"="ZSTD"
-# property is silently ignored and defaults to LZ4F). So there is no doris/zstd cell; doris uses LZ4.
-# The streaming sink platform_cells_speed sets no compression (= default LZ4F), so the old "doris zstd"
-# footprint was mislabeled. This measures an explicit-LZ4 copy of the same aggregated cells and emits
-# doris/lz4 rows for both engine labels (Doris storage is engine-independent; kept for figure symmetry).
+# CORRECTED (2026-07-01, re-verified 2026-07-08): Doris 4.0.5 DOES support ZSTD -- the FE config
+# default_compression_type=ZSTD, so an explicit "compression"="ZSTD" equals the default and is simply
+# NOT echoed by SHOW CREATE (that non-echo fooled the earlier probe into the wrong "no ZSTD" claim
+# that used to live in this header). Explicit "compression"="LZ4" applies and IS echoed. The streaming
+# sink platform_cells_speed sets no compression property = FE default = ZSTD. This script measures an
+# explicit-LZ4 copy of the same aggregated cells and emits doris/lz4 rows for both engine labels
+# (Doris storage is engine-independent; kept for figure symmetry).
 #
 # Run under the LAMBDA/doris profile (doris up), on stackie1:
 #   bash bench/footprint_codec_doris.sh
@@ -15,7 +17,7 @@ source .venv/bin/activate 2>/dev/null || true
 PY="$(pwd)/.venv/bin/python"
 SRC="${SRC:-platform_cells_speed}"          # source of the aggregated cells to copy
 ENGINES="${ENGINES:-spark flink}"
-CODEC="lz4"; CVAL="LZ4"                       # doris value (ZSTD unsupported here)
+CODEC="lz4"; CVAL="LZ4"                       # explicit LZ4 (FE default is ZSTD)
 REPORT_WAIT_S="${REPORT_WAIT_S:-120}"        # BE->FE tablet-size report lag; SHOW DATA reads 0 before it
 OUT_ROOT="results/platform"; mkdir -p "$OUT_ROOT"
 T="platform_cells_fp_${CODEC}"

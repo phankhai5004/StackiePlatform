@@ -75,7 +75,7 @@ RAW_FLAG=""; [[ "$RAW" == 1 ]] && RAW_FLAG="--raw"
 # sampler/table target for raw: iceberg platform_raw / doris platform_raw_speed
 SAMP_TBL=""; if [[ "$RAW" == 1 ]]; then [[ "$SINK" == iceberg ]] && SAMP_TBL="platform_raw" || SAMP_TBL="platform_raw_speed"; fi
 doris_exec() { mysql -h stackie1 -P 9030 -u root -pStackie@DATN253 ufms -N -B -e "$1" 2>/dev/null; }
-ensure_doris_raw_table() { doris_exec "CREATE TABLE IF NOT EXISTS platform_raw_speed (vehicle varchar(50) NOT NULL, event_t bigint NOT NULL, speed double NULL, x double NULL, y double NULL, emit_t datetime NULL) ENGINE=OLAP DUPLICATE KEY(vehicle, event_t) DISTRIBUTED BY HASH(vehicle) BUCKETS 4 PROPERTIES('replication_num'='1','compression'='ZSTD');" || true; }
+ensure_doris_raw_table() { doris_exec "CREATE TABLE IF NOT EXISTS platform_raw_speed (vehicle varchar(50) NOT NULL, event_t bigint NOT NULL, event_dt datetime NOT NULL, speed double NULL, x double NULL, y double NULL, emit_t datetime(3) NULL) ENGINE=OLAP DUPLICATE KEY(vehicle, event_t, event_dt) AUTO PARTITION BY RANGE (date_trunc(event_dt, 'day')) () DISTRIBUTED BY HASH(vehicle) BUCKETS 4 PROPERTIES('replication_num'='1','compression'='ZSTD');" || true; }
 
 SINK_PID=""; FLINK_JOB=""
 sink_start() {

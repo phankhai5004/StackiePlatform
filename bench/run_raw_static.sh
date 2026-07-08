@@ -50,12 +50,12 @@ dq="$OUT/rawstatic_query_iceberg_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$dq"
 SS bench/query_latency.py --sink iceberg --engine spark --table "$IT" --raw --mode cold --reps 10 --out "$dq/q_cold.csv" >>"$LOG" 2>&1 || PB "WARN ice query"
 query_summary "$dq/q_cold.csv" lakehouse iceberg "$dq"
 ds="$OUT/rawstatic_schema_iceberg_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$ds"
-SS bench/schema_evolution.py --sink iceberg --engine spark --table "$IT" --out "$ds/schema.csv" >>"$LOG" 2>&1 || PB "WARN ice schema"
+SS bench/schema_evolution.py --sink iceberg --engine spark --table "$IT" --raw --out "$ds/schema.csv" >>"$LOG" 2>&1 || PB "WARN ice schema"
 
 # ── DORIS raw: create + load + footprint + query(cold,--raw) + schema ─────────────
 start_lambda
 DORIS "DROP TABLE IF EXISTS shared_raw_doris;" >/dev/null
-DORIS "CREATE TABLE shared_raw_doris (vehicle varchar(50) NOT NULL, event_t bigint NOT NULL, speed double NULL, x double NULL, y double NULL, emit_t timestamp NULL) ENGINE=OLAP DUPLICATE KEY(vehicle, event_t) DISTRIBUTED BY HASH(vehicle) BUCKETS 4 PROPERTIES('replication_num'='1','compression'='ZSTD');" | grep -i error && PB "WARN doris create" || true
+DORIS "CREATE TABLE shared_raw_doris (vehicle varchar(50) NOT NULL, event_t bigint NOT NULL, event_dt datetime NOT NULL, speed double NULL, x double NULL, y double NULL) ENGINE=OLAP DUPLICATE KEY(vehicle, event_t, event_dt) AUTO PARTITION BY RANGE (date_trunc(event_dt, 'day')) () DISTRIBUTED BY HASH(vehicle) BUCKETS 4 PROPERTIES('replication_num'='1','compression'='ZSTD');" | grep -i error && PB "WARN doris create" || true
 SS bench/build_shared_dataset.py --stage doris --table shared_raw_doris --agg-path "$AGG" >>"$LOG" 2>&1 || PB "WARN doris load"
 PB "wait 130s doris SHOW DATA lag"; sleep 130
 d="$OUT/rawstatic_fp_doris_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$d"
@@ -65,7 +65,7 @@ dq="$OUT/rawstatic_query_doris_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$dq"
 "$PY" bench/query_latency.py --sink doris --table shared_raw_doris --raw --mode cold --reps 10 --out "$dq/q_cold.csv" >>"$LOG" 2>&1 || PB "WARN doris query"
 query_summary "$dq/q_cold.csv" lambda doris "$dq"
 ds="$OUT/rawstatic_schema_doris_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$ds"
-"$PY" bench/schema_evolution.py --sink doris --table shared_raw_doris --out "$ds/schema.csv" >>"$LOG" 2>&1 || PB "WARN doris schema"
+"$PY" bench/schema_evolution.py --sink doris --table shared_raw_doris --raw --out "$ds/schema.csv" >>"$LOG" 2>&1 || PB "WARN doris schema"
 
 PB "########## RAW STATIC DONE ##########"
 touch "$OUT/_raw_static.DONE"

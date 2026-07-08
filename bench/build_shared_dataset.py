@@ -145,16 +145,50 @@ def _with_emit_t(df):
     return df
 
 
+def _is_raw(df):
+    # raw telemetry shape (vehicle/event_t/...) vs aggregated cells (has cell_id)
+    return "event_t" in df.columns and "cell_id" not in df.columns
+
+
+def _required(df, defaults):
+    # DSv2 refuses nullable-schema writes into NOT NULL iceberg cols; coalesce only
+    # flips the schema nullability flag (nulls are already filtered upstream).
+    from pyspark.sql import functions as F
+    types = dict(df.dtypes)
+    for c, d in defaults.items():
+        df = df.withColumn(c, F.coalesce(F.col(c), F.lit(d).cast(types[c])))
+    return df
+
+
 def stage_iceberg(spark, agg_path, table, codec, add_emit_t=False):
     t = table if "." in table else f"iceberg.ufms.{table}"
     df = spark.read.parquet(agg_path)
     if add_emit_t:
         df = _with_emit_t(df)
     spark.sql("CREATE NAMESPACE IF NOT EXISTS iceberg.ufms")
-    (df.writeTo(t).using("iceberg")
-       .tableProperty("write.parquet.compression-codec", codec)
-       .createOrReplace())
-    spark.sql(f"ALTER TABLE {t} SET TBLPROPERTIES ({_ICE_PROPS})")
+    if _is_raw(df):
+        # DDL-parity convention (2026-07-08): explicit day-partitioned + key-sorted
+        # table mirroring the doris DUPLICATE KEY(vehicle,event_t) + AUTO PARTITION DDL.
+        from pyspark.sql import functions as F
+        emit_col = ", emit_t TIMESTAMP" if "emit_t" in df.columns else ""
+        spark.sql(f"""
+            CREATE OR REPLACE TABLE {t} (
+                vehicle STRING NOT NULL, event_t BIGINT NOT NULL, event_ts TIMESTAMP NOT NULL,
+                speed DOUBLE, x DOUBLE, y DOUBLE{emit_col}
+            ) USING iceberg
+            PARTITIONED BY (days(event_ts))
+            TBLPROPERTIES ({_ICE_PROPS},'write.parquet.compression-codec'='{codec}')""")
+        spark.sql(f"ALTER TABLE {t} WRITE ORDERED BY vehicle, event_t")
+        cols = ["vehicle", "event_t", F.timestamp_seconds("event_t").alias("event_ts"),
+                "speed", "x", "y"] + (["emit_t"] if "emit_t" in df.columns else [])
+        out = _required(df.select(*cols),
+                        {"vehicle": "", "event_t": 0, "event_ts": "1970-01-01 00:00:00"})
+        out.writeTo(t).append()
+    else:
+        (df.writeTo(t).using("iceberg")
+           .tableProperty("write.parquet.compression-codec", codec)
+           .createOrReplace())
+        spark.sql(f"ALTER TABLE {t} SET TBLPROPERTIES ({_ICE_PROPS})")
     n = spark.table(t).count()
     print(f"[shared] iceberg {t} codec={codec} rows={n}", flush=True)
 
@@ -166,6 +200,13 @@ def stage_doris(spark, agg_path, table, add_emit_t=False):
     df = spark.read.parquet(agg_path)
     if add_emit_t:
         df = _with_emit_t(df)
+    if _is_raw(df):
+        # DDL-parity: raw doris tables carry the derived day-partition col event_dt
+        # (3rd column in the DDL; JSON load maps by name, order kept for clarity).
+        cols = ["vehicle", "event_t",
+                F.from_unixtime("event_t").cast("timestamp").alias("event_dt"),
+                "speed", "x", "y"] + (["emit_t"] if "emit_t" in df.columns else [])
+        df = df.select(*cols)
     if "cell_id" in df.columns:                 # aggregated sink table has a sink_t column
         df = df.withColumn("sink_t", F.current_timestamp())
     (df.write.format("doris")

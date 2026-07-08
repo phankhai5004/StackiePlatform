@@ -118,7 +118,9 @@ def doris_backend(table: str, raw: bool = False):
     def add_col():
         c2 = conn()
         with c2.cursor() as c:
-            c.execute(f"ALTER TABLE {full} ADD COLUMN {NEW_COL} INT DEFAULT '0'")
+            # plain nullable INT, no DEFAULT -- matches the iceberg ALTER exactly
+            # (DDL-parity 2026-07-08); a DEFAULT is extra work iceberg is not asked to do
+            c.execute(f"ALTER TABLE {full} ADD COLUMN {NEW_COL} INT")
         c2.close()
 
     def old_readable():

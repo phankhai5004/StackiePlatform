@@ -50,16 +50,23 @@ def queries(table: str, hour_interval: str):
     }
 
 
-def raw_queries(table: str):
+def raw_queries(table: str, part_pred: str = ""):
     """Q1-Q3 for the RAW telemetry table (vehicle, event_t epoch-s, speed, x, y). event_t
-    arithmetic is numeric (epoch seconds), so the SQL is dialect-agnostic (doris + spark)."""
+    arithmetic is numeric (epoch seconds), so the SQL is dialect-agnostic (doris + spark).
+
+    part_pred: dialect-specific day-partition predicate (" AND event_dt >= ..." /
+    " AND event_ts >= ...") with a LITERAL cutoff, appended to Q1/Q2 — scalar subqueries
+    cannot prune partitions at plan time, so the backend resolves MAX(event_t)-3600 once
+    (untimed) and both stores get static day-partition pruning (DDL-parity 2026-07-08).
+    Under-write, a slightly stale cutoff is a correct superset filter — disclosed."""
     return {
         # Q1 point lookup: one vehicle's recent track (serving hot path).
         "Q1": f"SELECT * FROM {table} WHERE vehicle = (SELECT vehicle FROM {table} LIMIT 1) "
-              f"AND event_t >= (SELECT MAX(event_t) FROM {table}) - 3600",
+              f"AND event_t >= (SELECT MAX(event_t) FROM {table}) - 3600{part_pred}",
         # Q2 range scan: last hour of events, ordered.
         "Q2": f"SELECT vehicle, event_t, speed FROM {table} "
-              f"WHERE event_t >= (SELECT MAX(event_t) FROM {table}) - 3600 ORDER BY event_t",
+              f"WHERE event_t >= (SELECT MAX(event_t) FROM {table}) - 3600{part_pred} "
+              f"ORDER BY event_t",
         # Q3 heavy aggregate: per-vehicle activity (join-free decision support).
         "Q3": f"SELECT vehicle, AVG(speed) AS avg_sp, COUNT(*) AS n FROM {table} "
               f"GROUP BY vehicle ORDER BY n DESC LIMIT 100",
@@ -78,7 +85,14 @@ def doris_backend(table: str, raw: bool = False):
         with conn.cursor() as c:
             c.execute(sql)
             c.fetchall()          # force full materialisation
-    qs = raw_queries(table) if raw else queries(table, "INTERVAL 1 HOUR")
+    if raw:
+        with conn.cursor() as c:  # untimed: literal cutoff for partition pruning
+            c.execute(f"SELECT MAX(event_t) - 3600 FROM {table}")
+            v = c.fetchone()[0]
+        pred = f" AND event_dt >= FROM_UNIXTIME({int(v)})" if v is not None else ""
+        qs = raw_queries(table, pred)
+    else:
+        qs = queries(table, "INTERVAL 1 HOUR")
     return run, conn.close, qs
 
 
@@ -100,7 +114,12 @@ def iceberg_backend(engine: str, table_override: str = "", raw: bool = False):
 
     def run(sql):
         spark.sql(sql).collect()  # force execution
-    qs = raw_queries(table) if raw else queries(table, "INTERVAL '1' HOUR")
+    if raw:
+        row = spark.sql(f"SELECT MAX(event_t) - 3600 FROM {table}").collect()[0][0]
+        pred = f" AND event_ts >= timestamp_seconds({int(row)})" if row is not None else ""
+        qs = raw_queries(table, pred)
+    else:
+        qs = queries(table, "INTERVAL '1' HOUR")
     return run, spark.stop, qs
 
 

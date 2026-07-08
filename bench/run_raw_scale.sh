@@ -67,9 +67,9 @@ fi
 # ── DORIS raw large: create + load + footprint + query(cold,--raw) ────────────────
 start_lambda
 DORIS "DROP TABLE IF EXISTS scale_raw_doris;" >/dev/null
-# schema = exactly the raw parquet columns (vehicle,event_t,speed,x,y): the connector
+# schema = the raw parquet columns + derived event_dt (stage_doris adds it): the connector
 # rejects a write when a table column has no matching input column (emit_t did that).
-DORIS "CREATE TABLE scale_raw_doris (vehicle varchar(50) NOT NULL, event_t bigint NOT NULL, speed double NULL, x double NULL, y double NULL) ENGINE=OLAP DUPLICATE KEY(vehicle, event_t) DISTRIBUTED BY HASH(vehicle) BUCKETS 4 PROPERTIES('replication_num'='1','compression'='ZSTD');" | grep -i error && PB "WARN doris create" || true
+DORIS "CREATE TABLE scale_raw_doris (vehicle varchar(50) NOT NULL, event_t bigint NOT NULL, event_dt datetime NOT NULL, speed double NULL, x double NULL, y double NULL) ENGINE=OLAP DUPLICATE KEY(vehicle, event_t, event_dt) AUTO PARTITION BY RANGE (date_trunc(event_dt, 'day')) () DISTRIBUTED BY HASH(vehicle) BUCKETS 4 PROPERTIES('replication_num'='1','compression'='ZSTD');" | grep -i error && PB "WARN doris create" || true
 if ! DORIS "SHOW TABLES LIKE 'scale_raw_doris';" | grep -q scale_raw_doris; then
     PB "FATAL: scale_raw_doris does not exist after CREATE -- aborting doris leg"
     exit 1

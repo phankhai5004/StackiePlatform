@@ -140,11 +140,14 @@ sink_start() {  # $1=sink $2=engine $3=log $4=table(optional)
 }
 
 # create the doris raw table (DUPLICATE key, zstd) for raw pass-through ingest, once.
+# DDL-parity (2026-07-08): day AUTO PARTITION on derived event_dt + emit_t datetime(3)
+# (ms precision, matches the iceberg TIMESTAMP the freshness probe reads).
 ensure_doris_raw_table() {
     doris_exec "CREATE TABLE IF NOT EXISTS platform_raw_speed (
-        vehicle varchar(50) NOT NULL, event_t bigint NOT NULL, speed double NULL,
-        x double NULL, y double NULL, emit_t datetime NULL
-      ) ENGINE=OLAP DUPLICATE KEY(vehicle, event_t)
+        vehicle varchar(50) NOT NULL, event_t bigint NOT NULL, event_dt datetime NOT NULL,
+        speed double NULL, x double NULL, y double NULL, emit_t datetime(3) NULL
+      ) ENGINE=OLAP DUPLICATE KEY(vehicle, event_t, event_dt)
+      AUTO PARTITION BY RANGE (date_trunc(event_dt, 'day')) ()
       DISTRIBUTED BY HASH(vehicle) BUCKETS 4
       PROPERTIES('replication_num'='1','compression'='ZSTD');" || true
 }
