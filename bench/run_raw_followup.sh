@@ -70,10 +70,12 @@ producer_stop() {
 }
 
 PB "########## RAW FOLLOW-UP START ##########"
+A3_ONLY="${A3_ONLY:-0}"    # A3_ONLY=1 -> skip A1/A2 (re-run just the under-write axis)
 
 # ─────────────────────────── LAKEHOUSE PHASE ───────────────────────────
 start_lakehouse
 
+if [ "$A3_ONLY" != "1" ]; then
 PB ">>> A1 subset build (whole-vehicle 879k from large)"
 SS bench/build_shared_dataset.py --stage subset --agg-path "$RAW_LARGE" \
     --out-path "$RAW_COMP" --rows-target 879441 >>"$LOG" 2>&1 || PB "WARN subset build"
@@ -92,21 +94,35 @@ ds="$OUT/rawschema_iceberg_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$ds"
 SS bench/schema_evolution.py --sink iceberg --engine spark --table scale_raw_ice \
     --raw --settle-s 25 --out "$ds/schema.csv" >>"$LOG" 2>&1 || PB "WARN ice schema"
 PB "A2 ice: $(tail -1 "$ds/schema.csv" 2>/dev/null)"
+fi
 
 PB ">>> A3 iceberg under-write"
+# Pin BOTH passes to the same literal query window from the BULK dataset: with
+# PRODUCER_REALTIME live ingest a floating MAX(event_t)-3600 window swallows every live
+# row, so cold vs under-write would time different result sets (the old "no doris
+# penalty" was a crashed sink; the first fixed run measured +35s of result growth).
+UW_CUT=$("$PY" - <<PYEOF
+import duckdb
+con = duckdb.connect(); con.execute("INSTALL httpfs; LOAD httpfs;")
+con.execute("SET s3_endpoint='stackie1:9000'; SET s3_use_ssl=false; SET s3_url_style='path';"
+            "SET s3_access_key_id='stackie'; SET s3_secret_access_key='Stackie@DATN253';")
+print(con.execute("SELECT MAX(event_t)-3600 FROM read_parquet('s3://stackie/shared/raw_med/*.parquet')").fetchone()[0])
+PYEOF
+)
+PB "A3 pinned query window cutoff=$UW_CUT"
 drop_ice uw_raw_ice
 SS bench/build_shared_dataset.py --stage iceberg --table uw_raw_ice --engine spark \
     --codec zstd --agg-path "$RAW_MED" --add-emit-t >>"$LOG" 2>&1 || PB "WARN uw ice load"
 dq="$OUT/rawuw_query_iceberg_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$dq"
 SS bench/query_latency.py --sink iceberg --engine spark --table iceberg.ufms.uw_raw_ice \
-    --raw --mode cold --reps 10 --out "$dq/q_cold.csv" >>"$LOG" 2>&1 || PB "WARN uw ice cold"
+    --raw --cutoff "$UW_CUT" --mode cold --reps 10 --out "$dq/q_cold.csv" >>"$LOG" 2>&1 || PB "WARN uw ice cold"
 SS engines/spark/lakehouse_sink.py --sink iceberg --raw --table uw_raw_ice \
     --trigger-s 5 >>"$LOG" 2>&1 &
 SINK_PID=$!
 producer_loop_start "$UW_RATE" "$OUT/_fup_prod_ice.log"
 sleep 60
 SS bench/query_latency.py --sink iceberg --engine spark --table iceberg.ufms.uw_raw_ice \
-    --raw --mode under-write --reps 10 --out "$dq/q_uw.csv" >>"$LOG" 2>&1 || PB "WARN uw ice uw"
+    --raw --cutoff "$UW_CUT" --mode under-write --reps 10 --out "$dq/q_uw.csv" >>"$LOG" 2>&1 || PB "WARN uw ice uw"
 producer_stop; kill "$SINK_PID" 2>/dev/null || true
 pkill -f "[l]akehouse_sink.py --sink iceberg --raw --table uw_raw_ice" 2>/dev/null || true; sleep 5
 uw_summary "$dq/q_cold.csv" "$dq/q_uw.csv" lakehouse iceberg "$dq"
@@ -116,6 +132,7 @@ drop_ice uw_raw_ice
 # ─────────────────────────── LAMBDA PHASE ───────────────────────────
 start_lambda
 
+if [ "$A3_ONLY" != "1" ]; then
 PB ">>> A1 doris comp load + footprint"
 DORIS_RAW_DDL comp_raw_doris
 SS bench/build_shared_dataset.py --stage doris --table comp_raw_doris \
@@ -131,21 +148,22 @@ ds="$OUT/rawschema_doris_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$ds"
 "$PY" bench/schema_evolution.py --sink doris --table scale_raw_doris --raw \
     --settle-s 5 --out "$ds/schema.csv" >>"$LOG" 2>&1 || PB "WARN doris schema"
 PB "A2 doris: $(tail -1 "$ds/schema.csv" 2>/dev/null)"
+fi
 
 PB ">>> A3 doris under-write"
 DORIS_RAW_DDL uw_raw_doris emit
 SS bench/build_shared_dataset.py --stage doris --table uw_raw_doris \
     --agg-path "$RAW_MED" --add-emit-t >>"$LOG" 2>&1 || PB "WARN uw doris load"
 dq="$OUT/rawuw_query_doris_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$dq"
-"$PY" bench/query_latency.py --sink doris --table uw_raw_doris --raw --mode cold \
-    --reps 10 --out "$dq/q_cold.csv" >>"$LOG" 2>&1 || PB "WARN uw doris cold"
+"$PY" bench/query_latency.py --sink doris --table uw_raw_doris --raw --cutoff "$UW_CUT" \
+    --mode cold --reps 10 --out "$dq/q_cold.csv" >>"$LOG" 2>&1 || PB "WARN uw doris cold"
 SS engines/spark/lakehouse_sink.py --sink doris --raw --table uw_raw_doris \
     --trigger-s 5 >>"$LOG" 2>&1 &
 SINK_PID=$!
 producer_loop_start "$UW_RATE" "$OUT/_fup_prod_doris.log"
 sleep 60
-"$PY" bench/query_latency.py --sink doris --table uw_raw_doris --raw --mode under-write \
-    --reps 10 --out "$dq/q_uw.csv" >>"$LOG" 2>&1 || PB "WARN uw doris uw"
+"$PY" bench/query_latency.py --sink doris --table uw_raw_doris --raw --cutoff "$UW_CUT" \
+    --mode under-write --reps 10 --out "$dq/q_uw.csv" >>"$LOG" 2>&1 || PB "WARN uw doris uw"
 producer_stop; kill "$SINK_PID" 2>/dev/null || true
 pkill -f "[l]akehouse_sink.py --sink doris --raw --table uw_raw_doris" 2>/dev/null || true; sleep 5
 uw_summary "$dq/q_cold.csv" "$dq/q_uw.csv" lambda doris "$dq"

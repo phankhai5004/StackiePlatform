@@ -50,7 +50,7 @@ def queries(table: str, hour_interval: str):
     }
 
 
-def raw_queries(table: str, part_pred: str = ""):
+def raw_queries(table: str, part_pred: str = "", cutoff: int = 0):
     """Q1-Q3 for the RAW telemetry table (vehicle, event_t epoch-s, speed, x, y). event_t
     arithmetic is numeric (epoch seconds), so the SQL is dialect-agnostic (doris + spark).
 
@@ -58,15 +58,26 @@ def raw_queries(table: str, part_pred: str = ""):
     " AND event_ts >= ...") with a LITERAL cutoff, appended to Q1/Q2 — scalar subqueries
     cannot prune partitions at plan time, so the backend resolves MAX(event_t)-3600 once
     (untimed) and both stores get static day-partition pruning (DDL-parity 2026-07-08).
-    Under-write, a slightly stale cutoff is a correct superset filter — disclosed."""
+
+    cutoff > 0 pins the event_t window itself to [cutoff, cutoff+3600] as literals. The
+    under-write protocol REQUIRES this: with PRODUCER_REALTIME ingest, a floating
+    MAX(event_t)-3600 window swallows every live row, so cold and under-write passes
+    would return wildly different result sets (the 2026-07-08 re-run first measured a
+    +35 s doris "penalty" that was result-set growth + client fetch, not interference;
+    the 2026-07-03 doris "no penalty" was a crashed sink). Both passes must be invoked
+    with the SAME --cutoff so the timed work is identical and only the concurrent write
+    load differs."""
+    if cutoff > 0:
+        ev_pred = f"event_t >= {cutoff} AND event_t < {cutoff + 3600}"
+    else:
+        ev_pred = f"event_t >= (SELECT MAX(event_t) FROM {table}) - 3600"
     return {
         # Q1 point lookup: one vehicle's recent track (serving hot path).
         "Q1": f"SELECT * FROM {table} WHERE vehicle = (SELECT vehicle FROM {table} LIMIT 1) "
-              f"AND event_t >= (SELECT MAX(event_t) FROM {table}) - 3600{part_pred}",
+              f"AND {ev_pred}{part_pred}",
         # Q2 range scan: last hour of events, ordered.
         "Q2": f"SELECT vehicle, event_t, speed FROM {table} "
-              f"WHERE event_t >= (SELECT MAX(event_t) FROM {table}) - 3600{part_pred} "
-              f"ORDER BY event_t",
+              f"WHERE {ev_pred}{part_pred} ORDER BY event_t",
         # Q3 heavy aggregate: per-vehicle activity (join-free decision support).
         "Q3": f"SELECT vehicle, AVG(speed) AS avg_sp, COUNT(*) AS n FROM {table} "
               f"GROUP BY vehicle ORDER BY n DESC LIMIT 100",
@@ -75,7 +86,7 @@ def raw_queries(table: str, part_pred: str = ""):
 
 # ── backends: each returns (run_query(sql)->None, close()) ──────────────────────
 
-def doris_backend(table: str, raw: bool = False):
+def doris_backend(table: str, raw: bool = False, cutoff: int = 0):
     import pymysql
     conn = pymysql.connect(host=DORIS_FE, port=DORIS_MYSQL_PORT, user=DORIS_USER,
                            password=DORIS_PASS, database=DORIS_DB, connect_timeout=8,
@@ -86,17 +97,19 @@ def doris_backend(table: str, raw: bool = False):
             c.execute(sql)
             c.fetchall()          # force full materialisation
     if raw:
-        with conn.cursor() as c:  # untimed: literal cutoff for partition pruning
-            c.execute(f"SELECT MAX(event_t) - 3600 FROM {table}")
-            v = c.fetchone()[0]
-        pred = f" AND event_dt >= FROM_UNIXTIME({int(v)})" if v is not None else ""
-        qs = raw_queries(table, pred)
+        if cutoff <= 0:
+            with conn.cursor() as c:  # untimed: literal cutoff for partition pruning
+                c.execute(f"SELECT MAX(event_t) - 3600 FROM {table}")
+                v = c.fetchone()[0]
+                cutoff = int(v) if v is not None else 0
+        pred = f" AND event_dt >= FROM_UNIXTIME({cutoff})" if cutoff else ""
+        qs = raw_queries(table, pred, cutoff)
     else:
         qs = queries(table, "INTERVAL 1 HOUR")
     return run, conn.close, qs
 
 
-def iceberg_backend(engine: str, table_override: str = "", raw: bool = False):
+def iceberg_backend(engine: str, table_override: str = "", raw: bool = False, cutoff: int = 0):
     try:
         import findspark; findspark.init()
     except ModuleNotFoundError:
@@ -115,9 +128,11 @@ def iceberg_backend(engine: str, table_override: str = "", raw: bool = False):
     def run(sql):
         spark.sql(sql).collect()  # force execution
     if raw:
-        row = spark.sql(f"SELECT MAX(event_t) - 3600 FROM {table}").collect()[0][0]
-        pred = f" AND event_ts >= timestamp_seconds({int(row)})" if row is not None else ""
-        qs = raw_queries(table, pred)
+        if cutoff <= 0:
+            row = spark.sql(f"SELECT MAX(event_t) - 3600 FROM {table}").collect()[0][0]
+            cutoff = int(row) if row is not None else 0
+        pred = f" AND event_ts >= timestamp_seconds({cutoff})" if cutoff else ""
+        qs = raw_queries(table, pred, cutoff)
     else:
         qs = queries(table, "INTERVAL '1' HOUR")
     return run, spark.stop, qs
@@ -135,6 +150,10 @@ def main():
     ap.add_argument("--table", default=None, help="override table id")
     ap.add_argument("--raw", action="store_true",
                     help="use the RAW telemetry query set (vehicle-track / range / per-vehicle agg)")
+    ap.add_argument("--cutoff", type=int, default=0,
+                    help="raw mode: pin the query window to [cutoff, cutoff+3600] epoch-s "
+                         "literals. REQUIRED for under-write runs (pass the same value to "
+                         "the cold pass) so both passes time identical work")
     ap.add_argument("--mode", default="cold", choices=["cold", "warm", "under-write"])
     ap.add_argument("--reps", type=int, default=10)
     ap.add_argument("--warmup", type=int, default=0,
@@ -143,9 +162,9 @@ def main():
     args = ap.parse_args()
 
     if args.sink == "doris":
-        run, close, qs = doris_backend(args.table or DORIS_TABLE, args.raw)
+        run, close, qs = doris_backend(args.table or DORIS_TABLE, args.raw, args.cutoff)
     else:
-        run, close, qs = iceberg_backend(args.engine, args.table or "", args.raw)
+        run, close, qs = iceberg_backend(args.engine, args.table or "", args.raw, args.cutoff)
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
