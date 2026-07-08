@@ -1162,7 +1162,7 @@ Spark SQL and object-store overhead, not scan cost).}
         partition growth also come into play, remain unmeasured.
   \item \textbf{Rate grid}: the input-rate sweep is \{3, 10, 20, 100\}\,K\,events/s.
         The raw-shape saturation point lies between 20\,K (sustained) and 100\,K
-        (saturated at $\sim$20--23\,K committed rows/s) and was not located more
+        (saturated at $\sim$21--22\,K committed rows/s) and was not located more
         precisely; the reported ceiling is the committed rate at 100\,K input.
   \item \textbf{Storage co-tenancy}: RustFS (the lakehouse object store) and the
         Doris BEs run on the same three nodes, so storage-layer isolation between
@@ -1177,4 +1177,13 @@ Spark SQL and object-store overhead, not scan cost).}
         same densities as the sparse one) resolves that confound for the footprint
         axis. Footprint comparisons are made at a fixed lz4 codec on both stores; other
         codecs may shift the margins.
+  \item \textbf{DDL parity and provenance}: all raw-shape numbers come from the
+        2026-07-08 re-run under the layout-parity DDLs (day partitioning and a
+        \texttt{(vehicle, event\_t)} sort order on both stores, millisecond
+        \texttt{emit\_t} in both, identical schema-change statement). Earlier raw runs,
+        in which Doris was key-sorted while Iceberg was an unpartitioned unsorted heap
+        and Doris freshness was quantized to whole seconds, are retained in the
+        archived snapshot \texttt{platform\_results\_prepart\_20260708} but are not
+        reported. The parity re-run covers the Spark legs only; Flink numbers predate
+        it and stay excluded from the report.
 \end{itemize}

@@ -141,3 +141,25 @@ footprint, schema evolution) additionally load one \emph{identical} dataset into
 any difference is the store, not the data. Results are stored in
 \texttt{ufms.platform\_results}; the harness is \texttt{bench/run\_platform.sh} and figures
 are produced by \texttt{bench/viz\_platform.py}.
+
+\paragraph{Physical-layout parity.} A store comparison is only meaningful if neither side
+gets a free layout advantage, so the raw tables share one physical design. Both stores are
+day-partitioned on a derived event-time column (Doris \texttt{event\_dt DATETIME} with
+\texttt{AUTO PARTITION BY RANGE(date\_trunc(.,'day'))}; Iceberg \texttt{event\_ts TIMESTAMP}
+with \texttt{PARTITIONED BY (days(event\_ts))}), and both store rows sorted by
+\texttt{(vehicle, event\_t)}: Doris implicitly through its \texttt{DUPLICATE KEY}, Iceberg
+explicitly through a table write order (\texttt{WRITE ORDERED BY vehicle, event\_t}). The
+derived partition column is one extra stored column on both sides and is counted in the
+bytes-per-row figures. Measurement parity follows the same rule: \texttt{emit\_t} is stored
+at millisecond precision in both stores (Doris \texttt{DATETIME(3)}) and the freshness probe
+reads both at milliseconds; the schema-evolution step applies the identical
+\texttt{ADD COLUMN <c> INT} to both; key columns carry \texttt{NOT NULL} in both DDLs; and
+the raw query set filters the partition column with a literal cutoff so both optimizers can
+prune partitions at plan time, and the under-write comparison pins cold and concurrent-write
+passes to the identical literal time window so the delta measures write interference rather
+than result-set growth. Two residual asymmetries are disclosed rather than patched:
+Doris resolves day boundaries in the session time zone while Iceberg's \texttt{days()}
+transform is UTC (a one-partition offset at UTC+7), and Doris buckets rows within a
+partition (\texttt{HASH(vehicle)}, 4 buckets) as a requirement of its MPP execution model,
+for which Iceberg has no counterpart that a lakehouse operator would deploy for this
+workload.

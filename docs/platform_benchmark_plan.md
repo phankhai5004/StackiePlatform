@@ -307,7 +307,7 @@ figures + the raw-vs-aggregated head-to-head CSV by `bench/viz_platform.py`.
 4. Axis 4 (resilience + schema evolution).
 5. Aggregate -> `infra_bench_results`; figures; fold numbers into the thesis eval chapter.
 
-## Raw-data extension (executed 2026-07-02/03)
+## Raw-data extension (executed 2026-07-02/03) — numbers SUPERSEDED by the 2026-07-08 DDL-parity re-run below
 
 The four axes above measure the **aggregated** output shape (windowed H3-cell rows). A
 second pass measures the **raw** shape: `--raw` pass-through in both sink jobs (one
@@ -368,6 +368,67 @@ aggregation-bounded (~1e2 rows/s output) and cannot separate the stores on throu
   engine='spark'); the flink benchmark data stays in platform_results and results/ dirs
   untouched. The report's platform comparison is Spark-fed {Doris vs Iceberg}; the engine
   study is Spark vs Python.
+
+## DDL parity & raw re-run (2026-07-08 decisions)
+
+The pre-2026-07-08 raw runs compared a Doris table with `DUPLICATE KEY(vehicle,event_t)`
+(intrinsic key sort + zone maps) + `HASH(vehicle) BUCKETS 4` against an **unpartitioned,
+unsorted** Iceberg heap, and read Doris freshness from a second-precision `DATETIME` while
+Iceberg kept microseconds. That is a layout/measurement asymmetry, so the raw DDLs were
+aligned and ALL raw campaigns re-run (Spark legs only). The 2026-07-02/03 raw numbers are
+**superseded**; they survive in `ufms.platform_results_prepart_20260708` (+
+`results/platform_results_prepart_20260708.tsv.gz`) and the old run dirs in
+`results/platform/_archive_prepartition/`.
+
+Canonical raw DDLs (both stores day-partitioned on a derived event-time column, both
+key-sorted; `event_t` stays BIGINT epoch-seconds for the query set):
+
+```sql
+-- Doris (variant A = streaming, has emit_t; variant B = bulk, drops it)
+CREATE TABLE <t> (
+  vehicle varchar(50) NOT NULL, event_t bigint NOT NULL, event_dt datetime NOT NULL,
+  speed double NULL, x double NULL, y double NULL, emit_t datetime(3) NULL
+) ENGINE=OLAP DUPLICATE KEY(vehicle, event_t, event_dt)
+AUTO PARTITION BY RANGE (date_trunc(event_dt, 'day')) ()
+DISTRIBUTED BY HASH(vehicle) BUCKETS 4
+PROPERTIES('replication_num'='1','compression'='ZSTD');   -- LZ4 for fp runs
+
+-- Iceberg (Gravitino REST catalog)
+CREATE TABLE iceberg.ufms.<t> (
+  vehicle STRING NOT NULL, event_t BIGINT NOT NULL, event_ts TIMESTAMP NOT NULL,
+  speed DOUBLE, x DOUBLE, y DOUBLE [, emit_t TIMESTAMP]
+) USING iceberg PARTITIONED BY (days(event_ts)) TBLPROPERTIES (<bounded-metadata+codec>);
+ALTER TABLE <t> WRITE ORDERED BY vehicle, event_t;         -- mirrors the doris key sort
+```
+
+Parity details:
+- `event_dt`/`event_ts` = `event_t` as timestamp, derived at write time by the sinks
+  (`engines/spark/lakehouse_sink.py`) and loaders (`bench/build_shared_dataset.py`);
+  one extra stored column on BOTH sides, counted in bytes/row. Doris day boundaries are
+  session-local, Iceberg `days()` is UTC (±1 partition at +07:00) — disclosed.
+- `emit_t` is now `datetime(3)`; `bench/freshness_probe.py` reads doris at ms via
+  `FLOOR(UNIX_TIMESTAMP(..)) + MICROSECOND(..)/1e6` (previously whole-second quantized —
+  biased the doris freshness numbers). Verified: spark-doris-connector preserves ms.
+- Raw Q1/Q2 (`bench/query_latency.py`) additionally filter on the partition column with a
+  LITERAL cutoff resolved untimed per invocation (scalar subqueries cannot prune at plan
+  time). **Under-write runs MUST pass `--cutoff <epoch>` (same value to cold + uw passes)**
+  so both passes time the identical `[cutoff, cutoff+3600)` window: with realtime ingest a
+  floating MAX(event_t)-3600 window swallows every live row and the "penalty" measures
+  result-set growth + client fetch, not interference (the 2026-07-03 doris "no penalty"
+  was even worse — that run's sink had crashed, per the archived followup log). Pinned
+  verdict (2026-07-09): iceberg +0.2–0.9 s/query; doris −18 to +32 ms.
+- Schema-evo ALTER aligned: both stores `ADD COLUMN bench_evo INT` (doris previously added
+  `DEFAULT '0'`), and the rawstatic schema probes now pass `--raw` (the old aggregated
+  `window_end` probe on raw tables measured a permanent error, not downtime).
+- Iceberg raw DDL declares `NOT NULL` on vehicle/event_t/event_ts (matches doris); writers
+  coalesce nullability before the DSv2 write. `write.distribution-mode` is left at the
+  sorted-table default (range).
+- Doris ZSTD myth resolved: FE `default_compression_type=ZSTD`; explicit ZSTD is valid and
+  simply not echoed by SHOW CREATE. `bench/footprint_codec_doris.sh` header corrected.
+- Not re-run: Flink legs (thesis excludes Flink; `engines/flink/lakehouse_sink.py` raw path
+  is now schema-incompatible with the partitioned DDL — known limitation) and the aggregated
+  campaigns (UNIQUE-KEY-vs-append semantics is an architectural difference, not DDL
+  unfairness; aggregated tables/figures unchanged).
 
 ## Known limitations & operational notes (from bring-up)
 
