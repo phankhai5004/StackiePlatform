@@ -12,8 +12,10 @@ storage, catalogued by Apache Gravitino, as the lakehouse.
 The workload is a real production dataset of 1.002 billion GPS events from 3{,}077 Ho Chi
 Minh City buses collected over January--June 2025 by the UFMS telematics system, replayed
 through Apache Kafka with a reproducible 50-vehicle, 7-day slice (1{,}095{,}348 events). The
-same stream is written to both stores by symmetric PySpark jobs through native connectors,
-so the two legs differ only in the sink, and each store is measured on both a windowed
+same stream is written to both stores by symmetric PySpark jobs through native connectors
+into tables with matched physical layouts (day partitioning and an identical
+vehicle-and-time sort order on both stores), so the two legs differ only in the sink, and
+each store is measured on both a windowed
 aggregated serving table and a raw event pass-through across seven axes: ingest throughput,
 end-to-end freshness, query latency cold and under concurrent write, storage footprint at a
 fixed codec, fault recovery, online schema evolution, and 90-minute longevity under
@@ -22,13 +24,14 @@ sustained ingest.
 The central finding is that the choice between the architectures is a property of the data
 shape, not a blanket ranking. The two stores tie on ingest rate. The warehouse wins every
 latency axis, robustly across a $4.4\times$ table-size step: fresher at the median, queries
-25--260$\times$ faster, and online schema change an order of magnitude quicker. At a fixed
-lz4 codec the warehouse is also the denser store for the raw master data (8.3 versus
-12.8\,B/row on dense telemetry, narrowing to 1.1$\times$ on sparse compositions), while the
-lakehouse's density win is confined to the small aggregated serving table (60.5 versus
-112.6\,B/row); the data's composition, not its size, sets the raw-density margin. Over
-sustained ingest the lakehouse accrues file and snapshot debt linearly, but with no
-freshness or metadata degradation within a 90-minute horizon and a bounded eight-minute
+7--480$\times$ faster (the low end being the one query where day-partition pruning helps
+the lakehouse most), and online schema change an order of magnitude quicker. At a fixed
+lz4 codec the warehouse is also the denser store for the raw master data (9.5 versus
+17.7\,B/row on dense telemetry, narrowing to 1.2--1.5$\times$ on sparse compositions),
+while the lakehouse's density win is confined to the small aggregated serving table (60.5
+versus 112.6\,B/row); the data's composition, not its size, sets the raw-density margin.
+Over sustained ingest the lakehouse accrues file and snapshot debt linearly, but with no
+freshness or metadata degradation within a 90-minute horizon and a bounded nine-minute
 maintenance repayment, so its cost at this timescale is scheduled maintenance compute rather
 than measured degradation. The lakehouse's architectural advantages, open storage readable
 in place by any engine, remain real but are not performance advantages on this cluster and
