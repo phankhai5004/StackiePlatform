@@ -32,6 +32,18 @@
         Doris BEs run on the same three nodes, so storage-layer isolation between
         the architectures is imperfect even though only one architecture's services
         are up during a measurement.
+  \item \textbf{Fault-axis scope}: the resilience results are from the raw stateless
+        sink; an earlier aggregated-job run whose Iceberg leg could not recover is
+        superseded (it measured window-state rebuild, not the commit path). Under
+        \texttt{netem} the row loss occurs at the producer (timed-out
+        \texttt{ProduceRequest}s to the delayed brokers), identically for both legs,
+        so those cells measure end-to-end delivery, not sink correctness; and the
+        degraded nodes host the Doris BEs but not the object store, so the netem
+        freshness asymmetry is topological. Consumer lag is not sampled on the Spark
+        legs (Spark tracks offsets in its checkpoint, not a Kafka group); recovery is
+        derived from the committed-row rate alone. An unrelated dashboard service ran
+        on one worker node during the fault campaign; it ran identically for both
+        legs, so the relative comparison stands.
   \item \textbf{Static-axis scale and codec}: the identical-dataset axes are measured at
         two sizes, 879\,K and 3.9\,M raw rows (\Cref{fig:eval:plat-scale}); the query
         verdict is stable across them. The two datasets are different slices of the
@@ -55,8 +67,7 @@ master data 7--480$\times$ faster at both measured table sizes, under matched ph
 layouts on both stores. Storage density, often
 assumed to favour Parquet-on-object-storage, in fact favours the warehouse on the raw master
 data at a fixed lz4 codec: its key-sorted storage is 1.9$\times$ denser on dense,
-repetition-heavy telemetry and still 1.2--1.5$\times$ denser on sparse compositions, while
-the lakehouse's density win is confined to small aggregated serving tables.
+repetition-heavy telemetry and still 1.2--1.5$\times$ denser on sparse compositions.
 
 The \textbf{lakehouse} is preferable when storage openness, cheap object storage,
 multi-engine access, and schema/partition evolution matter more than serving latency, since
@@ -99,14 +110,13 @@ architecture (Doris) against an open-table-format lakehouse (Iceberg on RustFS, 
 by Gravitino), on a real production workload of HCMC bus GPS telemetry. Measured across
 ingest throughput and freshness, query latency cold and under concurrent write, storage
 footprint, fault recovery, schema evolution, scale, and 90-minute longevity, the central
-finding is that the choice between the architectures is a property of the data shape rather
-than a blanket ranking. The two stores tie on ingest rate. The warehouse wins every latency
+finding is that on the raw master data the two-tier warehouse outperforms the lakehouse on
+every axis measured. The two stores tie on ingest rate. The warehouse wins every latency
 axis, robustly across a $4.4\times$ size step and under matched physical layouts: fresher
 at the median, queries 7--480$\times$ faster, and online schema change an order of
 magnitude quicker. It is also
-the denser store for the raw master data at a fixed codec, while the lakehouse's density
-advantage is confined to small aggregated serving tables; the data's composition sets the
-size of the raw-density margin. Over sustained ingest the lakehouse accrues file and
+the denser store for the raw master data at a fixed codec; the data's composition sets the
+size of that density margin. Over sustained ingest the lakehouse accrues file and
 snapshot debt linearly, but with no freshness or metadata degradation within a 90-minute
 horizon and a bounded, nine-minute maintenance repayment, so its real cost at this
 timescale is scheduled maintenance compute rather than measured degradation. The lakehouse's

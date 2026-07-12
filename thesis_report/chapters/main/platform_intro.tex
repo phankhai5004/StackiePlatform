@@ -37,8 +37,7 @@ The primary benchmark workload is the \textbf{medium slice} (50 vehicles, 16--22
 1{,}095{,}348 events; 879{,}441 rows after the HCMC bounding-box filter), replayed from
 pre-exported partitioned CSV files for deterministic replay. A \textbf{large slice} (189
 vehicles over a month, 3{,}867{,}642 rows) stresses the storage axes at $4.4\times$ the
-size. Processing aggregates per H3 resolution-8 cell over a 300\,s window sliding every
-10\,s.
+size.
 
 \section{Cluster}
 \label{sec:cluster}
@@ -131,13 +130,11 @@ established stream-benchmarking discipline~\cite{Ifath2025streamline, KarimovEtA
 the services of the architecture under test run during a measurement (the 15\,GiB nodes
 cannot host Doris, Spark, and Gravitino simultaneously).
 
-Two output shapes are measured, because they stress the stores differently:
-\emph{aggregated}, the windowed per-cell aggregate (H3 resolution-8 cell $\times$ 300\,s
-window sliding by 10\,s), which is the serving table of the platform; and \emph{raw}, a
-pass-through of the original telemetry events (one committed row per input event), which is
-the master data that dominates disk at scale. The static axes (query latency, storage
-footprint, schema evolution) additionally load one \emph{identical} dataset into both stores
-(\texttt{bench/build\_shared\_dataset.py}; 879{,}441 raw rows, 1{,}246 aggregated cells), so
+The benchmark measures the \emph{raw} shape, a pass-through of the original telemetry
+events (one committed row per input event), which is the master data that dominates disk at
+scale. The static axes (query latency, storage footprint, schema evolution) load one
+\emph{identical} raw dataset into both stores
+(\texttt{bench/build\_shared\_dataset.py}; 879{,}441 rows), so
 any difference is the store, not the data. Results are stored in
 \texttt{ufms.platform\_results}; the harness is \texttt{bench/run\_platform.sh} and figures
 are produced by \texttt{bench/viz\_platform.py}.

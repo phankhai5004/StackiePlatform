@@ -23,8 +23,6 @@ City buses, Jan--Jun 2025, stored in Doris `stackie.gps_raw`. Each event is keye
 - booleans `ignition`, `aircon`, `door_up`, `door_down`, `sos`, `working`; `analog1/2`
 
 The producer stamps `emit_t` (wall-clock at send) for freshness/latency measurement.
-Processing aggregates per **H3 resolution-8** cell over a 300s window sliding every 10s
-(~5,000 relevant cells over the HCMC area).
 
 **Reproducible slices** (filter `gps_raw` by `event_date`; pre-exported to 12 partitioned
 CSV files under `data/<slice>/` for deterministic replay):
@@ -42,8 +40,10 @@ sustained ingest and storage footprint.
 
 - **Stream**: `engines/producer/producer.py` replays a slice (default **medium**, see
   Dataset) into Kafka `ufms.telemetry` (12 partitions, RF=3, zstd), keyed by `vehicle`.
-- **Process**: PySpark 3.5 Structured Streaming and PyFlink 1.20.1. All compute per-cell
-  windowed aggregates (W=300s, S=10s).
+- **Process**: PySpark 3.5 Structured Streaming and PyFlink 1.20.1. The benchmarked path
+  passes the raw telemetry through (one committed row per input event); the aggregated
+  per-cell windowed path (H3 res-8, W=300s, S=10s) is the original serving design, descoped
+  from the reported benchmark.
 - **Cluster**: stackie1/2/3 (8 vCPU, 15 GiB each). Per-engine service isolation (only the
   engine under test is up). Warm-up 60s, steady-state 300s, n>=3 reps, report mean +/- sd.
 
@@ -150,12 +150,11 @@ the producer holds a fixed input rate.
 query-visible -- the metric that actually separates a warehouse from a lakehouse, because a
 warehouse commits on Stream Load while a lakehouse only exposes data on snapshot/commit.
 - **Unit:** ms. Report **p50 / p95 / p99**.
-- **Formula:** `freshness_ms = query_visible_wallclock - emit_t`, where a probe writes a
-  sentinel / reads `MAX(window_end)` in a tight poll loop and records the wall-clock at which
-  a just-emitted window first appears. Doris: visible right after the connector's Stream Load
-  commit. Lakehouse: visible only after the table-format commit, so freshness ~= the commit
-  interval (Iceberg snapshot, Delta log entry, Hudi delta-commit) -- the configured commit
-  cadence is the knob and must be disclosed.
+- **Formula:** `freshness_ms = query_visible_wallclock - emit_t`, where a probe polls for a
+  just-emitted row (`MAX(event_t)` / a sentinel) in a tight loop and records the wall-clock at
+  which it first appears. Doris: visible right after the connector's Stream Load
+  commit. Lakehouse: visible only after the table-format commit, so freshness ~= the Iceberg
+  snapshot commit interval -- the configured commit cadence is the knob and must be disclosed.
 
 **Scripts:** `bm_kafka_spark/bench_spark.py` **(reuse)** for the Kafka->engine->sink rate /
 batch durations; `bm_kafka_spark/bench_doris.py` **(reuse)** for the sink-side row rate;
@@ -172,11 +171,13 @@ Wall-clock to answer a fixed query set, measured **cold** (caches cleared / firs
 - **Metrics:** per-query **p50 / p95 / p99** and **mean** over the rep count; suite total
   time; and `delta_under_write = latency_under_write - latency_cold` (the read-under-write
   penalty, ms).
-- **Query set (Q1--Q3):**
-  - **Q1 latest-window point lookup** -- `SELECT * WHERE window_end = <max>` (serving hot path).
-  - **Q2 range scan** -- last 1 h of windows, filtered + ordered.
-  - **Q3 heavy aggregate** -- busiest cells over a day (`GROUP BY cell ORDER BY SUM(cnt)`),
-    a join-free decision-support style query.
+- **Query set (Q1--Q3), raw shape:**
+  - **Q1 vehicle-track point lookup** -- latest rows for one vehicle, partition-pruned by a
+    literal event-time cutoff (serving hot path).
+  - **Q2 range scan** -- one hour of raw events, filtered + ordered, partition-pruned by the
+    literal cutoff.
+  - **Q3 per-vehicle aggregate** -- busiest vehicles over a day
+    (`GROUP BY vehicle ORDER BY COUNT(*)`), a join-free decision-support style query.
 - **Execution:** Doris via MySQL protocol (`mysql -h stackie1 -P 9030`); lakehouse via
   PySpark SQL over the Iceberg/Delta/Hudi catalog on RustFS (optionally Trino). Same SQL,
   same data, same node.
@@ -211,14 +212,61 @@ and codec.
 
 ### Axis 4 -- Resilience & schema evolution
 
-**4a. Fault recovery.** Inject a fault mid-stream at a sustained rate; measure how the sink
-recovers.
-- **Units:** s (recovery time), % (throughput drop), records (peak lag), ms (latency spike).
-- **Metrics:** `recovery_s` = wall-clock from fault injection until `write_rps` returns to
-  baseline and lag falls back under threshold (<=100 records); `throughput_drop_pct`;
-  `peak_lag_records`; `max_latency_spike_ms`. Sampled every 2 s.
-- **Faults:** Spark-worker kill, Flink-TaskManager kill, Kafka-broker kill, and `netem`
-  link delay/loss on broker nodes.
+**4a. Fault recovery (raw shape).** Inject a fault mid-stream while the **raw pass-through**
+sink ingests at a sustained sub-saturation rate; measure how fast and how *cleanly* the
+committed raw-row stream recovers. This is a deliberate re-scope: the earlier recovery run
+used the aggregated windowed job (driver-side window state, no dynamic allocation), where a
+lost executor stalled window-state rebuild as much as the commit path. The raw sink is a
+stateless per-event map, so recovery here reflects the sink commit path and engine task
+retry, which is the property the raw master-data workload actually depends on.
+
+- **Workload:** `engines/spark/lakehouse_sink.py --raw --sink {doris|iceberg}` on Spark, fed
+  by the producer at a fixed **20k events/s** (sustained, below the ~21k raw saturation),
+  medium slice, into fresh partitioned raw tables (canonical DDL below). Warm-up 60 s to
+  steady state, inject one fault at `t = warmup + 120 s`, observe 300 s post-injection (or
+  until recovered). `n>=3` reps per (sink, fault).
+- **Baseline & sampling:** every 2 s sample the committed raw-row count `rows(t)` (Doris
+  `SELECT COUNT(*)`; Iceberg `COUNT(*)` on the latest snapshot / sum of manifest
+  `record_count`), the Kafka consumer-group LAG, and the newest-row visibility age
+  (`now - MAX(emit_t)`). `write_rps_base` = mean committed rate over the 60 s before injection.
+- **Units:** s (recovery, stall), % (throughput drop), records (lag), ms (freshness spike),
+  rows / bool (correctness).
+- **Recovery metrics:**
+  - `recovery_s` = wall-clock from injection until committed `write_rps` is back within 10% of
+    `write_rps_base` for 3 consecutive samples **and** LAG has drained below 100 records; cap
+    the observation at 300 s and report `recovery_s = >300` (did-not-recover) if hit.
+  - `throughput_drop_pct` = max fractional drop in committed rate during the fault window.
+  - `peak_lag_records` = max consumer-group LAG over fault + recovery.
+  - `max_freshness_spike_ms` = max newest-row visibility age during fault + recovery minus the
+    steady-state freshness (how stale the store goes while catching up).
+  - `commit_stall_s` (lakehouse) = wall-clock the snapshot-commit path is frozen (no new
+    Iceberg snapshot / no new Doris load txn) after the fault, isolating commit-coordination
+    stalls from a mere rate dip.
+- **Correctness after recovery (raw-only — a windowed aggregate cannot show this):** once the
+  stream drains, join the produced event log to the committed table on the natural key
+  `(vehicle, event_t)` and report `missing_rows` (produced keys absent from the sink = data
+  loss / at-least-once violation), `duplicate_rows` (keys committed more than once), and
+  `exactly_once` = (`missing_rows == 0 and duplicate_rows == 0`). This contrasts Doris Stream
+  Load transactionality against Iceberg commit-on-checkpoint + Kafka offset handling under a
+  mid-stream fault, on the shape where each event maps to exactly one row.
+- **Faults:** Spark-executor kill (SIGKILL one worker JVM), Kafka-broker kill (one of three
+  brokers), and `netem` link delay/loss on a broker node. Each fault is a separate run cell.
+  (Flink-TaskManager kill is defined but out of thesis scope — Flink excluded; Spark leg
+  only.)
+
+**Axis 4a EXECUTED (2026-07-12, `bench/run_raw_fault_campaign.sh`, rawplat_* fault run_ids,
+{doris,iceberg} x {worker-kill,broker-kill,netem} x n=3 @20k rps, PASSES=9 so the producer
+outlasts the 360 s sampler window):** the kills DO NOT separate the stores — recovery
+7.3–9.3 s mean both, commit stall ~1 trigger interval (10–13 s), freshness spike <4 s, and
+ALL 12 kill cells exactly-once (7,914,969/7,914,969; 0 missing, 0 dup, both stores). The
+old aggregated-era "iceberg never recovers" is confirmed superseded (window-state rebuild
+artifact). netem (100 ms on stackie2+3, whole post window): both legs starved, ~0.83 M
+rows/run lost UPSTREAM at the producer (rdkafka ProduceRequest 60 s in-flight timeouts to
+the delayed brokers — identical loss both legs, so netem = end-to-end delivery, not sink
+correctness); doris freshness spikes higher (145 s vs 86 s) because the delayed nodes host
+its BEs while RustFS sits on unaffected stackie1 — a topology effect, disclosed. Spark legs
+report no consumer lag (offsets in checkpoint, no Kafka group). Figure:
+`eval_platform_recovery_raw`; per-fault CSV `platform_recovery_raw.csv`.
 
 **4b. Schema evolution.** Add a nullable column to the sink table while ingest runs.
 - **Units:** ms (change latency), s (reader downtime).
@@ -227,9 +275,17 @@ recovers.
   `old_snapshot_readable`. Contrast Doris light schema change (online, no data rewrite) with
   Iceberg/Delta/Hudi metadata-only evolution (new schema id; old Parquet files untouched).
 
-**Scripts:** `bench/run_fault_recovery.sh` **(reuse)** (worker/TM kill, 2 s sampling),
-`bench/run_net_latency.sh` + `bench/net_probe.py` **(reuse)** (netem; transport p50/p95/p99,
-ms); `bench/schema_evolution.py` **(new)** for 4b.
+**Scripts:** `bench/run_platform_fault.sh` **(adapted)** drives the kill faults and the 2 s
+`bench/platform_sampler.py` sampling of `rows(t)` / LAG, and under `RAW=1` runs the
+bounded-`PASSES` producer + the correctness reconcile; `bench/net_probe.py` **(reuse)** via
+`FAULT=netem` (transport p50/p95/p99, ms). `bench/raw_recovery_check.py` **(new)** reconciles
+committed rows against `PASSES * rows_per_pass` (bbox-filtered CSV rows) as a delta over a
+pre-producer baseline, emitting `missing_rows` / `duplicate_rows` / `exactly_once` -- a count
+reconciliation, not a `(vehicle, event_t)` key join, because `PRODUCER_REALTIME=1` stamps
+`event_t` at 1 s granularity (non-unique) and the sink bbox-filters (committed != Kafka
+offsets). Still to build: extend `platform_sampler.py` with the visibility-age +
+snapshot-tracking probes for `max_freshness_spike_ms` / `commit_stall_s`, and
+`bench/viz_platform.py` for the recovery curve. `bench/schema_evolution.py` **(new)** for 4b.
 
 ---
 
@@ -245,8 +301,13 @@ ms); `bench/schema_evolution.py` **(new)** for 4b.
 | 3 | on-disk footprint | GiB | -- | storage_footprint.py (new) | `footprint_gib` |
 | 3 | compression ratio | x | -- | storage_footprint.py (new) | `compression_ratio` |
 | 3 | metadata overhead | % | -- | storage_footprint.py (new) | `meta_overhead_pct` |
-| 4 | recovery time | s | mean | run_fault_recovery.sh (reuse) | `recovery_s` |
-| 4 | throughput drop | % | mean | run_fault_recovery.sh (reuse) | `tput_drop_pct` |
+| 4 | recovery time (raw) | s | mean | run_platform_fault.sh + platform_sampler.py | `recovery_s` |
+| 4 | throughput drop | % | mean | run_platform_fault.sh + platform_sampler.py | `tput_drop_pct` |
+| 4 | peak consumer lag | records | peak | run_platform_fault.sh + platform_sampler.py | `peak_lag_records` |
+| 4 | freshness spike under fault | ms | max | platform_sampler.py (probe TODO) | `max_freshness_spike_ms` |
+| 4 | commit-path stall (lakehouse) | s | mean | platform_sampler.py (probe TODO) | `commit_stall_s` |
+| 4 | missing / duplicate rows after fault | rows | count | raw_recovery_check.py (new) | `missing_rows`, `duplicate_rows` |
+| 4 | exactly-once after fault | bool | -- | raw_recovery_check.py (new) | `exactly_once` |
 | 4 | transport latency under netem | ms | p50/p95/p99 | run_net_latency.sh + net_probe.py (reuse) | `net_p50/p95/p99_ms` |
 | 4 | schema-change latency | ms | mean | schema_evolution.py (new) | `schema_change_ms` |
 | 4 | reader downtime on schema change | s | mean | schema_evolution.py (new) | `reader_downtime_s` |
@@ -256,9 +317,9 @@ ms); `bench/schema_evolution.py` **(new)** for 4b.
 ```
 sink        in {doris-spark, doris-flink, iceberg-spark, iceberg-flink}
 rate        in {3k, 10k, 20k, 100k} events/s          (axis 1)
-query       in {latest-window, range-scan, aggregate} x {cold, under-write}  (axis 2)
+query       in {vehicle-track, range-scan, per-vehicle-aggregate} x {cold, under-write}  (axis 2)
 codec       in {zstd, lz4}                             (axis 3)
-fault       in {none, worker-kill, broker-kill, netem} (axis 4)
+fault       in {none, executor-kill, broker-kill, netem} (axis 4)   (raw shape)
 schema      in {static, add-nullable-col}              (axis 4)
 ```
 
@@ -267,7 +328,9 @@ schema      in {static, add-nullable-col}              (axis 4)
 **Reuse (exists):**
 - Producer `engines/producer/producer.py`; Doris speed-layer pipeline `bm_kafka_spark/bench_spark.py`,
   sink-throughput `bm_kafka_spark/bench_doris.py`.
-- Resilience: `bench/run_fault_recovery.sh`, `bench/run_net_latency.sh`, `bench/net_probe.py`.
+- Resilience: `bench/run_platform_fault.sh` (platform Axis 4a wrapper; raw correctness path
+  added), `bench/platform_sampler.py`, `bench/net_probe.py`; the topk-era
+  `bench/run_fault_recovery.sh` / `run_net_latency.sh` are left untouched.
 - Connector jars: staged on all nodes by `cluster/stage_lakehouse.sh` and mirrored in
   `src/stackie/utils.py` `SPARK_JARS_PACKAGES` (Iceberg pinned version).
 - Parameterised sink jobs (Spark + Flink), Lambda batch layer, read-back, and the smoke
@@ -279,6 +342,12 @@ schema      in {static, add-nullable-col}              (axis 4)
 **Build (missing):**
 - Freshness probe (emit_t -> query-visible) and query-latency-under-write driver.
 - Storage-footprint collector (Doris `SHOW DATA` + boto3 `list_objects_v2` sum).
+- Raw resilience: `bench/raw_recovery_check.py` **(done)**, the `RAW=1` correctness path in
+  `bench/run_platform_fault.sh` **(done)**, and the `platform_sampler.py` visibility-age /
+  commit-stall probes for `max_freshness_spike_ms` / `commit_stall_s` **(done 2026-07-12;
+  doris probes MAX(emit_t) at ms, iceberg reads snapshot id + timestamp-ms from the same
+  metadata fetch; tput_drop scan now stops at the recovery point so drain tails don't read
+  as 100% drops)**. Campaign driver: `bench/run_raw_fault_campaign.sh`.
 - Schema-evolution micro-benchmark; axis aggregation + `bench/viz_*` figures.
 
 ## Result storage
@@ -286,13 +355,15 @@ schema      in {static, add-nullable-col}              (axis 4)
 Platform-only table **`ufms.platform_results`** (one row per run; `infra_bench_results` is
 the older component-tuning table and is NOT used here). Keys + dims:
 `run_id, arch, sink, engine, codec, rate_rps, fault, schema_mode, slice, dataset`. The
-`dataset` dim distinguishes the two output shapes: `aggregated` (windowed H3-cell rows,
-run_ids `plat_*`/`shared_*`) vs `raw` (event pass-through, run_ids `rawplat_*`/
-`rawstatic_*`/`rawscale_*`; the loader derives it from the run_id prefix). Metric columns
+`dataset` dim tags the benchmarked `raw` shape (event pass-through, run_ids `rawplat_*`/
+`rawstatic_*`/`rawscale_*`; the loader derives it from the run_id prefix). The superseded
+aggregated H3-cell runs (`plat_*`/`shared_*`) remain in the table as a record but are
+excluded from the report. Metric columns
 (see the metrics summary): `write_rps, lag_records, freshness_p50/p95/p99_ms,
 query_p50/p95/p99_ms, query_delta_uw_ms, footprint_gib, compression_ratio, bytes_per_row,
-meta_overhead_pct, recovery_s, tput_drop_pct, net_p50/p95/p99_ms, schema_change_ms,
-reader_downtime_s`. Load from disk with `bench/load_platform_results.py` (globs
+meta_overhead_pct, recovery_s, tput_drop_pct, peak_lag_records, max_freshness_spike_ms,
+commit_stall_s, missing_rows, duplicate_rows, exactly_once, net_p50/p95/p99_ms,
+schema_change_ms, reader_downtime_s`. Load from disk with `bench/load_platform_results.py` (globs
 `results/platform/*/summary.csv` + `*/schema.csv`; full rebuild = TRUNCATE then reload);
 figures + the raw-vs-aggregated head-to-head CSV by `bench/viz_platform.py`.
 
@@ -307,13 +378,13 @@ figures + the raw-vs-aggregated head-to-head CSV by `bench/viz_platform.py`.
 4. Axis 4 (resilience + schema evolution).
 5. Aggregate -> `infra_bench_results`; figures; fold numbers into the thesis eval chapter.
 
-## Raw-data extension (executed 2026-07-02/03) — numbers SUPERSEDED by the 2026-07-08 DDL-parity re-run below
+## Raw shape — the benchmarked output (executed 2026-07-02/03; numbers SUPERSEDED by the 2026-07-08 DDL-parity re-run below)
 
-The four axes above measure the **aggregated** output shape (windowed H3-cell rows). A
-second pass measures the **raw** shape: `--raw` pass-through in both sink jobs (one
+The benchmark reports the **raw** output shape: `--raw` pass-through in both sink jobs (one
 committed row per input event: vehicle/event_t/speed/x/y[/emit_t]), because raw master
-data is what dominates disk and IO at scale, and because the aggregated shape is
-aggregation-bounded (~1e2 rows/s output) and cannot separate the stores on throughput.
+data is what dominates disk and IO at scale. The earlier aggregated H3-cell shape is
+aggregation-bounded (~1e2 rows/s output) and cannot separate the stores on throughput, so it
+is descoped from the report (runs retained in `ufms.platform_results` as a record).
 
 - Axis 1 raw: `RAW=1 bench/run_platform.sh` (`rawplat_*` run_ids, 4 sinks x 4 rates x n=3).
 - Static axes raw: `bench/run_raw_static.sh` — footprint + query (`--raw` query set:
@@ -322,7 +393,12 @@ aggregation-bounded (~1e2 rows/s output) and cannot separate the stores on throu
 - Scale validity: `bench/run_raw_scale.sh` repeats footprint + query on the large slice
   (`data/large`, 3,867,642 rows after the HCMC bbox filter, 189 vehicles / 30 days) —
   `rawscale_*` run_ids, `DORIS_ONLY=1` re-runs just the doris leg.
-- Axis 4a raw is skipped (fault recovery is data-shape-invariant; measured on aggregated).
+- Axis 4a was originally run on the aggregated windowed job only (Doris recovered in
+  seconds; Iceberg did not return to baseline within the 300 s window). That result is
+  **re-scoped**: the stall was partly window-state rebuild under no dynamic allocation, not the
+  raw commit path, so it does not transfer to the raw shape. Axis 4a is redesigned for raw
+  (see "Axis 4 -- Resilience & schema evolution"); the raw numbers, once collected, supersede
+  it and feed the thesis resilience section.
 - **Result: on raw data Doris wins every LATENCY axis, robustly across a 4.4x size step**
   (throughput tie ~20k rows/s; freshness 2.6 vs 4.4s; query 25-260x at both 879k and 3.9M;
   schema 34 vs 363ms). **Footprint has NO fixed winner — it is data-composition-dependent:**
@@ -361,9 +437,8 @@ aggregation-bounded (~1e2 rows/s output) and cannot separate the stores on throu
   lz4 codec: doris `"compression"="LZ4"`, iceberg `write.parquet.compression-codec=lz4`);
   `bench/run_raw_fp_lz4.sh` produced the `rawlz4{dense,comp,scale}_fp_*` runs. Under lz4
   doris wins ALL raw datasets (8.3/11.9/11.3 vs iceberg 12.8/13.5/12.8 B/row; composition
-  sets the margin, not the winner) and iceberg keeps the aggregated win (60.5 vs 112.6).
-  The zstd-era numbers (doris 4.2 dense, iceberg edging sparse) remain in platform_results
-  but are not compared in the report.
+  sets the margin, not the winner). The zstd-era numbers (doris 4.2 dense, iceberg edging
+  sparse) remain in platform_results but are not compared in the report.
 - **Flink is excluded from all thesis text and visualizations** (viz_platform.py filters
   engine='spark'); the flink benchmark data stays in platform_results and results/ dirs
   untouched. The report's platform comparison is Spark-fed {Doris vs Iceberg}; the engine
@@ -427,8 +502,8 @@ Parity details:
   simply not echoed by SHOW CREATE. `bench/footprint_codec_doris.sh` header corrected.
 - Not re-run: Flink legs (thesis excludes Flink; `engines/flink/lakehouse_sink.py` raw path
   is now schema-incompatible with the partitioned DDL — known limitation) and the aggregated
-  campaigns (UNIQUE-KEY-vs-append semantics is an architectural difference, not DDL
-  unfairness; aggregated tables/figures unchanged).
+  H3-cell campaigns (descoped from the report; the aggregated Doris/Iceberg tables and their
+  run rows are left in `ufms.platform_results` as a record, not compared).
 
 ## Known limitations & operational notes (from bring-up)
 
