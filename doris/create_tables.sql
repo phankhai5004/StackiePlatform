@@ -209,6 +209,14 @@ CREATE TABLE IF NOT EXISTS ufms.platform_results (
     recovery_s       DOUBLE,
     tput_drop_pct    DOUBLE,
     max_latency_spike_ms DOUBLE,
+    max_freshness_spike_ms DOUBLE,    -- max newest-commit visibility age minus steady baseline
+    commit_stall_s   DOUBLE,          -- longest post-fault gap between commits
+    passes           INT,             -- bounded producer passes (raw correctness run)
+    expected         BIGINT,          -- passes * rows_per_pass (bbox-filtered)
+    committed_delta  BIGINT,          -- committed rows attributable to the run
+    missing_rows     BIGINT,          -- max(0, expected - committed_delta)
+    duplicate_rows   BIGINT,          -- max(0, committed_delta - expected)
+    exactly_once     BOOLEAN,         -- committed_delta == expected
     net_delay_ms     INT,                     -- injected netem delay for this row
     net_loss_pct     DOUBLE,
     net_p50_ms       DOUBLE,

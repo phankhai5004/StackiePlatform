@@ -30,12 +30,15 @@ STR_COLS = {"run_id", "arch", "sink", "engine", "codec", "fault", "schema_mode",
             "slice", "dataset", "query_id", "commit_hash", "notes"}
 INT_COLS = {"rate_rps", "reps", "lag_records", "peak_lag_records", "rows_ingested",
             "net_delay_ms", "seed", "old_snapshot_readable",
-            "snapshots", "snapshots_maintained"}
+            "snapshots", "snapshots_maintained",
+            "passes", "expected", "committed_delta",
+            "missing_rows", "duplicate_rows", "exactly_once"}
 FLOAT_COLS = {"write_rps", "freshness_p50_ms", "freshness_p95_ms", "freshness_p99_ms",
               "query_p50_ms", "query_p95_ms", "query_p99_ms", "query_mean_ms",
               "query_delta_uw_ms", "footprint_gib", "compression_ratio",
               "bytes_per_row", "meta_overhead_pct", "recovery_s", "tput_drop_pct",
-              "max_latency_spike_ms", "net_loss_pct", "net_p50_ms", "net_p95_ms",
+              "max_latency_spike_ms", "max_freshness_spike_ms", "commit_stall_s",
+              "net_loss_pct", "net_p50_ms", "net_p95_ms",
               "net_p99_ms", "schema_change_ms", "reader_downtime_s",
               "footprint_gib_maintained", "compression_ratio_maintained",
               "meta_overhead_pct_maintained"}

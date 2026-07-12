@@ -232,16 +232,20 @@ def fig_footprint(df, suffix=""):
 
 
 # ── Axis 4: fault recovery ───────────────────────────────────────────────────────
-def fig_recovery(df):
+def fig_recovery(df, suffix=""):
     # keep every fault cell, even when recovery_s is null: a sink that never returns to
     # 90% baseline within the observation window (e.g. Iceberg after a broker/TM kill) is
     # itself the finding, so it must show up annotated rather than be silently dropped.
     d = df[df["fault"].notna()]
     if d.empty:
         print("[viz] no fault rows; skip"); return
-    g = (d.groupby(["sink", "engine", "fault"])[["recovery_s", "tput_drop_pct"]]
-         .mean().reset_index())
-    g.to_csv(CSV_DIR / "platform_recovery.csv", index=False)
+    cols = ["recovery_s", "tput_drop_pct"]
+    for extra in ("max_freshness_spike_ms", "commit_stall_s",
+                  "missing_rows", "duplicate_rows"):
+        if extra in d.columns and d[extra].notna().any():
+            cols.append(extra)
+    g = d.groupby(["sink", "engine", "fault"])[cols].mean().reset_index()
+    g.to_csv(CSV_DIR / f"platform_recovery{suffix}.csv", index=False)
     cells = [f"{s}/{e}\n{flt}" for s, e, flt in zip(g["sink"], g["engine"], g["fault"])]
     x = np.arange(len(cells))
     fig, ax = plt.subplots(figsize=(8.5, 4))
@@ -259,11 +263,12 @@ def fig_recovery(df):
     ax2 = ax.twinx()
     ax2.plot(x, g["tput_drop_pct"], "kD--", label="throughput drop (%)")
     ax2.set_ylabel("Throughput drop (%)")
-    ax.set_title("Axis 4: fault recovery per injected fault")
+    shape = "raw pass-through" if suffix == "_raw" else "aggregated shape"
+    ax.set_title(f"Axis 4: fault recovery per injected fault ({shape})")
     ax.grid(alpha=0.3, axis="y")
     h1, l1 = ax.get_legend_handles_labels(); h2, l2 = ax2.get_legend_handles_labels()
     ax.legend(h1 + h2, l1 + l2, fontsize=8)
-    _save(fig, "eval_platform_recovery")
+    _save(fig, f"eval_platform_recovery{suffix}")
 
 
 # ── Axis 4b: schema evolution ────────────────────────────────────────────────────
@@ -531,8 +536,9 @@ def main():
         # (the comp/scale lz4 datasets appear per-dataset in fig_scale; pooling the
         # three into one mean would mix compositions)
         fig_footprint(raw[raw["run_id"].str.startswith("rawlz4dense")], suffix="_raw")
-        # no raw fault runs (Axis 4a is data-shape-invariant); raw schema reader-downtime
-        # numbers are probe artifacts -> schema_change_ms is covered by the head-to-head
+        # Axis 4a raw re-scope (2026-07-12): stateless raw sink + fault injection,
+        # with freshness-spike / commit-stall / delivery-correctness columns
+        fig_recovery(raw, suffix="_raw")
         fig_scale(raw)
     fig_longevity()
     headtohead(df)
