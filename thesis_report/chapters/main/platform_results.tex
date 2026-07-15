@@ -193,21 +193,26 @@ returns to baseline within the window and the loss occurs upstream at the produc
 
 \section{Schema Evolution (Axis 4b)}
 
-Adding a nullable column while ingest runs is fast and online on both stores, with the
-identical statement applied to both (\texttt{ADD COLUMN <c> INT}, no default): Doris
-light schema change applies in 28--30\,ms and Iceberg's metadata-only evolution in
-440--724\,ms (879\,K and 3.9\,M-row raw tables respectively; the day-partitioned spec
-roughly doubles the metadata Iceberg rewrites per change), with zero reader downtime (a
-hot-path reader probe polling across the change never fails on either store) and
-the pre-change snapshot still readable on both (\Cref{fig:eval:plat-schema}). Schema
-agility is thus not a differentiator at this scale; both formats deliver it.
+Adding a nullable column is online on both stores, the identical statement applied to
+both (\texttt{ADD COLUMN <c> INT}, no default) across the size$\,\times\,$cadence 2$\times$2
+(\Cref{fig:eval:plat-schema}). Doris's light schema change applies in 15--32\,ms and
+Iceberg's metadata-only evolution in 0.35--1.9\,s; neither tracks table size, because the
+change touches only catalog metadata rather than the data files (Iceberg's spread is
+per-\texttt{ALTER} Spark SQL and Gravitino-catalog cold-start overhead, not row count).
+Reader downtime is zero on both (a hot-path reader probe polling across the change never
+fails on either store) and the pre-change snapshot stays readable. Schema agility is thus
+not a differentiator: both deliver an online, size-independent add-column, Doris one to two
+orders of magnitude quicker.
 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=0.8\linewidth]{graphics/Platform/eval_platform_schema.pdf}
-\caption{Platform Axis 4b: online schema evolution (the identical \texttt{ADD COLUMN}
-during ingest). Both stores apply the change online with zero reader downtime; Doris in
-$\sim$29\,ms, Iceberg in 440--724\,ms on the day-partitioned raw tables.}
+\caption{Platform Axis 4b: online schema evolution (the identical \texttt{ADD COLUMN})
+across the size$\times$cadence 2$\times$2 (log scale). Both stores apply the change online
+with zero reader downtime and the pre-change snapshot readable; Doris's light schema change
+(15--32\,ms) is size-independent and one to two orders of magnitude faster than Iceberg's
+metadata-only evolution (0.35--1.9\,s), which is dominated by per-\texttt{ALTER} Spark SQL
+and catalog overhead, not table size.}
 \label{fig:eval:plat-schema}
 \end{figure}
 

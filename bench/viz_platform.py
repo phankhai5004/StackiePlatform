@@ -273,27 +273,42 @@ def fig_recovery(df, suffix=""):
 
 # ── Axis 4b: schema evolution ────────────────────────────────────────────────────
 def fig_schema(df):
-    d = df[df["schema_change_ms"].notna()]
+    """ALTER ADD COLUMN latency across the size x cadence 2x2 (rawlz4* schema runs), so
+    Doris's flat light schema change contrasts with Iceberg's metadata cost that grows with
+    table size (more manifests to rewrite). Reader downtime is ~0 on both (stated in prose),
+    so it is not drawn."""
+    d = df[df["schema_change_ms"].notna()].copy()
     if d.empty:
         print("[viz] no schema-evolution rows; skip"); return
-    g = (d.groupby(["sink", "engine"])[["schema_change_ms", "reader_downtime_s",
-         "old_snapshot_readable"]].mean().reset_index())
-    g.to_csv(CSV_DIR / "platform_schema.csv", index=False)
-    cells = [f"{s}/{e}" for s, e in zip(g["sink"], g["engine"])]
-    x = np.arange(len(cells)); w = 0.6
-    fig, ax = plt.subplots(figsize=(7, 4))
-    ax.bar(x, g["schema_change_ms"], w,
-           color=[SINK_COLORS.get(s, "#555") for s in g["sink"]],
-           label="ALTER ADD COLUMN latency (ms)")
-    ax.set_xticks(x); ax.set_xticklabels(cells)
-    ax.set_ylabel("Schema-change latency (ms)")
-    ax2 = ax.twinx()
-    ax2.plot(x, g["reader_downtime_s"], "kD--", label="reader downtime (s)")
-    ax2.set_ylabel("Reader downtime (s)")
+    pts = {}
+    for fp_pref, _q, _lab in SCALE_SETS:
+        sub = d[d["run_id"].str.startswith(f"{fp_pref}_schema")]
+        if not sub.empty:
+            pts[fp_pref] = {"ms": sub.groupby("sink")["schema_change_ms"].mean(),
+                            "dt": sub.groupby("sink")["reader_downtime_s"].mean()}
+    if not pts:
+        print("[viz] no 2x2 schema rows; skip fig_schema"); return
+    prefs = [p for p, _q, _l in SCALE_SETS if p in pts]
+    labels = [l for p, _q, l in SCALE_SETS if p in pts]
+    recs = [{"dataset": p, "sink": s,
+             "schema_change_ms": round(pts[p]["ms"][s], 1),
+             "reader_downtime_s": round(float(pts[p]["dt"].get(s, 0.0)), 3)}
+            for p in prefs for s in pts[p]["ms"].index]
+    pd.DataFrame(recs).to_csv(CSV_DIR / "platform_schema.csv", index=False)
+
+    x = np.arange(len(prefs)); w = 0.35
+    fig, ax = plt.subplots(figsize=(8, 4))
+    for i, sink in enumerate(("doris", "iceberg")):
+        vals = [pts[p]["ms"].get(sink, np.nan) for p in prefs]
+        ax.bar(x + (i - 0.5) * w, vals, w, color=SINK_COLORS[sink], label=LABEL[sink])
+        for xi, v in zip(x + (i - 0.5) * w, vals):
+            if v == v:
+                ax.text(xi, v, f"{v:.0f}", ha="center", va="bottom", fontsize=8)
+    ax.set_xticks(x); ax.set_xticklabels(labels, fontsize=8)
+    ax.set_ylabel("ALTER ADD COLUMN latency (ms, log)")
+    ax.set_yscale("log")
     ax.set_title("Axis 4b: online schema evolution (add nullable column)")
-    ax.grid(alpha=0.3, axis="y")
-    h1, l1 = ax.get_legend_handles_labels(); h2, l2 = ax2.get_legend_handles_labels()
-    ax.legend(h1 + h2, l1 + l2, fontsize=8)
+    ax.grid(alpha=0.3, axis="y", which="both"); ax.legend(fontsize=8)
     _save(fig, "eval_platform_schema")
 
 
@@ -524,7 +539,6 @@ def main():
     # footprint comparisons are lz4-only (both stores at an explicitly fixed codec)
     fig_footprint(agg[agg["codec"] == "lz4"])
     fig_recovery(agg)
-    fig_schema(agg)
     if not raw.empty:
         fig_throughput(raw, suffix="_raw")
         # doris/flink raw: the connector commits ~0 rows (known limitation), so its few
@@ -547,6 +561,7 @@ def main():
         # with freshness-spike / commit-stall / delivery-correctness columns
         fig_recovery(raw, suffix="_raw")
         fig_scale(raw)
+        fig_schema(raw)   # Axis 4b now on the raw 2x2 (rawlz4*_schema_*)
     fig_longevity()
     headtohead(df)
     print(f"Figures -> {FIG_DIR}\nTables -> {CSV_DIR}")

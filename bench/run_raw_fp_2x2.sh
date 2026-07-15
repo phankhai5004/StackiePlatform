@@ -16,6 +16,7 @@ LOG="results/platform/_raw_fp_2x2.log"
 OUT="results/platform"; COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 QO="${QUERY_ONLY:-0}"   # QUERY_ONLY=1: skip footprint + compaction waits, re-run queries only
 DO="${DORIS_ONLY:-0}"   # DORIS_ONLY=1: skip the iceberg leg (re-run only the doris tables)
+SO="${SCHEMA_ONLY:-0}"  # SCHEMA_ONLY=1: skip footprint + query, run the Axis-4b ALTER instead
 PB() { echo "[2x2] $(date '+%T') $*" | tee -a "$LOG"; }
 SS() { env PYSPARK_PYTHON="$PY" PYSPARK_DRIVER_PYTHON="$PY" "$SPARK_HOME/bin/spark-submit" \
          --master spark://stackie1:7077 --conf spark.cores.max=8 "$@"; }
@@ -59,17 +60,24 @@ for i in "${!DS_NAMES[@]}"; do
     drop_ice "$tbl"
     SS bench/build_shared_dataset.py --stage iceberg --table "$tbl" --engine spark \
         --codec lz4 --agg-path "$path" >>"$LOG" 2>&1 || PB "WARN ice load $ds"
-    if [ "$QO" != "1" ]; then
+    if [ "$QO" != "1" ] && [ "$SO" != "1" ]; then
         d="$OUT/rawlz4${ds}_fp_iceberg_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$d"
         SS bench/iceberg_footprint.py --engine spark --codec lz4 --table "$tbl" \
             --out "$d/summary.csv" >>"$LOG" 2>&1 || PB "WARN ice fp $ds"
         PB "ice fp $ds: $(tail -1 "$d/summary.csv" 2>/dev/null)"
     fi
-    dq="$OUT/rawlz4${ds}_query_iceberg_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$dq"
-    SS bench/query_latency.py --sink iceberg --engine spark --table "iceberg.ufms.$tbl" \
-        --raw --mode cold --reps 10 --out "$dq/q_cold.csv" >>"$LOG" 2>&1 || PB "WARN ice query $ds"
-    query_summary "$dq/q_cold.csv" lakehouse iceberg "$dq" "$ds"
-    PB "ice query $ds: $(tail -3 "$dq/q_cold.csv" 2>/dev/null | tr '\n' ' ')"
+    if [ "$SO" = "1" ]; then
+        dsc="$OUT/rawlz4${ds}_schema_iceberg_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$dsc"
+        SS bench/schema_evolution.py --sink iceberg --engine spark --table "iceberg.ufms.$tbl" \
+            --raw --settle-s 25 --out "$dsc/schema.csv" >>"$LOG" 2>&1 || PB "WARN ice schema $ds"
+        PB "ice schema $ds: $(tail -1 "$dsc/schema.csv" 2>/dev/null)"
+    else
+        dq="$OUT/rawlz4${ds}_query_iceberg_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$dq"
+        SS bench/query_latency.py --sink iceberg --engine spark --table "iceberg.ufms.$tbl" \
+            --raw --mode cold --reps 10 --out "$dq/q_cold.csv" >>"$LOG" 2>&1 || PB "WARN ice query $ds"
+        query_summary "$dq/q_cold.csv" lakehouse iceberg "$dq" "$ds"
+        PB "ice query $ds: $(tail -3 "$dq/q_cold.csv" 2>/dev/null | tr '\n' ' ')"
+    fi
     drop_ice "$tbl"
 done
 fi
@@ -84,7 +92,7 @@ for i in "${!DS_NAMES[@]}"; do
     DORIS "SHOW TABLES LIKE '$tbl';" | grep -q "$tbl" || { PB "FATAL: $tbl missing"; exit 1; }
     SS bench/build_shared_dataset.py --stage doris --table "$tbl" \
         --agg-path "$path" >>"$LOG" 2>&1 || PB "WARN doris load $ds"
-    if [ "$QO" != "1" ]; then
+    if [ "$QO" != "1" ] && [ "$SO" != "1" ]; then
         WAIT=$([[ "$ds" == *10m ]] && echo 220 || echo 130)
         PB "wait ${WAIT}s doris compaction/SHOW DATA lag"; sleep "$WAIT"
         d="$OUT/rawlz4${ds}_fp_doris_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$d"
@@ -92,13 +100,20 @@ for i in "${!DS_NAMES[@]}"; do
             --out "$d/summary.csv" >>"$LOG" 2>&1 || PB "WARN doris fp $ds"
         PB "doris fp $ds: $(tail -1 "$d/summary.csv" 2>/dev/null)"
     else
-        PB "QUERY_ONLY: brief settle"; sleep 20
+        PB "no-footprint mode: brief settle"; sleep 20
     fi
-    dq="$OUT/rawlz4${ds}_query_doris_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$dq"
-    "$PY" bench/query_latency.py --sink doris --table "$tbl" --raw --mode cold --reps 10 \
-        --out "$dq/q_cold.csv" >>"$LOG" 2>&1 || PB "WARN doris query $ds"
-    query_summary "$dq/q_cold.csv" lambda doris "$dq" "$ds"
-    PB "doris query $ds: $(tail -3 "$dq/q_cold.csv" 2>/dev/null | tr '\n' ' ')"
+    if [ "$SO" = "1" ]; then
+        dsc="$OUT/rawlz4${ds}_schema_doris_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$dsc"
+        "$PY" bench/schema_evolution.py --sink doris --table "$tbl" --raw --settle-s 5 \
+            --out "$dsc/schema.csv" >>"$LOG" 2>&1 || PB "WARN doris schema $ds"
+        PB "doris schema $ds: $(tail -1 "$dsc/schema.csv" 2>/dev/null)"
+    else
+        dq="$OUT/rawlz4${ds}_query_doris_$(date +%Y%m%d_%H%M%S)"; mkdir -p "$dq"
+        "$PY" bench/query_latency.py --sink doris --table "$tbl" --raw --mode cold --reps 10 \
+            --out "$dq/q_cold.csv" >>"$LOG" 2>&1 || PB "WARN doris query $ds"
+        query_summary "$dq/q_cold.csv" lambda doris "$dq" "$ds"
+        PB "doris query $ds: $(tail -3 "$dq/q_cold.csv" 2>/dev/null | tr '\n' ' ')"
+    fi
     DORIS "DROP TABLE IF EXISTS $tbl;" >/dev/null
 done
 
