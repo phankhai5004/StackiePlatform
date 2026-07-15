@@ -213,226 +213,6 @@
   },
   "nodes": [
     {
-      "label": "build_shared_dataset.py",
-      "file_type": "code",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "bench_build_shared_dataset",
-      "community": 26,
-      "norm_label": "build_shared_dataset.py"
-    },
-    {
-      "label": "build_spark()",
-      "file_type": "code",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L40",
-      "_origin": "ast",
-      "id": "bench_build_shared_dataset_build_spark",
-      "community": 26,
-      "norm_label": "build_spark()"
-    },
-    {
-      "label": "stage_agg()",
-      "file_type": "code",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L54",
-      "_origin": "ast",
-      "id": "bench_build_shared_dataset_stage_agg",
-      "community": 26,
-      "norm_label": "stage_agg()"
-    },
-    {
-      "label": "stage_subset()",
-      "file_type": "code",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L111",
-      "_origin": "ast",
-      "id": "bench_build_shared_dataset_stage_subset",
-      "community": 26,
-      "norm_label": "stage_subset()"
-    },
-    {
-      "label": "_pick_band_vehicles()",
-      "file_type": "code",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L142",
-      "_origin": "ast",
-      "id": "bench_build_shared_dataset_pick_band_vehicles",
-      "community": 26,
-      "norm_label": "_pick_band_vehicles()"
-    },
-    {
-      "label": "stage_raw_band()",
-      "file_type": "code",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L175",
-      "_origin": "ast",
-      "id": "bench_build_shared_dataset_stage_raw_band",
-      "community": 26,
-      "norm_label": "stage_raw_band()"
-    },
-    {
-      "label": "_with_emit_t()",
-      "file_type": "code",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L220",
-      "_origin": "ast",
-      "id": "bench_build_shared_dataset_with_emit_t",
-      "community": 26,
-      "norm_label": "_with_emit_t()"
-    },
-    {
-      "label": "_is_raw()",
-      "file_type": "code",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L230",
-      "_origin": "ast",
-      "id": "bench_build_shared_dataset_is_raw",
-      "community": 26,
-      "norm_label": "_is_raw()"
-    },
-    {
-      "label": "_required()",
-      "file_type": "code",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L235",
-      "_origin": "ast",
-      "id": "bench_build_shared_dataset_required",
-      "community": 26,
-      "norm_label": "_required()"
-    },
-    {
-      "label": "stage_iceberg()",
-      "file_type": "code",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L245",
-      "_origin": "ast",
-      "id": "bench_build_shared_dataset_stage_iceberg",
-      "community": 26,
-      "norm_label": "stage_iceberg()"
-    },
-    {
-      "label": "stage_doris()",
-      "file_type": "code",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L280",
-      "_origin": "ast",
-      "id": "bench_build_shared_dataset_stage_doris",
-      "community": 26,
-      "norm_label": "stage_doris()"
-    },
-    {
-      "label": "main()",
-      "file_type": "code",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L304",
-      "_origin": "ast",
-      "id": "bench_build_shared_dataset_main",
-      "community": 26,
-      "norm_label": "main()"
-    },
-    {
-      "label": "Classify vehicles by rows/active-day cadence over June (bbox), then pick WHOLE",
-      "file_type": "rationale",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L143",
-      "_origin": "ast",
-      "id": "bench_build_shared_dataset_rationale_143",
-      "community": 26,
-      "norm_label": "classify vehicles by rows/active-day cadence over june (bbox), then pick whole"
-    },
-    {
-      "label": "query_latency.py",
-      "file_type": "code",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L1",
-      "_origin": "ast",
-      "id": "bench_query_latency",
-      "community": 109,
-      "norm_label": "query_latency.py"
-    },
-    {
-      "label": "queries()",
-      "file_type": "code",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L41",
-      "_origin": "ast",
-      "id": "bench_query_latency_queries",
-      "community": 109,
-      "norm_label": "queries()"
-    },
-    {
-      "label": "raw_queries()",
-      "file_type": "code",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L54",
-      "_origin": "ast",
-      "id": "bench_query_latency_raw_queries",
-      "community": 109,
-      "norm_label": "raw_queries()"
-    },
-    {
-      "label": "doris_backend()",
-      "file_type": "code",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L94",
-      "_origin": "ast",
-      "id": "bench_query_latency_doris_backend",
-      "community": 109,
-      "norm_label": "doris_backend()"
-    },
-    {
-      "label": "iceberg_backend()",
-      "file_type": "code",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L122",
-      "_origin": "ast",
-      "id": "bench_query_latency_iceberg_backend",
-      "community": 109,
-      "norm_label": "iceberg_backend()"
-    },
-    {
-      "label": "pct()",
-      "file_type": "code",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L151",
-      "_origin": "ast",
-      "id": "bench_query_latency_pct",
-      "community": 109,
-      "norm_label": "pct()"
-    },
-    {
-      "label": "main()",
-      "file_type": "code",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L156",
-      "_origin": "ast",
-      "id": "bench_query_latency_main",
-      "community": 109,
-      "norm_label": "main()"
-    },
-    {
-      "label": "Q1-Q3 for the aggregated cells table; hour_interval is the dialect's 1-hour lite",
-      "file_type": "rationale",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L42",
-      "_origin": "ast",
-      "id": "bench_query_latency_rationale_42",
-      "community": 109,
-      "norm_label": "q1-q3 for the aggregated cells table; hour_interval is the dialect's 1-hour lite"
-    },
-    {
-      "label": "Q1-Q3 for the RAW telemetry table (vehicle, event_t epoch-s, speed, x, y). event",
-      "file_type": "rationale",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L55",
-      "_origin": "ast",
-      "id": "bench_query_latency_rationale_55",
-      "community": 109,
-      "norm_label": "q1-q3 for the raw telemetry table (vehicle, event_t epoch-s, speed, x, y). event"
-    },
-    {
       "label": "run_raw_fp_2x2.sh",
       "file_type": "code",
       "source_file": "bench/run_raw_fp_2x2.sh",
@@ -492,7 +272,7 @@
       "label": "PB()",
       "file_type": "code",
       "source_file": "bench/run_raw_fp_2x2.sh",
-      "source_location": "L19",
+      "source_location": "L20",
       "metadata": {
         "language": "bash",
         "kind": "bash_function"
@@ -506,7 +286,7 @@
       "label": "SS()",
       "file_type": "code",
       "source_file": "bench/run_raw_fp_2x2.sh",
-      "source_location": "L20",
+      "source_location": "L21",
       "metadata": {
         "language": "bash",
         "kind": "bash_function"
@@ -520,7 +300,7 @@
       "label": "DORIS()",
       "file_type": "code",
       "source_file": "bench/run_raw_fp_2x2.sh",
-      "source_location": "L22",
+      "source_location": "L23",
       "metadata": {
         "language": "bash",
         "kind": "bash_function"
@@ -534,7 +314,7 @@
       "label": "drop_ice()",
       "file_type": "code",
       "source_file": "bench/run_raw_fp_2x2.sh",
-      "source_location": "L23",
+      "source_location": "L24",
       "metadata": {
         "language": "bash",
         "kind": "bash_function"
@@ -548,7 +328,7 @@
       "label": "spark_up()",
       "file_type": "code",
       "source_file": "bench/run_raw_fp_2x2.sh",
-      "source_location": "L25",
+      "source_location": "L26",
       "metadata": {
         "language": "bash",
         "kind": "bash_function"
@@ -562,7 +342,7 @@
       "label": "start_lakehouse()",
       "file_type": "code",
       "source_file": "bench/run_raw_fp_2x2.sh",
-      "source_location": "L26",
+      "source_location": "L27",
       "metadata": {
         "language": "bash",
         "kind": "bash_function"
@@ -576,7 +356,7 @@
       "label": "start_lambda()",
       "file_type": "code",
       "source_file": "bench/run_raw_fp_2x2.sh",
-      "source_location": "L31",
+      "source_location": "L32",
       "metadata": {
         "language": "bash",
         "kind": "bash_function"
@@ -590,7 +370,7 @@
       "label": "query_summary()",
       "file_type": "code",
       "source_file": "bench/run_raw_fp_2x2.sh",
-      "source_location": "L42",
+      "source_location": "L43",
       "metadata": {
         "language": "bash",
         "kind": "bash_function"
@@ -714,7 +494,7 @@
       "label": "fig_scale()",
       "file_type": "code",
       "source_file": "bench/viz_platform.py",
-      "source_location": "L314",
+      "source_location": "L329",
       "_origin": "ast",
       "id": "bench_viz_platform_fig_scale",
       "community": 63,
@@ -724,7 +504,7 @@
       "label": "fig_longevity()",
       "file_type": "code",
       "source_file": "bench/viz_platform.py",
-      "source_location": "L378",
+      "source_location": "L393",
       "_origin": "ast",
       "id": "bench_viz_platform_fig_longevity",
       "community": 63,
@@ -734,7 +514,7 @@
       "label": "headtohead()",
       "file_type": "code",
       "source_file": "bench/viz_platform.py",
-      "source_location": "L440",
+      "source_location": "L455",
       "_origin": "ast",
       "id": "bench_viz_platform_headtohead",
       "community": 63,
@@ -744,19 +524,29 @@
       "label": "main()",
       "file_type": "code",
       "source_file": "bench/viz_platform.py",
-      "source_location": "L493",
+      "source_location": "L508",
       "_origin": "ast",
       "id": "bench_viz_platform_main",
       "community": 63,
       "norm_label": "main()"
     },
     {
+      "label": "ALTER ADD COLUMN latency across the size x cadence 2x2 (rawlz4* schema runs), so",
+      "file_type": "rationale",
+      "source_file": "bench/viz_platform.py",
+      "source_location": "L276",
+      "_origin": "ast",
+      "id": "bench_viz_platform_rationale_276",
+      "community": 63,
+      "norm_label": "alter add column latency across the size x cadence 2x2 (rawlz4* schema runs), so"
+    },
+    {
       "label": "Left: footprint B/row per raw dataset (categorical: the composition story, lz4).",
       "file_type": "rationale",
       "source_file": "bench/viz_platform.py",
-      "source_location": "L315",
+      "source_location": "L330",
       "_origin": "ast",
-      "id": "bench_viz_platform_rationale_315",
+      "id": "bench_viz_platform_rationale_330",
       "community": 63,
       "norm_label": "left: footprint b/row per raw dataset (categorical: the composition story, lz4)."
     },
@@ -764,9 +554,9 @@
       "label": "Reads results/platform/rawlong_<sink>_spark_*/timeseries.csv directly (these are",
       "file_type": "rationale",
       "source_file": "bench/viz_platform.py",
-      "source_location": "L379",
+      "source_location": "L394",
       "_origin": "ast",
-      "id": "bench_viz_platform_rationale_379",
+      "id": "bench_viz_platform_rationale_394",
       "community": 63,
       "norm_label": "reads results/platform/rawlong_<sink>_spark_*/timeseries.csv directly (these are"
     },
@@ -774,11 +564,231 @@
       "label": "Regenerate results/platform_tables/raw_vs_aggregated_headtohead.csv from     pla",
       "file_type": "rationale",
       "source_file": "bench/viz_platform.py",
-      "source_location": "L441",
+      "source_location": "L456",
       "_origin": "ast",
-      "id": "bench_viz_platform_rationale_441",
+      "id": "bench_viz_platform_rationale_456",
       "community": 63,
       "norm_label": "regenerate results/platform_tables/raw_vs_aggregated_headtohead.csv from     pla"
+    },
+    {
+      "label": "build_shared_dataset.py",
+      "file_type": "code",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L1",
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "build_shared_dataset.py",
+      "id": "bench_build_shared_dataset"
+    },
+    {
+      "label": "build_spark()",
+      "file_type": "code",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L40",
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "build_spark()",
+      "id": "bench_build_shared_dataset_build_spark"
+    },
+    {
+      "label": "stage_agg()",
+      "file_type": "code",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L54",
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "stage_agg()",
+      "id": "bench_build_shared_dataset_stage_agg"
+    },
+    {
+      "label": "stage_subset()",
+      "file_type": "code",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L111",
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "stage_subset()",
+      "id": "bench_build_shared_dataset_stage_subset"
+    },
+    {
+      "label": "_pick_band_vehicles()",
+      "file_type": "code",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L142",
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "_pick_band_vehicles()",
+      "id": "bench_build_shared_dataset_pick_band_vehicles"
+    },
+    {
+      "label": "stage_raw_band()",
+      "file_type": "code",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L175",
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "stage_raw_band()",
+      "id": "bench_build_shared_dataset_stage_raw_band"
+    },
+    {
+      "label": "_with_emit_t()",
+      "file_type": "code",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L220",
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "_with_emit_t()",
+      "id": "bench_build_shared_dataset_with_emit_t"
+    },
+    {
+      "label": "_is_raw()",
+      "file_type": "code",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L230",
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "_is_raw()",
+      "id": "bench_build_shared_dataset_is_raw"
+    },
+    {
+      "label": "_required()",
+      "file_type": "code",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L235",
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "_required()",
+      "id": "bench_build_shared_dataset_required"
+    },
+    {
+      "label": "stage_iceberg()",
+      "file_type": "code",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L245",
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "stage_iceberg()",
+      "id": "bench_build_shared_dataset_stage_iceberg"
+    },
+    {
+      "label": "stage_doris()",
+      "file_type": "code",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L280",
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "stage_doris()",
+      "id": "bench_build_shared_dataset_stage_doris"
+    },
+    {
+      "label": "main()",
+      "file_type": "code",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L304",
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "main()",
+      "id": "bench_build_shared_dataset_main"
+    },
+    {
+      "label": "Classify vehicles by rows/active-day cadence over June (bbox), then pick WHOLE",
+      "file_type": "rationale",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L143",
+      "_origin": "ast",
+      "community": 26,
+      "norm_label": "classify vehicles by rows/active-day cadence over june (bbox), then pick whole",
+      "id": "bench_build_shared_dataset_rationale_143"
+    },
+    {
+      "label": "query_latency.py",
+      "file_type": "code",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L1",
+      "_origin": "ast",
+      "community": 109,
+      "norm_label": "query_latency.py",
+      "id": "bench_query_latency"
+    },
+    {
+      "label": "queries()",
+      "file_type": "code",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L41",
+      "_origin": "ast",
+      "community": 109,
+      "norm_label": "queries()",
+      "id": "bench_query_latency_queries"
+    },
+    {
+      "label": "raw_queries()",
+      "file_type": "code",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L54",
+      "_origin": "ast",
+      "community": 109,
+      "norm_label": "raw_queries()",
+      "id": "bench_query_latency_raw_queries"
+    },
+    {
+      "label": "doris_backend()",
+      "file_type": "code",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L94",
+      "_origin": "ast",
+      "community": 109,
+      "norm_label": "doris_backend()",
+      "id": "bench_query_latency_doris_backend"
+    },
+    {
+      "label": "iceberg_backend()",
+      "file_type": "code",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L122",
+      "_origin": "ast",
+      "community": 109,
+      "norm_label": "iceberg_backend()",
+      "id": "bench_query_latency_iceberg_backend"
+    },
+    {
+      "label": "pct()",
+      "file_type": "code",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L151",
+      "_origin": "ast",
+      "community": 109,
+      "norm_label": "pct()",
+      "id": "bench_query_latency_pct"
+    },
+    {
+      "label": "main()",
+      "file_type": "code",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L156",
+      "_origin": "ast",
+      "community": 109,
+      "norm_label": "main()",
+      "id": "bench_query_latency_main"
+    },
+    {
+      "label": "Q1-Q3 for the aggregated cells table; hour_interval is the dialect's 1-hour lite",
+      "file_type": "rationale",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L42",
+      "_origin": "ast",
+      "community": 109,
+      "norm_label": "q1-q3 for the aggregated cells table; hour_interval is the dialect's 1-hour lite",
+      "id": "bench_query_latency_rationale_42"
+    },
+    {
+      "label": "Q1-Q3 for the RAW telemetry table (vehicle, event_t epoch-s, speed, x, y). event",
+      "file_type": "rationale",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L55",
+      "_origin": "ast",
+      "community": 109,
+      "norm_label": "q1-q3 for the raw telemetry table (vehicle, event_t epoch-s, speed, x, y). event",
+      "id": "bench_query_latency_rationale_55"
     },
     {
       "label": "lake_read.py",
@@ -786,7 +796,7 @@
       "source_file": "bench/lake_read.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 19,
+      "community": 93,
       "norm_label": "lake_read.py",
       "id": "bench_lake_read"
     },
@@ -796,7 +806,7 @@
       "source_file": "bench/lake_read.py",
       "source_location": "L26",
       "_origin": "ast",
-      "community": 19,
+      "community": 93,
       "norm_label": "build_spark()",
       "id": "bench_lake_read_build_spark"
     },
@@ -806,7 +816,7 @@
       "source_file": "bench/lake_read.py",
       "source_location": "L38",
       "_origin": "ast",
-      "community": 19,
+      "community": 93,
       "norm_label": "read_df()",
       "id": "bench_lake_read_read_df"
     },
@@ -816,7 +826,7 @@
       "source_file": "bench/lake_read.py",
       "source_location": "L52",
       "_origin": "ast",
-      "community": 19,
+      "community": 93,
       "norm_label": "main()",
       "id": "bench_lake_read_main"
     },
@@ -826,7 +836,7 @@
       "source_file": "bench/lake_read.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 19,
+      "community": 93,
       "norm_label": "read back a platform sink table and print a row count (and optionally the latest",
       "id": "bench_lake_read_rationale_1"
     },
@@ -836,7 +846,7 @@
       "source_file": "bench/nab_eval.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 2,
+      "community": 46,
       "norm_label": "nab_eval.py",
       "id": "bench_nab_eval"
     },
@@ -846,7 +856,7 @@
       "source_file": "bench/nab_eval.py",
       "source_location": "L42",
       "_origin": "ast",
-      "community": 2,
+      "community": 46,
       "norm_label": "load_series()",
       "id": "bench_nab_eval_load_series"
     },
@@ -856,7 +866,7 @@
       "source_file": "bench/nab_eval.py",
       "source_location": "L42",
       "_origin": "ast",
-      "community": 2,
+      "community": 46,
       "norm_label": "path",
       "id": "bench_nab_eval_py_path"
     },
@@ -866,7 +876,7 @@
       "source_file": "bench/nab_eval.py",
       "source_location": "L52",
       "_origin": "ast",
-      "community": 2,
+      "community": 46,
       "norm_label": "labels_from_windows()",
       "id": "bench_nab_eval_labels_from_windows"
     },
@@ -876,7 +886,7 @@
       "source_file": "bench/nab_eval.py",
       "source_location": "L52",
       "_origin": "ast",
-      "community": 2,
+      "community": 46,
       "norm_label": "ndarray",
       "id": "ndarray"
     },
@@ -886,7 +896,7 @@
       "source_file": "bench/nab_eval.py",
       "source_location": "L71",
       "_origin": "ast",
-      "community": 2,
+      "community": 46,
       "norm_label": "run_detector()",
       "id": "bench_nab_eval_run_detector"
     },
@@ -896,7 +906,7 @@
       "source_file": "bench/nab_eval.py",
       "source_location": "L95",
       "_origin": "ast",
-      "community": 2,
+      "community": 46,
       "norm_label": "main()",
       "id": "bench_nab_eval_main"
     },
@@ -906,7 +916,7 @@
       "source_file": "bench/nab_eval.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 2,
+      "community": 46,
       "norm_label": "b1: validate the online detectors on the numenta anomaly benchmark (nab).  nab (",
       "id": "bench_nab_eval_rationale_1"
     },
@@ -916,7 +926,7 @@
       "source_file": "bench/nab_eval.py",
       "source_location": "L72",
       "_origin": "ast",
-      "community": 2,
+      "community": 46,
       "norm_label": "prequential run with causal per-series scaling. returns (pred[], score[]).",
       "id": "bench_nab_eval_rationale_72"
     },
@@ -1520,7 +1530,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "smoke_platform.py",
       "id": "bench_smoke_platform"
     },
@@ -1530,7 +1540,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L51",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "sh()",
       "id": "bench_smoke_platform_sh"
     },
@@ -1540,7 +1550,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L60",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "recreate_topic()",
       "id": "bench_smoke_platform_recreate_topic"
     },
@@ -1550,7 +1560,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L69",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "produce_synthetic()",
       "id": "bench_smoke_platform_produce_synthetic"
     },
@@ -1560,7 +1570,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L93",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "check_kafka()",
       "id": "bench_smoke_platform_check_kafka"
     },
@@ -1570,7 +1580,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L99",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "check_rustfs()",
       "id": "bench_smoke_platform_check_rustfs"
     },
@@ -1580,7 +1590,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L115",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "_doris_conn()",
       "id": "bench_smoke_platform_doris_conn"
     },
@@ -1590,7 +1600,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L121",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "check_doris()",
       "id": "bench_smoke_platform_check_doris"
     },
@@ -1600,7 +1610,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L135",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "check_gravitino()",
       "id": "bench_smoke_platform_check_gravitino"
     },
@@ -1610,7 +1620,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L144",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "doris_count()",
       "id": "bench_smoke_platform_doris_count"
     },
@@ -1620,7 +1630,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L156",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "doris_truncate()",
       "id": "bench_smoke_platform_doris_truncate"
     },
@@ -1630,7 +1640,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L172",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "run_spark_sink()",
       "id": "bench_smoke_platform_run_spark_sink"
     },
@@ -1640,7 +1650,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L180",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "run_flink_sink()",
       "id": "bench_smoke_platform_run_flink_sink"
     },
@@ -1650,7 +1660,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L187",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "spark_count()",
       "id": "bench_smoke_platform_spark_count"
     },
@@ -1660,7 +1670,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L200",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "run_spark_job()",
       "id": "bench_smoke_platform_run_spark_job"
     },
@@ -1670,7 +1680,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L208",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "leg_lakehouse()",
       "id": "bench_smoke_platform_leg_lakehouse"
     },
@@ -1680,7 +1690,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L227",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "smoke_lambda()",
       "id": "bench_smoke_platform_smoke_lambda"
     },
@@ -1690,7 +1700,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L254",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "run_components()",
       "id": "bench_smoke_platform_run_components"
     },
@@ -1700,7 +1710,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L267",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "main()",
       "id": "bench_smoke_platform_main"
     },
@@ -1710,7 +1720,7 @@
       "source_file": "bench/smoke_platform.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 1,
+      "community": 33,
       "norm_label": "platform smoke test \u2014 proves both architectures and every component work end to",
       "id": "bench_smoke_platform_rationale_1"
     },
@@ -2678,7 +2688,7 @@
       "source_file": "engines/flink/topk.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 3,
+      "community": 6,
       "norm_label": "topk.py",
       "id": "flink_topk"
     },
@@ -2688,7 +2698,7 @@
       "source_file": "engines/flink/topk.py",
       "source_location": "L65",
       "_origin": "ast",
-      "community": 3,
+      "community": 6,
       "norm_label": "windowsketchprocess",
       "id": "flink_topk_windowsketchprocess"
     },
@@ -2698,7 +2708,7 @@
       "source_file": "",
       "source_location": "",
       "_origin": "ast",
-      "community": 3,
+      "community": 6,
       "norm_label": "keyedprocessfunction",
       "id": "keyedprocessfunction"
     },
@@ -2708,7 +2718,7 @@
       "source_file": "engines/flink/topk.py",
       "source_location": "L72",
       "_origin": "ast",
-      "community": 3,
+      "community": 6,
       "norm_label": ".__init__()",
       "id": "flink_topk_windowsketchprocess_init"
     },
@@ -2718,7 +2728,7 @@
       "source_file": "engines/flink/topk.py",
       "source_location": "L79",
       "_origin": "ast",
-      "community": 3,
+      "community": 6,
       "norm_label": ".open()",
       "id": "flink_topk_windowsketchprocess_open"
     },
@@ -2728,7 +2738,7 @@
       "source_file": "engines/flink/topk.py",
       "source_location": "L89",
       "_origin": "ast",
-      "community": 156,
+      "community": 6,
       "norm_label": ".process_element()",
       "id": "flink_topk_windowsketchprocess_process_element"
     },
@@ -2738,7 +2748,7 @@
       "source_file": "engines/flink/topk.py",
       "source_location": "L112",
       "_origin": "ast",
-      "community": 84,
+      "community": 53,
       "norm_label": ".on_timer()",
       "id": "flink_topk_windowsketchprocess_on_timer"
     },
@@ -2748,7 +2758,7 @@
       "source_file": "engines/flink/topk.py",
       "source_location": "L139",
       "_origin": "ast",
-      "community": 3,
+      "community": 6,
       "norm_label": "run()",
       "id": "flink_topk_run"
     },
@@ -2758,7 +2768,7 @@
       "source_file": "engines/flink/topk.py",
       "source_location": "L247",
       "_origin": "ast",
-      "community": 3,
+      "community": 6,
       "norm_label": "main()",
       "id": "flink_topk_main"
     },
@@ -2768,7 +2778,7 @@
       "source_file": "engines/flink/topk.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 3,
+      "community": 6,
       "norm_label": "pyflink datastream top-k with per-window spacesaving state.  architecture (two-s",
       "id": "flink_topk_rationale_1"
     },
@@ -2778,7 +2788,7 @@
       "source_file": "engines/flink/topk.py",
       "source_location": "L66",
       "_origin": "ast",
-      "community": 3,
+      "community": 6,
       "norm_label": "keyed by window_end (long, epoch s).     state: one sketch per window_end value.",
       "id": "flink_topk_rationale_66"
     },
@@ -3148,7 +3158,7 @@
       "source_file": "engines/spark/topk.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 33,
+      "community": 19,
       "norm_label": "topk.py",
       "id": "spark_topk"
     },
@@ -3158,7 +3168,7 @@
       "source_file": "engines/spark/topk.py",
       "source_location": "L38",
       "_origin": "ast",
-      "community": 33,
+      "community": 19,
       "norm_label": "build_spark()",
       "id": "spark_topk_build_spark"
     },
@@ -3168,7 +3178,7 @@
       "source_file": "engines/spark/topk.py",
       "source_location": "L54",
       "_origin": "ast",
-      "community": 33,
+      "community": 19,
       "norm_label": "run()",
       "id": "spark_topk_run"
     },
@@ -3178,7 +3188,7 @@
       "source_file": "engines/spark/topk.py",
       "source_location": "L187",
       "_origin": "ast",
-      "community": 33,
+      "community": 19,
       "norm_label": "main()",
       "id": "spark_topk_main"
     },
@@ -3188,7 +3198,7 @@
       "source_file": "engines/spark/topk.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 33,
+      "community": 19,
       "norm_label": "pyspark structured streaming top-k with pluggable sketch.  driver-side window st",
       "id": "spark_topk_rationale_1"
     },
@@ -3208,7 +3218,7 @@
       "source_file": "src/stackie/common.py",
       "source_location": "L40",
       "_origin": "ast",
-      "community": 35,
+      "community": 69,
       "norm_label": "geo_to_h3()",
       "id": "stackie_common_geo_to_h3"
     },
@@ -3228,7 +3238,7 @@
       "source_file": "src/stackie/common.py",
       "source_location": "L59",
       "_origin": "ast",
-      "community": 84,
+      "community": 53,
       "norm_label": "ts_to_dt()",
       "id": "stackie_common_ts_to_dt"
     },
@@ -3238,7 +3248,7 @@
       "source_file": "src/stackie/common.py",
       "source_location": "L64",
       "_origin": "ast",
-      "community": 84,
+      "community": 19,
       "norm_label": "write_doris_df()",
       "id": "stackie_common_write_doris_df"
     },
@@ -3248,7 +3258,7 @@
       "source_file": "src/stackie/common.py",
       "source_location": "L80",
       "_origin": "ast",
-      "community": 84,
+      "community": 53,
       "norm_label": "stream_load()",
       "id": "stackie_common_stream_load"
     },
@@ -3278,7 +3288,7 @@
       "source_file": "src/stackie/common.py",
       "source_location": "L60",
       "_origin": "ast",
-      "community": 84,
+      "community": 53,
       "norm_label": "epoch seconds \u2192 doris datetime string (utc).",
       "id": "stackie_common_rationale_60"
     },
@@ -3288,7 +3298,7 @@
       "source_file": "src/stackie/common.py",
       "source_location": "L65",
       "_origin": "ast",
-      "community": 84,
+      "community": 19,
       "norm_label": "write a spark dataframe to doris through the native spark-doris-connector     (`",
       "id": "stackie_common_rationale_65"
     },
@@ -3298,7 +3308,7 @@
       "source_file": "src/stackie/common.py",
       "source_location": "L81",
       "_origin": "ast",
-      "community": 84,
+      "community": 53,
       "norm_label": "bulk-insert rows into doris via http stream load (json lines).      doris fe ret",
       "id": "stackie_common_rationale_81"
     },
@@ -3348,7 +3358,7 @@
       "source_file": "src/stackie/detectors/adwin.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 40,
+      "community": 103,
       "norm_label": "adwin.py",
       "id": "detectors_adwin"
     },
@@ -3458,7 +3468,7 @@
       "source_file": "src/stackie/detectors/adwin.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 40,
+      "community": 103,
       "norm_label": "adwin adaptive-window anomaly detector (per-cell online speed monitor).  wraps r",
       "id": "detectors_adwin_rationale_1"
     },
@@ -3488,7 +3498,7 @@
       "source_file": "src/stackie/detectors/holt_winters.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 103,
+      "community": 72,
       "norm_label": "holt_winters.py",
       "id": "detectors_holt_winters"
     },
@@ -3598,7 +3608,7 @@
       "source_file": "src/stackie/detectors/holt_winters.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 103,
+      "community": 72,
       "norm_label": "holt-winters forecasting-residual anomaly detector (per-cell online speed monito",
       "id": "detectors_holt_winters_rationale_1"
     },
@@ -12828,7 +12838,7 @@
       "source_file": "src/stackie/detectors/hst.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 54,
+      "community": 103,
       "norm_label": "hst.py",
       "id": "detectors_hst"
     },
@@ -12938,7 +12948,7 @@
       "source_file": "src/stackie/detectors/hst.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 54,
+      "community": 103,
       "norm_label": "half-space trees anomaly detector (river) \u2014 the recognized online-ml algorithm.",
       "id": "detectors_hst_rationale_1"
     },
@@ -13088,7 +13098,7 @@
       "source_file": "src/stackie/detectors/welford_z.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 103,
+      "community": 73,
       "norm_label": "welford_z.py",
       "id": "detectors_welford_z"
     },
@@ -13198,7 +13208,7 @@
       "source_file": "src/stackie/detectors/welford_z.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 103,
+      "community": 73,
       "norm_label": "welford online z-score anomaly detector (per-cell online speed monitor).  mainta",
       "id": "detectors_welford_z_rationale_1"
     },
@@ -13218,7 +13228,7 @@
       "source_file": "src/stackie/sketches/__init__.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 30,
+      "community": 156,
       "norm_label": "__init__.py",
       "id": "sketches_init"
     },
@@ -13398,7 +13408,7 @@
       "source_file": "src/stackie/sketches/exact.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 30,
+      "community": 156,
       "norm_label": "exact.py",
       "id": "sketches_exact"
     },
@@ -13518,7 +13528,7 @@
       "source_file": "src/stackie/sketches/exact.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 30,
+      "community": 156,
       "norm_label": "exact counter \u2014 ground truth for accuracy evaluation.",
       "id": "sketches_exact_rationale_1"
     },
@@ -13678,7 +13688,7 @@
       "source_file": "src/stackie/sketches/misra_gries.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 31,
+      "community": 156,
       "norm_label": "misra_gries.py",
       "id": "sketches_misra_gries"
     },
@@ -13798,7 +13808,7 @@
       "source_file": "src/stackie/sketches/misra_gries.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 31,
+      "community": 156,
       "norm_label": "misra-gries heavy-hitter sketch (misra & gries 1982).",
       "id": "sketches_misra_gries_rationale_1"
     },
@@ -13828,7 +13838,7 @@
       "source_file": "src/stackie/sketches/space_saving.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 32,
+      "community": 156,
       "norm_label": "space_saving.py",
       "id": "sketches_space_saving"
     },
@@ -13958,7 +13968,7 @@
       "source_file": "src/stackie/sketches/space_saving.py",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 32,
+      "community": 156,
       "norm_label": "space-saving heavy-hitter sketch (metwally, agrawal, el abbadi 2005).",
       "id": "sketches_space_saving_rationale_1"
     },
@@ -14310,7 +14320,7 @@
       "source_file": "README.md",
       "source_location": "L32",
       "_origin": "ast",
-      "community": 67,
+      "community": 66,
       "norm_label": "headline result",
       "id": "readme_headline_result"
     },
@@ -14960,7 +14970,7 @@
       "source_file": "docs/4_angles.md",
       "source_location": "L1",
       "_origin": "ast",
-      "community": 23,
+      "community": 28,
       "norm_label": "4_angles.md",
       "id": "docs_4_angles"
     },
@@ -15150,7 +15160,7 @@
       "source_file": "docs/4_angles.md",
       "source_location": "L328",
       "_origin": "ast",
-      "community": 23,
+      "community": 28,
       "norm_label": "how the 4 angles chain in defense narrative",
       "id": "docs_4_angles_how_the_4_angles_chain_in_defense_narrative"
     },
@@ -15160,7 +15170,7 @@
       "source_file": "docs/4_angles.md",
       "source_location": "L355",
       "_origin": "ast",
-      "community": 23,
+      "community": 28,
       "norm_label": "reproducibility checklist (run on the 3-node cluster)",
       "id": "docs_4_angles_reproducibility_checklist_run_on_the_3_node_cluster"
     },
@@ -15170,7 +15180,7 @@
       "source_file": "docs/4_angles.md",
       "source_location": "L370",
       "_origin": "ast",
-      "community": 23,
+      "community": 28,
       "norm_label": "files to bring to cluster",
       "id": "docs_4_angles_files_to_bring_to_cluster"
     },
@@ -15180,7 +15190,7 @@
       "source_file": "docs/4_angles.md",
       "source_location": "L387",
       "_origin": "ast",
-      "community": 23,
+      "community": 28,
       "norm_label": "resolved decisions",
       "id": "docs_4_angles_resolved_decisions"
     },
@@ -15190,7 +15200,7 @@
       "source_file": "docs/4_angles.md",
       "source_location": "L393",
       "_origin": "ast",
-      "community": 23,
+      "community": 28,
       "norm_label": "still open",
       "id": "docs_4_angles_still_open"
     },
@@ -15510,7 +15520,7 @@
       "source_file": "docs/COST_ANALYSIS_PLAN.md",
       "source_location": "L241",
       "_origin": "ast",
-      "community": 17,
+      "community": 8,
       "norm_label": "\u00a711 risks + mitigations",
       "id": "docs_cost_analysis_plan_11_risks_mitigations"
     },
@@ -15940,7 +15950,7 @@
       "source_file": "docs/INFRA_BENCHMARK_PLAN.md",
       "source_location": "L528",
       "_origin": "ast",
-      "community": 46,
+      "community": 17,
       "norm_label": "13. reporting (figures + tables for thesis)",
       "id": "docs_infra_benchmark_plan_13_reporting_figures_tables_for_thesis"
     },
@@ -15950,7 +15960,7 @@
       "source_file": "docs/INFRA_BENCHMARK_PLAN.md",
       "source_location": "L530",
       "_origin": "ast",
-      "community": 46,
+      "community": 17,
       "norm_label": "13.1 figure budget",
       "id": "docs_infra_benchmark_plan_13_1_figure_budget"
     },
@@ -15960,7 +15970,7 @@
       "source_file": "docs/INFRA_BENCHMARK_PLAN.md",
       "source_location": "L545",
       "_origin": "ast",
-      "community": 46,
+      "community": 17,
       "norm_label": "13.2 pass-criteria scoreboard",
       "id": "docs_infra_benchmark_plan_13_2_pass_criteria_scoreboard"
     },
@@ -17059,7 +17069,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 23,
+      "community": 25,
       "norm_label": "kafka topic ufms.telemetry",
       "id": "ufms_telemetry_topic"
     },
@@ -17085,7 +17095,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 23,
+      "community": 28,
       "norm_label": "ufms sink tables",
       "id": "ufms_sink_tables"
     },
@@ -17098,7 +17108,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 34,
+      "community": 23,
       "norm_label": "x=lon y=lat coordinate convention",
       "id": "xy_lon_lat_convention"
     },
@@ -17163,7 +17173,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 23,
+      "community": 25,
       "norm_label": "producer/producer.py (doris sscursor to kafka)",
       "id": "producer_py"
     },
@@ -17254,7 +17264,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 34,
+      "community": 107,
       "norm_label": "sketch state footprint as cost lever",
       "id": "sketch_state_footprint_roi"
     },
@@ -17306,7 +17316,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 23,
+      "community": 28,
       "norm_label": "angle 2 - watermark strategy under late gps",
       "id": "angle2_watermark_late_gps"
     },
@@ -17371,7 +17381,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 23,
+      "community": 25,
       "norm_label": "replay producer (doris to kafka)",
       "id": "replay_producer_pattern"
     },
@@ -17397,7 +17407,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 23,
+      "community": 28,
       "norm_label": "4-angle defense narrative chain",
       "id": "defense_narrative_chain"
     },
@@ -17618,7 +17628,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 93,
+      "community": 92,
       "norm_label": "statistical rigor (5 reps, 95% ci)",
       "id": "statistical_rigor_ci"
     },
@@ -17631,7 +17641,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 93,
+      "community": 92,
       "norm_label": "tpc-ds cancelled (cluster instability)",
       "id": "tpcds_cancelled"
     },
@@ -17644,7 +17654,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 93,
+      "community": 92,
       "norm_label": "tpc-ds scalability benchmark plan",
       "id": "docs_tpcds_benchmark_plan"
     },
@@ -17657,7 +17667,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 93,
+      "community": 92,
       "norm_label": "spark + iceberg engine",
       "id": "spark_iceberg_engine"
     },
@@ -17670,7 +17680,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 93,
+      "community": 92,
       "norm_label": "clickhouse engine (3-shard distributed)",
       "id": "clickhouse_engine"
     },
@@ -17683,7 +17693,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 93,
+      "community": 92,
       "norm_label": "doris query engine",
       "id": "doris_engine"
     },
@@ -17696,7 +17706,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 93,
+      "community": 92,
       "norm_label": "tpcds_bench.results table",
       "id": "tpcds_bench_results"
     },
@@ -17709,7 +17719,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 93,
+      "community": 92,
       "norm_label": "tpc-ds cross-engine query parity",
       "id": "tpcds_query_parity"
     },
@@ -17722,7 +17732,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 93,
+      "community": 92,
       "norm_label": "parity_audit.py",
       "id": "parity_audit_py"
     },
@@ -17761,7 +17771,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 34,
+      "community": 23,
       "norm_label": "h3 cell keying (resolution 8)",
       "id": "h3_cell_keying"
     },
@@ -17800,7 +17810,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 34,
+      "community": 107,
       "norm_label": "count-min sketch + heap (cormode 2005)",
       "id": "count_min_sketch"
     },
@@ -17852,7 +17862,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 34,
+      "community": 107,
       "norm_label": "hcm core 73% skew (sketch stress)",
       "id": "hcm_skew_rationale"
     },
@@ -17891,7 +17901,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 34,
+      "community": 107,
       "norm_label": "cormode & muthukrishnan 2005 (count-min)",
       "id": "cormode_muthukrishnan_2005_cite"
     },
@@ -18749,7 +18759,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 67,
+      "community": 66,
       "norm_label": "space-saving sketch (metwally 2005)",
       "id": "docs_idea6_topk_routes_space_saving"
     },
@@ -18775,7 +18785,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 66,
+      "community": 117,
       "norm_label": "count-min sketch + heap (cormode 2005)",
       "id": "docs_idea6_topk_routes_count_min"
     },
@@ -18840,7 +18850,7 @@
       "captured_at": null,
       "author": null,
       "contributor": null,
-      "community": 66,
+      "community": 117,
       "norm_label": "hcm core skew (73% points in 0.6x0.4 box)",
       "id": "docs_idea6_topk_routes_hcm_skew"
     },
@@ -18853,7 +18863,7 @@
       "captured_at": null,
       "author": "Metwally, Agrawal, El Abbadi",
       "contributor": null,
-      "community": 67,
+      "community": 66,
       "norm_label": "metwally et al. 2005 (space-saving paper)",
       "id": "docs_idea6_topk_routes_metwally2005"
     },
@@ -18866,7 +18876,7 @@
       "captured_at": null,
       "author": "Cormode, Muthukrishnan",
       "contributor": null,
-      "community": 66,
+      "community": 117,
       "norm_label": "cormode-muthukrishnan 2005 (count-min sketch)",
       "id": "docs_idea6_topk_routes_cormode2005"
     },
@@ -19035,7 +19045,7 @@
       "captured_at": "2026-06-01",
       "author": null,
       "contributor": null,
-      "community": 66,
+      "community": 117,
       "norm_label": "finding: count-min state explodes 22x; exact leanest",
       "id": "cost_cost_report_cms_state_explosion"
     },
@@ -19136,7 +19146,7 @@
       "source_file": "bench/nab_eval.py",
       "source_location": "L52",
       "_origin": "ast",
-      "community": 2,
+      "community": 46,
       "norm_label": "ndarray",
       "id": "bench_nab_eval_py_ndarray"
     },
@@ -21000,456 +21010,14 @@
   ],
   "links": [
     {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L40",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset",
-      "target": "bench_build_shared_dataset_build_spark",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L230",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset",
-      "target": "bench_build_shared_dataset_is_raw",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L304",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset",
-      "target": "bench_build_shared_dataset_main",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L142",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset",
-      "target": "bench_build_shared_dataset_pick_band_vehicles",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L235",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset",
-      "target": "bench_build_shared_dataset_required",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L54",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset",
-      "target": "bench_build_shared_dataset_stage_agg",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L280",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset",
-      "target": "bench_build_shared_dataset_stage_doris",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L245",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset",
-      "target": "bench_build_shared_dataset_stage_iceberg",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L175",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset",
-      "target": "bench_build_shared_dataset_stage_raw_band",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L111",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset",
-      "target": "bench_build_shared_dataset_stage_subset",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L220",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset",
-      "target": "bench_build_shared_dataset_with_emit_t",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "imports_from",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L34",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset",
-      "target": "stackie_common",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L327",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset_main",
-      "target": "bench_build_shared_dataset_build_spark",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L330",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset_main",
-      "target": "bench_build_shared_dataset_stage_agg",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L332",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset_main",
-      "target": "bench_build_shared_dataset_stage_subset",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "rationale_for",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L143",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset_rationale_143",
-      "target": "bench_build_shared_dataset_pick_band_vehicles",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L183",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset_stage_raw_band",
-      "target": "bench_build_shared_dataset_pick_band_vehicles",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L334",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset_main",
-      "target": "bench_build_shared_dataset_stage_raw_band",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L284",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset_stage_doris",
-      "target": "bench_build_shared_dataset_with_emit_t",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L249",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset_stage_iceberg",
-      "target": "bench_build_shared_dataset_with_emit_t",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L285",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset_stage_doris",
-      "target": "bench_build_shared_dataset_is_raw",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L251",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset_stage_iceberg",
-      "target": "bench_build_shared_dataset_is_raw",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L266",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset_stage_iceberg",
-      "target": "bench_build_shared_dataset_required",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L336",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset_main",
-      "target": "bench_build_shared_dataset_stage_iceberg",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/build_shared_dataset.py",
-      "source_location": "L338",
-      "weight": 1.0,
-      "source": "bench_build_shared_dataset_main",
-      "target": "bench_build_shared_dataset_stage_doris",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L55",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "bench_query_latency",
-      "target": "bench_query_latency_doris_backend"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L68",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "bench_query_latency",
-      "target": "bench_query_latency_iceberg_backend"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L91",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "bench_query_latency",
-      "target": "bench_query_latency_main"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L86",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "bench_query_latency",
-      "target": "bench_query_latency_pct"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L40",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "bench_query_latency",
-      "target": "bench_query_latency_queries"
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L54",
-      "weight": 1.0,
-      "source": "bench_query_latency",
-      "target": "bench_query_latency_raw_queries",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "imports_from",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L31",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "bench_query_latency",
-      "target": "stackie_common"
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L65",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "bench_query_latency_doris_backend",
-      "target": "bench_query_latency_queries"
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L83",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "bench_query_latency_iceberg_backend",
-      "target": "bench_query_latency_queries"
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L108",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "bench_query_latency_main",
-      "target": "bench_query_latency_queries"
-    },
-    {
-      "relation": "rationale_for",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L42",
-      "weight": 1.0,
-      "source": "bench_query_latency_rationale_42",
-      "target": "bench_query_latency_queries",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L116",
-      "weight": 1.0,
-      "source": "bench_query_latency_doris_backend",
-      "target": "bench_query_latency_raw_queries",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L145",
-      "weight": 1.0,
-      "source": "bench_query_latency_iceberg_backend",
-      "target": "bench_query_latency_raw_queries",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "rationale_for",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L55",
-      "weight": 1.0,
-      "source": "bench_query_latency_rationale_55",
-      "target": "bench_query_latency_raw_queries",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L104",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "bench_query_latency_main",
-      "target": "bench_query_latency_doris_backend"
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L106",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "bench_query_latency_main",
-      "target": "bench_query_latency_iceberg_backend"
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "bench/query_latency.py",
-      "source_location": "L132",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "bench_query_latency_main",
-      "target": "bench_query_latency_pct"
-    },
-    {
       "relation": "defines",
       "confidence": "EXTRACTED",
       "source_file": "bench/run_raw_fp_2x2.sh",
       "source_location": "L22",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_run_raw_fp_2x2",
-      "target": "bench_run_raw_fp_2x2_doris",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_doris"
     },
     {
       "relation": "defines",
@@ -21457,9 +21025,9 @@
       "source_file": "bench/run_raw_fp_2x2.sh",
       "source_location": "L23",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_run_raw_fp_2x2",
-      "target": "bench_run_raw_fp_2x2_drop_ice",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_drop_ice"
     },
     {
       "relation": "defines",
@@ -21467,9 +21035,9 @@
       "source_file": "bench/run_raw_fp_2x2.sh",
       "source_location": "L12",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_run_raw_fp_2x2",
-      "target": "bench_run_raw_fp_2x2_path",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_path"
     },
     {
       "relation": "defines",
@@ -21477,9 +21045,9 @@
       "source_file": "bench/run_raw_fp_2x2.sh",
       "source_location": "L19",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_run_raw_fp_2x2",
-      "target": "bench_run_raw_fp_2x2_pb",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_pb"
     },
     {
       "relation": "defines",
@@ -21487,9 +21055,9 @@
       "source_file": "bench/run_raw_fp_2x2.sh",
       "source_location": "L42",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_run_raw_fp_2x2",
-      "target": "bench_run_raw_fp_2x2_query_summary",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_query_summary"
     },
     {
       "relation": "defines",
@@ -21497,9 +21065,9 @@
       "source_file": "bench/run_raw_fp_2x2.sh",
       "source_location": "L11",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_run_raw_fp_2x2",
-      "target": "bench_run_raw_fp_2x2_spark_home",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_spark_home"
     },
     {
       "relation": "defines",
@@ -21507,9 +21075,9 @@
       "source_file": "bench/run_raw_fp_2x2.sh",
       "source_location": "L25",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_run_raw_fp_2x2",
-      "target": "bench_run_raw_fp_2x2_spark_up",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_spark_up"
     },
     {
       "relation": "defines",
@@ -21517,9 +21085,9 @@
       "source_file": "bench/run_raw_fp_2x2.sh",
       "source_location": "L20",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_run_raw_fp_2x2",
-      "target": "bench_run_raw_fp_2x2_ss",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_ss"
     },
     {
       "relation": "defines",
@@ -21527,9 +21095,9 @@
       "source_file": "bench/run_raw_fp_2x2.sh",
       "source_location": "L26",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_run_raw_fp_2x2",
-      "target": "bench_run_raw_fp_2x2_start_lakehouse",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_start_lakehouse"
     },
     {
       "relation": "defines",
@@ -21537,9 +21105,9 @@
       "source_file": "bench/run_raw_fp_2x2.sh",
       "source_location": "L31",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_run_raw_fp_2x2",
-      "target": "bench_run_raw_fp_2x2_start_lambda",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_start_lambda"
     },
     {
       "relation": "contains",
@@ -21547,9 +21115,9 @@
       "source_file": "bench/run_raw_fp_2x2.sh",
       "source_location": "L1",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_run_raw_fp_2x2",
-      "target": "home_khai_desktop_stackieplatform_bench_run_raw_fp_2x2_sh__entry",
-      "confidence_score": 1.0
+      "target": "home_khai_desktop_stackieplatform_bench_run_raw_fp_2x2_sh__entry"
     },
     {
       "relation": "calls",
@@ -21558,9 +21126,9 @@
       "source_location": "L82",
       "weight": 1.0,
       "context": "call",
+      "confidence_score": 1.0,
       "source": "home_khai_desktop_stackieplatform_bench_run_raw_fp_2x2_sh__entry",
-      "target": "bench_run_raw_fp_2x2_doris",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_doris"
     },
     {
       "relation": "calls",
@@ -21569,9 +21137,9 @@
       "source_location": "L59",
       "weight": 1.0,
       "context": "call",
+      "confidence_score": 1.0,
       "source": "home_khai_desktop_stackieplatform_bench_run_raw_fp_2x2_sh__entry",
-      "target": "bench_run_raw_fp_2x2_drop_ice",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_drop_ice"
     },
     {
       "relation": "calls",
@@ -21580,9 +21148,9 @@
       "source_location": "L51",
       "weight": 1.0,
       "context": "call",
+      "confidence_score": 1.0,
       "source": "home_khai_desktop_stackieplatform_bench_run_raw_fp_2x2_sh__entry",
-      "target": "bench_run_raw_fp_2x2_pb",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_pb"
     },
     {
       "relation": "calls",
@@ -21591,9 +21159,9 @@
       "source_location": "L71",
       "weight": 1.0,
       "context": "call",
+      "confidence_score": 1.0,
       "source": "home_khai_desktop_stackieplatform_bench_run_raw_fp_2x2_sh__entry",
-      "target": "bench_run_raw_fp_2x2_query_summary",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_query_summary"
     },
     {
       "relation": "calls",
@@ -21602,9 +21170,9 @@
       "source_location": "L60",
       "weight": 1.0,
       "context": "call",
+      "confidence_score": 1.0,
       "source": "home_khai_desktop_stackieplatform_bench_run_raw_fp_2x2_sh__entry",
-      "target": "bench_run_raw_fp_2x2_ss",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_ss"
     },
     {
       "relation": "calls",
@@ -21613,9 +21181,9 @@
       "source_location": "L55",
       "weight": 1.0,
       "context": "call",
+      "confidence_score": 1.0,
       "source": "home_khai_desktop_stackieplatform_bench_run_raw_fp_2x2_sh__entry",
-      "target": "bench_run_raw_fp_2x2_start_lakehouse",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_start_lakehouse"
     },
     {
       "relation": "calls",
@@ -21624,9 +21192,9 @@
       "source_location": "L78",
       "weight": 1.0,
       "context": "call",
+      "confidence_score": 1.0,
       "source": "home_khai_desktop_stackieplatform_bench_run_raw_fp_2x2_sh__entry",
-      "target": "bench_run_raw_fp_2x2_start_lambda",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_start_lambda"
     },
     {
       "relation": "calls",
@@ -21635,9 +21203,9 @@
       "source_location": "L27",
       "weight": 1.0,
       "context": "call",
+      "confidence_score": 1.0,
       "source": "bench_run_raw_fp_2x2_start_lakehouse",
-      "target": "bench_run_raw_fp_2x2_pb",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_pb"
     },
     {
       "relation": "calls",
@@ -21646,9 +21214,9 @@
       "source_location": "L32",
       "weight": 1.0,
       "context": "call",
+      "confidence_score": 1.0,
       "source": "bench_run_raw_fp_2x2_start_lambda",
-      "target": "bench_run_raw_fp_2x2_pb",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_pb"
     },
     {
       "relation": "calls",
@@ -21657,9 +21225,9 @@
       "source_location": "L29",
       "weight": 1.0,
       "context": "call",
+      "confidence_score": 1.0,
       "source": "bench_run_raw_fp_2x2_start_lakehouse",
-      "target": "bench_run_raw_fp_2x2_spark_up",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_spark_up"
     },
     {
       "relation": "calls",
@@ -21668,9 +21236,9 @@
       "source_location": "L40",
       "weight": 1.0,
       "context": "call",
+      "confidence_score": 1.0,
       "source": "bench_run_raw_fp_2x2_start_lambda",
-      "target": "bench_run_raw_fp_2x2_spark_up",
-      "confidence_score": 1.0
+      "target": "bench_run_raw_fp_2x2_spark_up"
     },
     {
       "relation": "contains",
@@ -21708,9 +21276,9 @@
       "source_file": "bench/viz_platform.py",
       "source_location": "L378",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_viz_platform",
-      "target": "bench_viz_platform_fig_longevity",
-      "confidence_score": 1.0
+      "target": "bench_viz_platform_fig_longevity"
     },
     {
       "relation": "contains",
@@ -21738,9 +21306,9 @@
       "source_file": "bench/viz_platform.py",
       "source_location": "L314",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_viz_platform",
-      "target": "bench_viz_platform_fig_scale",
-      "confidence_score": 1.0
+      "target": "bench_viz_platform_fig_scale"
     },
     {
       "relation": "contains",
@@ -21748,9 +21316,9 @@
       "source_file": "bench/viz_platform.py",
       "source_location": "L275",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_viz_platform",
-      "target": "bench_viz_platform_fig_schema",
-      "confidence_score": 1.0
+      "target": "bench_viz_platform_fig_schema"
     },
     {
       "relation": "contains",
@@ -21768,9 +21336,9 @@
       "source_file": "bench/viz_platform.py",
       "source_location": "L440",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_viz_platform",
-      "target": "bench_viz_platform_headtohead",
-      "confidence_score": 1.0
+      "target": "bench_viz_platform_headtohead"
     },
     {
       "relation": "contains",
@@ -21842,7 +21410,18 @@
       "source_file": "bench/viz_platform.py",
       "source_location": "L339",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_viz_platform_fig_scale",
+      "target": "dataframe"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/viz_platform.py",
+      "source_location": "L297",
+      "weight": 1.0,
+      "source": "bench_viz_platform_fig_schema",
       "target": "dataframe",
       "confidence_score": 1.0
     },
@@ -21853,9 +21432,9 @@
       "source_file": "bench/viz_platform.py",
       "source_location": "L488",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_viz_platform_headtohead",
-      "target": "dataframe",
-      "confidence_score": 1.0
+      "target": "dataframe"
     },
     {
       "relation": "calls",
@@ -21886,9 +21465,9 @@
       "source_file": "bench/viz_platform.py",
       "source_location": "L436",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_viz_platform_fig_longevity",
-      "target": "bench_viz_platform_save",
-      "confidence_score": 1.0
+      "target": "bench_viz_platform_save"
     },
     {
       "relation": "calls",
@@ -21919,9 +21498,9 @@
       "source_file": "bench/viz_platform.py",
       "source_location": "L374",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_viz_platform_fig_scale",
-      "target": "bench_viz_platform_save",
-      "confidence_score": 1.0
+      "target": "bench_viz_platform_save"
     },
     {
       "relation": "calls",
@@ -21930,9 +21509,9 @@
       "source_file": "bench/viz_platform.py",
       "source_location": "L297",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_viz_platform_fig_schema",
-      "target": "bench_viz_platform_save",
-      "confidence_score": 1.0
+      "target": "bench_viz_platform_save"
     },
     {
       "relation": "calls",
@@ -22018,7 +21597,17 @@
       "source_file": "bench/viz_platform.py",
       "source_location": "L527",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_viz_platform_main",
+      "target": "bench_viz_platform_fig_schema"
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/viz_platform.py",
+      "source_location": "L276",
+      "weight": 1.0,
+      "source": "bench_viz_platform_rationale_276",
       "target": "bench_viz_platform_fig_schema",
       "confidence_score": 1.0
     },
@@ -22029,17 +21618,17 @@
       "source_file": "bench/viz_platform.py",
       "source_location": "L549",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_viz_platform_main",
-      "target": "bench_viz_platform_fig_scale",
-      "confidence_score": 1.0
+      "target": "bench_viz_platform_fig_scale"
     },
     {
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "bench/viz_platform.py",
-      "source_location": "L315",
+      "source_location": "L330",
       "weight": 1.0,
-      "source": "bench_viz_platform_rationale_315",
+      "source": "bench_viz_platform_rationale_330",
       "target": "bench_viz_platform_fig_scale",
       "confidence_score": 1.0
     },
@@ -22050,17 +21639,17 @@
       "source_file": "bench/viz_platform.py",
       "source_location": "L550",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_viz_platform_main",
-      "target": "bench_viz_platform_fig_longevity",
-      "confidence_score": 1.0
+      "target": "bench_viz_platform_fig_longevity"
     },
     {
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "bench/viz_platform.py",
-      "source_location": "L379",
+      "source_location": "L394",
       "weight": 1.0,
-      "source": "bench_viz_platform_rationale_379",
+      "source": "bench_viz_platform_rationale_394",
       "target": "bench_viz_platform_fig_longevity",
       "confidence_score": 1.0
     },
@@ -22071,19 +21660,461 @@
       "source_file": "bench/viz_platform.py",
       "source_location": "L551",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "bench_viz_platform_main",
-      "target": "bench_viz_platform_headtohead",
-      "confidence_score": 1.0
+      "target": "bench_viz_platform_headtohead"
     },
     {
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "bench/viz_platform.py",
-      "source_location": "L441",
+      "source_location": "L456",
       "weight": 1.0,
-      "source": "bench_viz_platform_rationale_441",
+      "source": "bench_viz_platform_rationale_456",
       "target": "bench_viz_platform_headtohead",
       "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L40",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset",
+      "target": "bench_build_shared_dataset_build_spark"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L230",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset",
+      "target": "bench_build_shared_dataset_is_raw"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L304",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset",
+      "target": "bench_build_shared_dataset_main"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L142",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset",
+      "target": "bench_build_shared_dataset_pick_band_vehicles"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L235",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset",
+      "target": "bench_build_shared_dataset_required"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L54",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset",
+      "target": "bench_build_shared_dataset_stage_agg"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L280",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset",
+      "target": "bench_build_shared_dataset_stage_doris"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L245",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset",
+      "target": "bench_build_shared_dataset_stage_iceberg"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L175",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset",
+      "target": "bench_build_shared_dataset_stage_raw_band"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L111",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset",
+      "target": "bench_build_shared_dataset_stage_subset"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L220",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset",
+      "target": "bench_build_shared_dataset_with_emit_t"
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L34",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset",
+      "target": "stackie_common"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L327",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset_main",
+      "target": "bench_build_shared_dataset_build_spark"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L330",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset_main",
+      "target": "bench_build_shared_dataset_stage_agg"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L332",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset_main",
+      "target": "bench_build_shared_dataset_stage_subset"
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L143",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset_rationale_143",
+      "target": "bench_build_shared_dataset_pick_band_vehicles"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L183",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset_stage_raw_band",
+      "target": "bench_build_shared_dataset_pick_band_vehicles"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L334",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset_main",
+      "target": "bench_build_shared_dataset_stage_raw_band"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L284",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset_stage_doris",
+      "target": "bench_build_shared_dataset_with_emit_t"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L249",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset_stage_iceberg",
+      "target": "bench_build_shared_dataset_with_emit_t"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L285",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset_stage_doris",
+      "target": "bench_build_shared_dataset_is_raw"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L251",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset_stage_iceberg",
+      "target": "bench_build_shared_dataset_is_raw"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L266",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset_stage_iceberg",
+      "target": "bench_build_shared_dataset_required"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L336",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset_main",
+      "target": "bench_build_shared_dataset_stage_iceberg"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/build_shared_dataset.py",
+      "source_location": "L338",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_build_shared_dataset_main",
+      "target": "bench_build_shared_dataset_stage_doris"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L55",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_query_latency",
+      "target": "bench_query_latency_doris_backend"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L68",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_query_latency",
+      "target": "bench_query_latency_iceberg_backend"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L91",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_query_latency",
+      "target": "bench_query_latency_main"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L86",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_query_latency",
+      "target": "bench_query_latency_pct"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L40",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_query_latency",
+      "target": "bench_query_latency_queries"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L54",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_query_latency",
+      "target": "bench_query_latency_raw_queries"
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L31",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_query_latency",
+      "target": "stackie_common"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L65",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_query_latency_doris_backend",
+      "target": "bench_query_latency_queries"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L83",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_query_latency_iceberg_backend",
+      "target": "bench_query_latency_queries"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L108",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_query_latency_main",
+      "target": "bench_query_latency_queries"
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L42",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_query_latency_rationale_42",
+      "target": "bench_query_latency_queries"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L116",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_query_latency_doris_backend",
+      "target": "bench_query_latency_raw_queries"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L145",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_query_latency_iceberg_backend",
+      "target": "bench_query_latency_raw_queries"
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L55",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_query_latency_rationale_55",
+      "target": "bench_query_latency_raw_queries"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L104",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_query_latency_main",
+      "target": "bench_query_latency_doris_backend"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L106",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_query_latency_main",
+      "target": "bench_query_latency_iceberg_backend"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "bench/query_latency.py",
+      "source_location": "L132",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "bench_query_latency_main",
+      "target": "bench_query_latency_pct"
     },
     {
       "relation": "contains",
@@ -50277,5 +50308,5 @@
       "source_file": "thesis_report/graphics/Anomaly/eval_anomaly_nab.png"
     }
   ],
-  "built_at_commit": "1e35733c0bb8f7679b32bfa2eed71807d775d332"
+  "built_at_commit": "6a5c9667f984c1917ac9714c3dac8b54fa92344e"
 }

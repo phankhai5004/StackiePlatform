@@ -1,13 +1,18 @@
-# Graph Report - .  (2026-06-24)
+# Graph Report - StackiePlatform  (2026-07-15)
 
 ## Corpus Check
-- 442 files · ~573,387 words
+- 527 files · ~622,996 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 1911 nodes · 2810 edges · 190 communities (164 shown, 26 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 90 edges (avg confidence: 0.82)
+- 1896 nodes · 2810 edges · 181 communities (155 shown, 26 thin omitted)
+- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 85 edges (avg confidence: 0.82)
 - Token cost: 0 input · 0 output
+
+## Graph Freshness
+- Built from commit: `1e35733c`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - [[_COMMUNITY_Platform Benchmark Harness|Platform Benchmark Harness]]
@@ -117,7 +122,6 @@
 - [[_COMMUNITY_SPE Fault Recovery Worker Disconnect|SPE Fault Recovery: Worker Disconnect]]
 - [[_COMMUNITY_start-jupyter|start-jupyter]]
 - [[_COMMUNITY_load_iceberg|load_iceberg]]
-- [[_COMMUNITY_run|run]]
 - [[_COMMUNITY_lakehouse_sink|lakehouse_sink]]
 - [[_COMMUNITY_query_latency|query_latency]]
 - [[_COMMUNITY_run_net_latency|run_net_latency]]
@@ -127,13 +131,11 @@
 - [[_COMMUNITY_live_demo|live_demo]]
 - [[_COMMUNITY_viz_pareto|viz_pareto]]
 - [[_COMMUNITY_live_app|live_app]]
-- [[_COMMUNITY_5|5]]
 - [[_COMMUNITY_i6 figures render empty|i6 figures render empty]]
 - [[_COMMUNITY_lakehouse_sink|lakehouse_sink]]
 - [[_COMMUNITY_duckdb_s3|duckdb_s3]]
 - [[_COMMUNITY_to_use|to_use]]
 - [[_COMMUNITY_anomaly|anomaly]]
-- [[_COMMUNITY_PyFlink DataStream|PyFlink DataStream]]
 - [[_COMMUNITY_Lakehouse Architecture|Lakehouse Architecture]]
 - [[_COMMUNITY_freshness_probe|freshness_probe]]
 - [[_COMMUNITY_run_fault_recovery|run_fault_recovery]]
@@ -142,26 +144,20 @@
 - [[_COMMUNITY_agg_k5k6|agg_k5k6]]
 - [[_COMMUNITY_bus_domain_analysis|bus_domain_analysis]]
 - [[_COMMUNITY_dask_sweep|dask_sweep]]
-- [[_COMMUNITY_lake_read|lake_read]]
 - [[_COMMUNITY_load_tpcds_results|load_tpcds_results]]
 - [[_COMMUNITY_sample_resources|sample_resources]]
 - [[_COMMUNITY_export_to_csv|export_to_csv]]
-- [[_COMMUNITY_9|9]]
 - [[_COMMUNITY_Lineage C - Architecture Patterns|Lineage C - Architecture Patterns]]
-- [[_COMMUNITY_batch_recompute|batch_recompute]]
+- [[_COMMUNITY_Community 138|Community 138]]
 - [[_COMMUNITY_land_raw|land_raw]]
 - [[_COMMUNITY_live_demo|live_demo]]
 - [[_COMMUNITY_HCMUT Capstone Project Report Template|HCMUT Capstone Project Report Template]]
-- [[_COMMUNITY_Benchmark Harness|Benchmark Harness]]
 - [[_COMMUNITY_viz_net_sensitivity|viz_net_sensitivity]]
-- [[_COMMUNITY_Count-Min Sketch + Heap|Count-Min Sketch + Heap]]
 - [[_COMMUNITY_viz_projection|viz_projection]]
-- [[_COMMUNITY_6|6]]
 - [[_COMMUNITY_2|2]]
 - [[_COMMUNITY_8|8]]
 - [[_COMMUNITY_load_doris|load_doris]]
 - [[_COMMUNITY_load_iceberg_mini|load_iceberg_mini]]
-- [[_COMMUNITY_Finding End-to-End Latency|Finding: End-to-End Latency]]
 - [[_COMMUNITY_run_k8_broker_kill|run_k8_broker_kill]]
 - [[_COMMUNITY_viz_doris|viz_doris]]
 - [[_COMMUNITY_viz_infra|viz_infra]]
@@ -200,16 +196,16 @@
 10. `Benchmark Plan: Streaming Data Platform (Lambda vs Lakehouse)` - 14 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `PySpark Structured Streaming Engine` --shares_data_with--> `Apache Kafka (transport, KRaft, 12 partitions, RF=3, zstd)`  [EXTRACTED]
-  /home/stackie/DATN/docs/4_angles.md → thesis_report/thesis.pdf
-- `Watermark Slack and Late-Data Latency Cost (S6)` --references--> `PySpark Structured Streaming Engine`  [EXTRACTED]
-  thesis_report/thesis.pdf → /home/stackie/DATN/docs/4_angles.md
 - `Chintapalli et al. 2016 (Yahoo Streaming Benchmark)` --semantically_similar_to--> `Karimov et al. 2018 (Berlin Streaming Benchmark)`  [INFERRED] [semantically similar]
   /home/stackie/DATN/thesis_report/thesis.pdf → /home/stackie/DATN/docs/INFRA_BENCHMARK_PLAN.md
 - `Finding: Count-Min state explodes 22x; exact leanest` --semantically_similar_to--> `HCM core skew (73% points in 0.6x0.4 box)`  [INFERRED] [semantically similar]
   cost/cost_report.md → docs/idea6_topk_routes.md
 - `C1 Cross-Engine Flag Agreement` --semantically_similar_to--> `Deterministic Cross-Engine Accuracy Result`  [INFERRED] [semantically similar]
   docs/anomaly_eval_runbook.md → bench/rebench/JOURNAL.md
+- `TPC-DS Result-Set Parity (SF1) Doris vs Iceberg` --conceptually_related_to--> `Axis 2 - Query Latency (cold/warm/under-write)`  [INFERRED]
+  tpcds/queries/result_parity.md → docs/platform_benchmark_plan.md
+- `TPC-DS Result-Set Parity (SF1) Doris vs Iceberg` --conceptually_related_to--> `TPC-DS Decision Support Benchmark`  [INFERRED]
+  tpcds/queries/result_parity.md → docs/related_work.md
 
 ## Import Cycles
 - None detected.
@@ -231,7 +227,7 @@
 - **Anomaly Detection Evaluation Figure Suite** — anomaly_eval_anomaly_nab_figure, anomaly_eval_anomaly_pareto_figure, anomaly_eval_anomaly_quality_figure, anomaly_eval_anomaly_roc_pr_figure [INFERRED 0.85]
 - **Anomaly Detection Evaluation Figure Suite** — anomaly_eval_anomaly_nab_figure, anomaly_eval_anomaly_pareto_figure, anomaly_eval_anomaly_quality_figure, anomaly_eval_anomaly_roc_pr_figure [INFERRED 0.85]
 
-## Communities (190 total, 26 thin omitted)
+## Communities (181 total, 26 thin omitted)
 
 ### Community 0 - "Platform Benchmark Harness"
 Cohesion: 0.15
@@ -302,16 +298,16 @@ Cohesion: 0.11
 Nodes (18): 0. Cluster prep (once, before any cluster run), 18.1 New Doris table for the time-series metrics, 18.2 Quality sweeps (accuracy mode, 5 reps), 18.3 Systems sweep (parallel mode, 5 reps), 18.4 Post-process time-series metrics per run, 18.5 Estimate, monitoring, verification, 18. A1/A2 cluster sweeps (5 reps), 19. C1 cross-engine flag agreement (+10 more)
 
 ### Community 17 - "Infrastructure Benchmark Plan"
-Cohesion: 0.11
-Nodes (18): §11 Risks + mitigations, 0. How to use this file, 10. Per-run protocol (mandatory contract), 11. Test matrix (full sweep), 12. Files to build, 13.1 Figure budget, 13.2 Pass-criteria scoreboard, 13. Reporting (figures + tables for thesis) (+10 more)
+Cohesion: 0.13
+Nodes (15): §11 Risks + mitigations, 0. How to use this file, 10. Per-run protocol (mandatory contract), 11. Test matrix (full sweep), 12. Files to build, 15. Out of scope, 16. References (for thesis chapter — also goes in `refs/thesis.bib`), 17. Execution roadmap (interleaved with MASTER_PLAN) (+7 more)
 
 ### Community 18 - "Idea 6 Top-K Design"
-Cohesion: 0.11
-Nodes (18): 10. What makes a "good" streaming algorithm, 11. What makes a "good" streaming TOOL (engine), 12. Producer (must build first), 13. Step-by-step build order, 14. Pitfalls to avoid (will burn time if ignored), 15. Stretch goals (only if time left), 16. Out of scope (do NOT do), 17. Deliverables for thesis chapter (+10 more)
+Cohesion: 0.06
+Nodes (34): 10. What makes a "good" streaming algorithm, 11. What makes a "good" streaming TOOL (engine), 12. Producer (must build first), 13. Step-by-step build order, 14. Pitfalls to avoid (will burn time if ignored), 15. Stretch goals (only if time left), 16. Out of scope (do NOT do), 17. Deliverables for thesis chapter (+26 more)
 
 ### Community 19 - "Infra Results Loaders"
 Cohesion: 0.14
-Nodes (12): Load Kafka and Spark infra benchmark CSV results into ufms.infra_bench_results., parse_perf(), Path, Load K7 (partitions) + K8 (broker-kill) results into ufms.infra_bench_results., main(), Oracle generator: compute exact top-K per sliding window from gps_raw using Spar, run(), build_spark() (+4 more)
+Nodes (12): build_spark(), main(), Read back a platform sink table and print a row count (and optionally the latest, read_df(), Load Kafka and Spark infra benchmark CSV results into ufms.infra_bench_results., parse_perf(), Path, Load K7 (partitions) + K8 (broker-kill) results into ufms.infra_bench_results. (+4 more)
 
 ### Community 20 - "Kafka Cluster Benchmark"
 Cohesion: 0.16
@@ -322,8 +318,8 @@ Cohesion: 0.12
 Nodes (17): Avoid, Drop or merge, fig1 — Kafka cluster capacity ceiling (synthetic), fig2 (latency-only Kafka perf) — already merged into fig1, fig3 — Kafka realistic load (real UFMS JSON via CSV), fig4 — Spark throughput scaling (no Doris sink), fig5 — End-to-end latency decomposition (Kafka → Spark → Doris), fig6 — Doris write throughput (rows/sec confirmed in sink) (+9 more)
 
 ### Community 22 - "Heavy-Hitter Literature"
-Cohesion: 0.14
-Nodes (17): Karimov et al. 2018 (Berlin Streaming Benchmark), Real-Time Top-K Busy-Route Detection Thesis, Chintapalli et al. 2016 (Yahoo Streaming Benchmark), Cormode & Muthukrishnan 2005 (Count-Min Sketch), Manku & Motwani 2002 (Lossy Counting), Metwally et al. 2005 (Space-Saving), Misra & Gries 1982 (Finding Repeated Elements), Stonebraker et al. 2005 (8 Requirements of Stream Processing) (+9 more)
+Cohesion: 0.06
+Nodes (45): Karimov et al. 2018 (Berlin Streaming Benchmark), Real-Time Top-K Busy-Route Detection Thesis, Apache Doris 4.0.5, Apache Kafka 4.1.2 (KRaft), Average Relative Error (ARE), Benchmark Harness (OFAT, 9-step protocol), Akidau et al. 2015 (Dataflow Model), Carbone et al. 2017 (Flink State Management) (+37 more)
 
 ### Community 23 - "4 Angles Design Doc"
 Cohesion: 0.14
@@ -338,12 +334,12 @@ Cohesion: 0.21
 Nodes (13): bench_kafka.py (Layer 1 Driver), bench_spark.py (Spark Streaming + Doris Sink Driver), bench_kafka.py (Kafka-only benchmark), bench_spark.py (Spark streaming + Doris sink), Kafka raw ceiling 120,729 msg/s, Chrony LAN Time Sync (no external NTP), Doris FE-to-BE 307 Stream Load Redirect, End-to-End Latency Decomposition (per-hop) (+5 more)
 
 ### Community 26 - "Streaming Tech Stack"
-Cohesion: 0.16
-Nodes (16): Apache Doris 4.0.5, Apache Kafka 4.1.2 (KRaft), Uber H3 Geospatial Indexing System, ClickHouse, Doris HTTP Stream Load, Spark foreachBatch Driver-Side State, H3 Hexagonal Spatial Indexing, Apache Iceberg on Spark SQL (+8 more)
+Cohesion: 0.31
+Nodes (12): build_spark(), _is_raw(), main(), _pick_band_vehicles(), Classify vehicles by rows/active-day cadence over June (bbox), then pick WHOLE, _required(), stage_agg(), stage_doris() (+4 more)
 
 ### Community 27 - "Platform Benchmark Findings"
-Cohesion: 0.13
-Nodes (16): Apache Kafka (transport, KRaft, 12 partitions, RF=3, zstd), Finding: Broker-Kill Resilience (recovery exceeds 240s budget at RF=3), Finding: Kafka Capacity (29.6K realistic / 123K synthetic rps, 12-partition sweet spot), Medium Slice (1,095,348 events, 50 vehicles, 7 days), Finding: Network Sensitivity (acks=all/RF-3 collapses to multi-second under WAN impairment), OFAT Benchmark Methodology (One Factor At a Time), Streaming Data Platform Benchmark (Thesis), Python confluent-kafka Single-Process Baseline (+8 more)
+Cohesion: 0.33
+Nodes (11): DORIS(), drop_ice(), PATH, PB(), query_summary(), SPARK_HOME, spark_up(), SS() (+3 more)
 
 ### Community 28 - "4 Angles Cluster Spec"
 Cohesion: 0.14
@@ -366,16 +362,16 @@ Cohesion: 0.13
 Nodes (3): Space-Saving heavy-hitter sketch (Metwally, Agrawal, El Abbadi 2005)., Maintains at most `capacity` (key, count, error) entries.      Guarantee: any it, SpaceSaving
 
 ### Community 33 - "Lakehouse Architecture"
-Cohesion: 0.20
-Nodes (15): Apache Doris (two-tier OLAP warehouse / sink), Apache Gravitino (federated metadata catalog), Apache Hudi (table format alternative), Apache Iceberg (open table format), Apache Parquet (columnar file format), Architectural Trade-offs (two-tier vs lakehouse), ClickHouse (columnar MPP reference engine), Delta Lake (table format alternative) (+7 more)
+Cohesion: 0.60
+Nodes (4): build_spark(), main(), PySpark Structured Streaming top-K with pluggable sketch.  Driver-side window st, run()
 
 ### Community 34 - "Idea6 Top-K Routes Doc"
-Cohesion: 0.19
-Nodes (13): Angle 1 - Online vs Batch Detection Accuracy, Angle 4 - Engine Cost/Throughput/Ergonomics, Exact GROUP BY Oracle Baseline, h3 Cell Keying (resolution 8), Lossy Counting (Manku-Motwani 2002), Manku & Motwani 2002 (Lossy Counting), Misra-Gries Sketch (1982), Misra & Gries 1982 (Finding Repeated Elements) (+5 more)
+Cohesion: 0.14
+Nodes (18): Angle 1 - Online vs Batch Detection Accuracy, Angle 4 - Engine Cost/Throughput/Ergonomics, Cormode & Muthukrishnan 2005 (Count-Min), Count-Min Sketch + Heap (Cormode 2005), Exact GROUP BY Oracle Baseline, h3 Cell Keying (resolution 8), HCM Core 73% Skew (sketch stress), Lossy Counting (Manku-Motwani 2002) (+10 more)
 
 ### Community 35 - "Streaming Simulation"
-Cohesion: 0.21
-Nodes (13): compute_accuracy(), load_events(), main(), print_report(), Simulate streaming top-K pipeline using PySpark batch + Python for loop. No Kafk, Compare each algo against exact. exact always scores 1.0 (self-reference)., Read gps_raw via pymysql, compute h3_cell on driver. Returns list of (t, cell)., For each event: update sketch for all 30 overlapping windows.     Emit window wh (+5 more)
+Cohesion: 0.24
+Nodes (11): compute_accuracy(), load_events(), main(), print_report(), Simulate streaming top-K pipeline using PySpark batch + Python for loop. No Kafk, Compare each algo against exact. exact always scores 1.0 (self-reference)., Read gps_raw via pymysql, compute h3_cell on driver. Returns list of (t, cell)., For each event: update sketch for all 30 overlapping windows.     Emit window wh (+3 more)
 
 ### Community 36 - "Anomaly Drift Analysis"
 Cohesion: 0.25
@@ -418,8 +414,8 @@ Cohesion: 0.14
 Nodes (13): Architectures under test (sinks), Benchmark Plan: Streaming Data Platform (Lambda vs Lakehouse), Build vs reuse, Dataset, Experiment matrix, Fixed workload & cluster, Known limitations & operational notes (from bring-up), Phases (+5 more)
 
 ### Community 46 - "Native-JVM Flink DataStream Engine"
-Cohesion: 0.18
-Nodes (14): PySpark Structured Streaming Engine, Dataflow Model (event-time windows, watermarks), Finding: Doris Sink Throughput (46K rows/s at 5000-row batch, 3-loader sweet spot), Finding: Spark Emission Halts on Worker Loss, No Self-Recovery, Native-JVM Flink DataStream Engine, H3 Hexagonal Spatial Indexing (resolution 8), PyFlink Throughput Wall (Beam per-record bridge bottleneck), Akidau et al. - The Dataflow Model (VLDB 2015) (+6 more)
+Cohesion: 0.67
+Nodes (3): 13.1 Figure budget, 13.2 Pass-criteria scoreboard, 13. Reporting (figures + tables for thesis)
 
 ### Community 47 - "LossyCounting"
 Cohesion: 0.14
@@ -486,8 +482,8 @@ Cohesion: 0.27
 Nodes (11): counter_for(), _doris_conn(), doris_count(), iceberg_count(), iceberg_table_prefix(), kafka_lag(), main(), Sum of LAG across partitions for a consumer group (Flink: lakehouse-flink). (+3 more)
 
 ### Community 63 - "viz_platform"
-Cohesion: 0.35
-Nodes (11): fetch_df(), fig_footprint(), fig_freshness(), fig_query(), fig_recovery(), fig_throughput(), _leg(), main() (+3 more)
+Cohesion: 0.25
+Nodes (17): fetch_df(), fig_footprint(), fig_freshness(), fig_longevity(), fig_query(), fig_recovery(), fig_scale(), fig_schema() (+9 more)
 
 ### Community 64 - "viz_thesis"
 Cohesion: 0.33
@@ -562,8 +558,8 @@ Cohesion: 0.31
 Nodes (9): build_tab_cost_3(), fetch_data(), fig_cost_3(), fig_cost_3b_state(), main(), query(), Tab-cost-3: per-row accuracy + cost + measured sketch state, by engine/algo/eps., Bar: measured sketch state footprint (MB) per algo — Python baseline.      Headl (+1 more)
 
 ### Community 84 - "stream_load"
-Cohesion: 0.22
-Nodes (7): main(), Python + confluent-kafka baseline top-K consumer. Single process on stackie1. No, run(), Write a Spark DataFrame to Doris through the native spark-doris-connector     (`, Bulk-insert rows into Doris via HTTP Stream Load (JSON Lines).      Doris FE ret, stream_load(), write_doris_df()
+Cohesion: 0.13
+Nodes (15): detector_kwargs(), main(), Python + confluent-kafka baseline online speed-anomaly consumer. Single process, run(), main(), Python + confluent-kafka baseline top-K consumer. Single process on stackie1. No, run(), get_windows() (+7 more)
 
 ### Community 85 - "Lambda Architecture"
 Cohesion: 0.22
@@ -653,17 +649,13 @@ Nodes (7): start-jupyter.sh script, DORIS, HOME, JAVA_HOME, KAFKA_HOME, PATH, SP
 Cohesion: 0.32
 Nodes (7): ensure_tables(), load_table(), main(), parse_ddl_schema(), Load SF=1 TPC-DS .dat files into Spark Iceberg (iceberg.tpcds_sf1). Usage: spark, Parse 'col TYPE, col TYPE' DDL string into Spark DDL schema., Create the namespace in the CURRENT `iceberg` catalog (Gravitino REST,     s3://
 
-### Community 107 - "run"
-Cohesion: 0.32
-Nodes (6): detector_kwargs(), main(), Python + confluent-kafka baseline online speed-anomaly consumer. Single process, run(), get_windows(), All (window_start, window_end) pairs whose interval contains time t (epoch s).
-
 ### Community 108 - "lakehouse_sink"
 Cohesion: 0.36
 Nodes (5): build_spark(), _ensure_iceberg_table(), main(), Parameterised streaming sink: Kafka -> Spark Structured Streaming -> {Doris, Ice, run()
 
 ### Community 109 - "query_latency"
-Cohesion: 0.57
-Nodes (6): doris_backend(), iceberg_backend(), main(), pct(), queries(), Q1-Q3 for a table; hour_interval is the dialect's 1-hour literal.
+Cohesion: 0.44
+Nodes (8): doris_backend(), iceberg_backend(), main(), pct(), queries(), Q1-Q3 for the aggregated cells table; hour_interval is the dialect's 1-hour lite, Q1-Q3 for the RAW telemetry table (vehicle, event_t epoch-s, speed, x, y). event, raw_queries()
 
 ### Community 110 - "run_net_latency"
 Cohesion: 0.52
@@ -693,10 +685,6 @@ Nodes (6): fetch_data(), is_pareto(), main(), query(), Cost per engine×algo (wi
 Cohesion: 0.43
 Nodes (6): colorbar_fig(), fill_colors(), q(), Streamlit live dashboard: Kafka -> Spark -> Doris (live_cells / live_metrics), r, render(), Series
 
-### Community 117 - "5"
-Cohesion: 0.29
-Nodes (7): 5.1 Exact baseline (oracle), 5.2 Misra-Gries (deterministic), 5.3 Space-Saving (deterministic), 5.4 Count-Min Sketch + heap, 5.5 Lossy Counting (Manku-Motwani), 5.6 (Optional) Sliding-window variant, 5. Algorithms under test
-
 ### Community 118 - "i6 figures render empty"
 Cohesion: 0.33
 Nodes (7): i6 figures render empty (no data plotted), i6 Engine x Algorithm Comparison (empty), Engine/Algo Quality-Latency-Memory Comparison Metrics, i6 Saturation Curve (empty), Throughput Saturation vs Producer Rate (lag growth), i6 Throughput-Latency Pareto (empty), 2 Second p95 Latency SLA Threshold
@@ -716,10 +704,6 @@ Nodes (6): decode_parquet(), flush(), main(), Path, Convert base64 parquet shard
 ### Community 122 - "anomaly"
 Cohesion: 0.43
 Nodes (6): build_spark(), detector_kwargs(), main(), PySpark Structured Streaming online speed-anomaly detection with a pluggable det, Map a generic --threshold onto each detector's threshold parameter., run()
-
-### Community 123 - "PyFlink DataStream"
-Cohesion: 0.29
-Nodes (7): Akidau et al. 2015 (Dataflow Model), Carbone et al. 2017 (Flink State Management), Flink KeyedProcessFunction with RocksDB State, PyFlink DataStream, Sliding Window (W=300s, S=10s), Watermark and Event-Time, Sliding Window Fan-Out (30 windows/event)
 
 ### Community 124 - "Lakehouse Architecture"
 Cohesion: 0.33
@@ -749,10 +733,6 @@ Nodes (4): group(), load_all(), main(), med()
 Cohesion: 0.70
 Nodes (4): DASK_SCHEDULER, one_run(), say(), dask_sweep.sh script
 
-### Community 132 - "lake_read"
-Cohesion: 0.60
-Nodes (4): build_spark(), main(), Read back a platform sink table and print a row count (and optionally the latest, read_df()
-
 ### Community 133 - "load_tpcds_results"
 Cohesion: 0.60
 Nodes (4): _int(), main(), _na(), Load TPC-DS per-engine result CSVs (tpcds/results/smoke_*.csv from smoke.py) int
@@ -765,15 +745,11 @@ Nodes (3): main(), sh(), CompletedProcess
 Cohesion: 0.60
 Nodes (4): export(), main(), Path, Export Doris gps_raw slice to partitioned CSV files for use by CSV-based produce
 
-### Community 136 - "9"
-Cohesion: 0.40
-Nodes (5): 9.1 Variables to sweep, 9.2 Metrics, 9.3 Procedure per run, 9.4 Reporting, 9. Benchmark methodology
-
 ### Community 137 - "Lineage C - Architecture Patterns"
 Cohesion: 0.50
 Nodes (5): ClickBench (ClickHouse, Inc.), Questioning the Lambda Architecture / Kappa (Kreps, 2014), Lambda Architecture (Marz & Warren, Big Data, 2015), Lineage C - Architecture Patterns & Serving Standards, TPC-DS Decision Support Benchmark
 
-### Community 138 - "batch_recompute"
+### Community 138 - "Community 138"
 Cohesion: 0.60
 Nodes (4): build_spark(), main(), Lambda batch layer — recompute. Reads the raw Parquet master dataset on RustFS (, run()
 
@@ -789,25 +765,13 @@ Nodes (4): build_spark(), main(), Real-time demo pipeline: Kafka -> Spark Struct
 Cohesion: 0.40
 Nodes (5): Capstone Template: Acknowledgement, Capstone Template: Declaration of Authenticity, Capstone Template: Member Contributions, HCMUT Capstone Project Report Template (Capstone_2), Capstone Template: Title Page
 
-### Community 142 - "Benchmark Harness"
-Cohesion: 0.50
-Nodes (5): Average Relative Error (ARE), Benchmark Harness (OFAT, 9-step protocol), Kendall's Tau Rank Correlation, Precision@K Metric, Exact Top-K Oracle
-
 ### Community 143 - "viz_net_sensitivity"
 Cohesion: 0.67
 Nodes (3): main(), num(), Network-condition sensitivity viz (transport latency), mirrors streamline Figs 6
 
-### Community 144 - "Count-Min Sketch + Heap"
-Cohesion: 0.50
-Nodes (4): Cormode & Muthukrishnan 2005 (Count-Min), Count-Min Sketch + Heap (Cormode 2005), HCM Core 73% Skew (sketch stress), Sketch State Footprint as Cost Lever
-
 ### Community 145 - "viz_projection"
 Cohesion: 0.83
 Nodes (3): fetch_cost_per_1m(), main(), query()
-
-### Community 146 - "6"
-Cohesion: 0.50
-Nodes (4): 6.1 PySpark Structured Streaming, 6.2 PyFlink DataStream, 6.3 Python + confluent-kafka baseline, 6. Engine implementation
 
 ### Community 147 - "2"
 Cohesion: 0.50
@@ -825,16 +789,12 @@ Nodes (3): load_table(), main(), Load TPC-DS .dat files into a Doris DB via Stre
 Cohesion: 0.67
 Nodes (3): load_table(), main(), Load 3 key TPC-DS tables into Iceberg for smoke testing. Run via spark-submit af
 
-### Community 151 - "Finding: End-to-End Latency"
-Cohesion: 0.50
-Nodes (4): Finding: End-to-End Latency (Flink p95 0.6-0.9s, Python 2.5-7.8s, Spark 22-32s), Finding: Engine Choice Governed by Latency and Footprint, Not Correctness, Engine Fairness Checklist, Raasveldt et al. - Fair Benchmarking Considered Difficult (DBTest 2018)
-
 ### Community 159 - "ECM-Sketch"
 Cohesion: 0.67
 Nodes (3): Datar et al. 2002 (Exponential Histogram), Papapetrou et al. 2015 (ECM-Sketch), ECM-Sketch (sliding-window summary)
 
 ## Knowledge Gaps
-- **401 isolated node(s):** `rerun_pivot.sh script`, `FLINK_HOME`, `SPARK_HOME`, `PATH`, `Shared (ingest + process)` (+396 more)
+- **385 isolated node(s):** `SPARK_HOME`, `PATH`, `rerun_pivot.sh script`, `FLINK_HOME`, `SPARK_HOME` (+380 more)
   These have ≤1 connection - possible missing edges or undocumented components.
 - **26 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -842,13 +802,13 @@ Nodes (3): Datar et al. 2002 (Exponential Histogram), Papapetrou et al. 2015 (EC
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `PyFlink DataStream Engine` connect `Idea6 Top-K Routes Doc` to `Flink AnomalyJob (Java)`?**
-  _High betweenness centrality (0.232) - this node is a cross-community bridge._
-- **Why does `Angle 4 - Engine Cost/Throughput/Ergonomics` connect `Idea6 Top-K Routes Doc` to `Cost Analysis Plan`, `Kafka/Spark Benchmark Plan`, `Native-JVM Flink DataStream Engine`, `4 Angles Design Doc`?**
-  _High betweenness centrality (0.141) - this node is a cross-community bridge._
-- **Why does `make_detector()` connect `Anomaly Drift Analysis` to `Anomaly Time-Series Metrics`, `__init__`, `AdwinDetector`, `EwmaZ`, `HoltWinters`, `QuantileDetector`, `WelfordZ`, `anomaly_correctness`, `run`, `HSTDetector`, `Loda`, `PageHinkley`?**
-  _High betweenness centrality (0.082) - this node is a cross-community bridge._
-- **What connects `Read back a platform sink table and print a row count (and optionally the latest`, `B1: validate the online detectors on the Numenta Anomaly Benchmark (NAB).  NAB (`, `Prequential run with causal per-series scaling. Returns (pred[], score[]).` to the rest of the system?**
-  _644 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _High betweenness centrality (0.215) - this node is a cross-community bridge._
+- **Why does `Angle 4 - Engine Cost/Throughput/Ergonomics` connect `Idea6 Top-K Routes Doc` to `Kafka/Spark Benchmark Plan`, `Cost Analysis Plan`, `4 Angles Design Doc`?**
+  _High betweenness centrality (0.124) - this node is a cross-community bridge._
+- **Why does `make_detector()` connect `Anomaly Drift Analysis` to `Anomaly Time-Series Metrics`, `__init__`, `AdwinDetector`, `EwmaZ`, `HoltWinters`, `QuantileDetector`, `WelfordZ`, `anomaly_correctness`, `stream_load`, `HSTDetector`, `Loda`, `PageHinkley`?**
+  _High betweenness centrality (0.103) - this node is a cross-community bridge._
+- **What connects `Classify vehicles by rows/active-day cadence over June (bbox), then pick WHOLE`, `Q1-Q3 for the aggregated cells table; hour_interval is the dialect's 1-hour lite`, `Q1-Q3 for the RAW telemetry table (vehicle, event_t epoch-s, speed, x, y). event` to the rest of the system?**
+  _629 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Platform Smoke Tests` be split into smaller, more focused modules?**
   _Cohesion score 0.09175377468060394 - nodes in this community are weakly interconnected._
 - **Should `Anomaly Time-Series Metrics` be split into smaller, more focused modules?**

@@ -35,11 +35,10 @@ at send time for freshness measurement.
 
 The primary benchmark workload is the \textbf{medium slice} (50 vehicles, 16--22 June 2025,
 1{,}095{,}348 events; 879{,}441 rows after the HCMC bounding-box filter), replayed from
-pre-exported partitioned CSV files for deterministic replay. A \textbf{large slice} (189
-vehicles over a month, 3{,}867{,}642 rows) backs the schema-evolution axis, and a
-size$\,\times\,$cadence 2$\times$2 of whole-vehicle band slices (dense and sparse
-compositions at 1 and 10\,M rows) stresses the storage and query axes across both table
-size and data composition.
+pre-exported partitioned CSV files for deterministic replay. The three identical-dataset
+axes (storage footprint, query latency, and schema evolution) are additionally stressed
+across a size$\,\times\,$cadence 2$\times$2 of whole-vehicle band slices (dense and sparse
+compositions at 1 and 10\,M rows), which isolates table size from data composition.
 
 \section{Cluster}
 \label{sec:cluster}

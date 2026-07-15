@@ -790,8 +790,8 @@
     "semantic_hash": "b98537920f07da3a42019576702ad225"
   },
   "thesis_report/thesis.pdf": {
-    "mtime": 1784110999.6176863,
-    "ast_hash": "73ef453d6ff684d9d7c623b2f3575352",
+    "mtime": 1784113009.8199484,
+    "ast_hash": "97dead9d63f125bc1056d922ef6fbf35",
     "semantic_hash": ""
   },
   "archive/sketches_demo.png": {
@@ -1270,8 +1270,8 @@
     "semantic_hash": ""
   },
   "bench/viz_platform.py": {
-    "mtime": 1784110871.2940526,
-    "ast_hash": "ffda33a142858b69fc9716079bc21aaa",
+    "mtime": 1784112874.098426,
+    "ast_hash": "8e073acece7ec17090a1eb6c6d3c5cc4",
     "semantic_hash": ""
   },
   "cluster/install_gravitino.sh": {
@@ -3210,8 +3210,8 @@
     "semantic_hash": ""
   },
   "bench/run_raw_fp_2x2.sh": {
-    "mtime": 1784110404.732804,
-    "ast_hash": "f66b74ed80d3ec5ba2538b17a7425fb0",
+    "mtime": 1784111933.75267,
+    "ast_hash": "3276ed3d9164b4830dfcd0889b0f886e",
     "semantic_hash": ""
   },
   "bench/run_raw_fp_lz4.sh": {
@@ -3335,8 +3335,8 @@
     "semantic_hash": ""
   },
   "thesis_report/graphics/Platform/eval_platform_schema.pdf": {
-    "mtime": 1783868663.649342,
-    "ast_hash": "e24d92fd5489526f9f5bd63c06df2893",
+    "mtime": 1784112896.9618833,
+    "ast_hash": "500a398bf2d67d0dceea45334bedbffc",
     "semantic_hash": ""
   },
   "thesis_report/graphics/Platform/eval_platform_throughput.pdf": {
@@ -3430,8 +3430,8 @@
     "semantic_hash": ""
   },
   "thesis_report/graphics/Platform/eval_platform_schema.png": {
-    "mtime": 1783254858.3357785,
-    "ast_hash": "3d005b560618cce89410ec3884559873",
+    "mtime": 1784112897.2388833,
+    "ast_hash": "d0677fba6a569db00965b41a7457d4c0",
     "semantic_hash": ""
   },
   "thesis_report/graphics/Platform/eval_platform_throughput.png": {
