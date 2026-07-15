@@ -31,7 +31,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from stackie.common import DORIS_FE, DORIS_HTTP_PORT, DORIS_USER, DORIS_PASS
+from stackie.common import (DORIS_FE, DORIS_HTTP_PORT, DORIS_MYSQL_PORT,
+                            DORIS_USER, DORIS_PASS)
 
 H3_RES = 8
 
@@ -128,6 +129,87 @@ def stage_subset(spark, src_path, out_path, rows_target):
           f"({len(picked)} vehicles, target {rows_target})", flush=True)
 
 
+# ── stage raw_band: composition-controlled raw slice (dense/sparse) -> Parquet ──
+
+# cadence bands by per-vehicle rows/active-day over June (bbox): dense reporters sample
+# ~<=12s (idle-heavy, high value repetition -> compressible), sparse ~>=18s. The gap
+# between the thresholds drops the ambiguous middle band so the two compositions are clean.
+_DENSE_MIN_RPD, _SPARSE_MAX_RPD = 4500, 3200
+_BAND_START, _BAND_END = "2025-06-01", "2025-06-30"
+_BAND_BBOX = "x BETWEEN 106.30 AND 107.05 AND y BETWEEN 10.35 AND 11.20"
+
+
+def _pick_band_vehicles(band, rows_target):
+    """Classify vehicles by rows/active-day cadence over June (bbox), then pick WHOLE
+    vehicles in the requested band in deterministic md5(id) order until cumulative rows
+    >= rows_target. Whole vehicles keep each vehicle's native sampling density -- the
+    composition property the size-vs-composition 2x2 isolates (random row-sampling would
+    flatten it). Returns (picked_ids, approx_rows)."""
+    import hashlib
+    import pymysql
+    db = pymysql.connect(host=DORIS_FE, port=DORIS_MYSQL_PORT, user=DORIS_USER,
+                         password=DORIS_PASS, database="stackie")
+    with db.cursor() as c:
+        c.execute("SELECT vehicle, count(*) rws, "
+                  "count(*)/count(DISTINCT event_date) rpd FROM gps_raw "
+                  "WHERE event_date BETWEEN %s AND %s AND " + _BAND_BBOX +
+                  " GROUP BY vehicle", (_BAND_START, _BAND_END))
+        veh = c.fetchall()
+    if band == "dense":
+        cand = [(v, int(r)) for (v, r, rpd) in veh if float(rpd) >= _DENSE_MIN_RPD]
+    elif band == "sparse":
+        cand = [(v, int(r)) for (v, r, rpd) in veh if float(rpd) <= _SPARSE_MAX_RPD]
+    else:
+        raise ValueError(f"band must be dense|sparse, got {band!r}")
+    cand.sort(key=lambda t: hashlib.md5(t[0].encode()).hexdigest())
+    picked, total = [], 0
+    for v, r in cand:
+        if total >= rows_target:
+            break
+        picked.append(v); total += r
+    print(f"[band] {band}: {len(cand)} candidate veh, picked {len(picked)} "
+          f"(~{total} rows, target {rows_target})", flush=True)
+    return picked, total
+
+
+def stage_raw_band(spark, band, rows_target, out_path):
+    # Build a composition-controlled raw slice and write the canonical 5-col raw parquet
+    # (vehicle,event_t,speed,x,y), same shape as stage_agg's window_s<0 output. Doris does
+    # the filter/projection in its own MPP scan (fast, indexed) into a tmp table, then Spark
+    # connector-reads ONLY that small table -> parquet. (Reading gps_raw directly through the
+    # connector over-reads the whole June partition -- the predicate does not prune -- so we
+    # let Doris filter first.)
+    import pymysql
+    picked, _approx = _pick_band_vehicles(band, rows_target)
+    inlist = ",".join("'%s'" % v.replace("'", "''") for v in picked)
+    tmp = f"tmp_rawband_{band}_{rows_target}"
+    dbu = pymysql.connect(host=DORIS_FE, port=DORIS_MYSQL_PORT, user=DORIS_USER,
+                          password=DORIS_PASS, database="ufms")
+    with dbu.cursor() as c:
+        c.execute(f"DROP TABLE IF EXISTS ufms.{tmp}")
+        c.execute(
+            f"CREATE TABLE ufms.{tmp} PROPERTIES('replication_num'='1') AS "
+            f"SELECT vehicle, cast(datetime AS bigint) event_t, "
+            f"cast(speed AS double) speed, cast(x AS double) x, cast(y AS double) y "
+            f"FROM stackie.gps_raw WHERE vehicle IN ({inlist}) "
+            f"AND event_date BETWEEN '{_BAND_START}' AND '{_BAND_END}' AND {_BAND_BBOX}")
+        c.execute(f"SELECT count(*) FROM ufms.{tmp}")
+        n_tmp = c.fetchone()[0]
+    print(f"[band] {band} CTAS ufms.{tmp}: {n_tmp} rows", flush=True)
+    try:
+        df = (spark.read.format("doris")
+              .option("doris.table.identifier", f"ufms.{tmp}")
+              .option("doris.fenodes", f"{DORIS_FE}:{DORIS_HTTP_PORT}")
+              .option("user", DORIS_USER).option("password", DORIS_PASS)
+              .load())
+        df.write.mode("overwrite").parquet(out_path)
+        n = spark.read.parquet(out_path).count()
+        print(f"[band] {band} wrote {n} rows -> {out_path}", flush=True)
+    finally:
+        with dbu.cursor() as c:
+            c.execute(f"DROP TABLE IF EXISTS ufms.{tmp}")
+
+
 # ── stage iceberg: canonical Parquet -> fresh Iceberg table (codec) ─────────────
 
 _ICE_PROPS = ("'write.metadata.delete-after-commit.enabled'='true',"
@@ -221,7 +303,10 @@ def stage_doris(spark, agg_path, table, add_emit_t=False):
 
 def main():
     ap = argparse.ArgumentParser(description="build a shared identical dataset for static axes")
-    ap.add_argument("--stage", required=True, choices=["agg", "iceberg", "doris", "subset"])
+    ap.add_argument("--stage", required=True,
+                    choices=["agg", "iceberg", "doris", "subset", "raw_band"])
+    ap.add_argument("--band", choices=["dense", "sparse"],
+                    help="raw_band stage: cadence band to sample whole vehicles from")
     ap.add_argument("--slice", default="medium")
     ap.add_argument("--agg-path", default="/tmp/shared_agg")
     ap.add_argument("--out-path", default="",
@@ -245,6 +330,8 @@ def main():
         stage_agg(spark, args.slice, args.agg_path, args.window_s)
     elif args.stage == "subset":
         stage_subset(spark, args.agg_path, args.out_path, args.rows_target)
+    elif args.stage == "raw_band":
+        stage_raw_band(spark, args.band, args.rows_target, args.out_path or args.agg_path)
     elif args.stage == "iceberg":
         stage_iceberg(spark, args.agg_path, args.table, args.codec, args.add_emit_t)
     else:

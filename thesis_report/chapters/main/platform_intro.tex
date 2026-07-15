@@ -36,8 +36,10 @@ at send time for freshness measurement.
 The primary benchmark workload is the \textbf{medium slice} (50 vehicles, 16--22 June 2025,
 1{,}095{,}348 events; 879{,}441 rows after the HCMC bounding-box filter), replayed from
 pre-exported partitioned CSV files for deterministic replay. A \textbf{large slice} (189
-vehicles over a month, 3{,}867{,}642 rows) stresses the storage axes at $4.4\times$ the
-size.
+vehicles over a month, 3{,}867{,}642 rows) backs the schema-evolution axis, and a
+size$\,\times\,$cadence 2$\times$2 of whole-vehicle band slices (dense and sparse
+compositions at 1 and 10\,M rows) stresses the storage and query axes across both table
+size and data composition.
 
 \section{Cluster}
 \label{sec:cluster}
@@ -91,8 +93,7 @@ can query the same files in place. The result is an open, engine-agnostic storag
 cheap object storage and schema/partition evolution, at the cost of higher query latency and
 the operational surface of managing object storage, table metadata, and compaction. Iceberg
 stands in for the open table formats; Delta Lake and Apache Hudi were brought up but proved
-fragile to commit reliably against the RustFS endpoint, so a one-format lakehouse leg keeps
-the comparison clean (\Cref{ch:conclusion}).
+fragile to commit reliably against the RustFS endpoint (\Cref{ch:conclusion}).
 
 \Cref{tab:arch-tradeoffs} summarises the qualitative differences that the benchmark makes
 concrete.

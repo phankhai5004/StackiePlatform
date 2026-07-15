@@ -7,7 +7,8 @@ data, same node:
 
   Q1  latest-window point lookup  -- SELECT * WHERE window_end = MAX(window_end)
   Q2  range scan                  -- last 1h of windows, filtered + ordered
-  Q3  heavy aggregate             -- busiest cells (GROUP BY cell ORDER BY SUM(cnt))
+  Q3  heavy aggregate             -- aggregated: busiest cells (GROUP BY cell ORDER BY
+                                     SUM(cnt)); raw: windowed per-vehicle harsh-accel (LAG)
 
 Each query runs --warmup untimed passes then --reps timed passes (monotonic clock,
 result fully materialised). One invocation is one --mode; run the harness with the
@@ -78,9 +79,13 @@ def raw_queries(table: str, part_pred: str = "", cutoff: int = 0):
         # Q2 range scan: last hour of events, ordered.
         "Q2": f"SELECT vehicle, event_t, speed FROM {table} "
               f"WHERE {ev_pred}{part_pred} ORDER BY event_t",
-        # Q3 heavy aggregate: per-vehicle activity (join-free decision support).
-        "Q3": f"SELECT vehicle, AVG(speed) AS avg_sp, COUNT(*) AS n FROM {table} "
-              f"GROUP BY vehicle ORDER BY n DESC LIMIT 100",
+        # Q3 heavy aggregate (windowed): per-vehicle harsh-acceleration count. LAG over
+        # each vehicle's ordered track (full partition + sort, not a hash aggregate), then
+        # count consecutive-sample speed jumps -- a genuine analytic-window decision query.
+        "Q3": f"SELECT vehicle, COUNT(*) AS n_harsh FROM ("
+              f"SELECT vehicle, speed - LAG(speed) OVER "
+              f"(PARTITION BY vehicle ORDER BY event_t) AS dv FROM {table}"
+              f") w WHERE dv > 20 GROUP BY vehicle ORDER BY n_harsh DESC LIMIT 100",
     }
 
 
@@ -91,6 +96,11 @@ def doris_backend(table: str, raw: bool = False, cutoff: int = 0):
     conn = pymysql.connect(host=DORIS_FE, port=DORIS_MYSQL_PORT, user=DORIS_USER,
                            password=DORIS_PASS, database=DORIS_DB, connect_timeout=8,
                            read_timeout=600)
+    # cold measurement: Doris's SQL result cache would serve repeated identical queries
+    # from cache (reps 2..N ~ms), which is unfair against Spark/Iceberg (no such cache)
+    # and hides the true compute cost of a heavy query. Turn it off so every rep recomputes.
+    with conn.cursor() as _c:
+        _c.execute("SET enable_sql_cache = false")
 
     def run(sql):
         with conn.cursor() as c:

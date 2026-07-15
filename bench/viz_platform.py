@@ -297,17 +297,18 @@ def fig_schema(df):
     _save(fig, "eval_platform_schema")
 
 
-# ── scale + composition validity: raw static axes across datasets ────────────────
-# The three raw datasets: dense = medium slice (10s cadence, idle-heavy), comp =
-# whole-vehicle subset of the large slice at the SAME size (the composition control),
-# scale = the full large slice at 4.4x the rows. Together they separate size from
-# composition: footprint follows composition (doris swings, parquet stable), query
-# follows neither (gap structural). Footprint numbers come from the LZ4 pass
-# (rawlz4*_fp_*: both stores at an explicitly fixed lz4 codec -- the study's footprint
-# comparisons are lz4-only); the query panel keeps the rawstatic/rawscale query runs.
-SCALE_SETS = [("rawlz4dense", "rawstatic", "dense\n879 K"),
-              ("rawlz4comp", None, "sparse\n897 K"),
-              ("rawlz4scale", "rawscale", "sparse\n3.9 M")]
+# ── scale + composition validity: raw static axes across a size x composition 2x2 ─
+# Four whole-vehicle band slices -- {dense,sparse} composition x {1M,10M} rows, built by
+# build_shared_dataset.py --stage raw_band. Fully crossed, so composition at a fixed size
+# (dense-1M vs sparse-1M; dense-10M vs sparse-10M) and size at a fixed composition
+# (dense-1M vs dense-10M; sparse-1M vs sparse-10M) each read independently. Footprint
+# follows composition (doris swings with value repetition, parquet stable); query follows
+# neither (gap structural). Both from the lz4 pass: footprint rawlz4*_fp_*, query
+# rawlz4*_query_* (run_raw_fp_2x2.sh).
+SCALE_SETS = [("rawlz4dense1m",   "rawlz4dense1m",   "dense\n1M"),
+              ("rawlz4sparse1m",  "rawlz4sparse1m",  "sparse\n1M"),
+              ("rawlz4dense10m",  "rawlz4dense10m",  "dense\n10M"),
+              ("rawlz4sparse10m", "rawlz4sparse10m", "sparse\n10M")]
 
 
 def fig_scale(df):
@@ -351,18 +352,24 @@ def fig_scale(df):
     ax1.set_ylabel("On-disk bytes/row (lz4)")
     ax1.set_title("Footprint per raw dataset (lz4)")
     ax1.grid(alpha=0.3, axis="y"); ax1.legend(fontsize=8)
-    # right: query latency vs size (log-log); qms was collected from the query
-    # prefixes (rawstatic/rawscale) but is stored under the footprint set keys
+    # right: query latency vs size (log-log), aggregated over composition per (sink,size)
+    # -- the message is "gap robust to size", and composition barely moves query latency.
+    SIZE_GROUPS = [("rawlz4dense1m", "rawlz4sparse1m"),
+                   ("rawlz4dense10m", "rawlz4sparse10m")]
     for sink in ("doris", "iceberg"):
-        xs = [int(pts[p]["rows"].get(sink, 0)) for p in ("rawlz4dense", "rawlz4scale")]
-        if 0 in xs:
-            continue
-        qms = [pts[p]["qms"].get(sink, np.nan) for p in ("rawlz4dense", "rawlz4scale")]
-        ax2.plot(xs, qms, "o-", color=SINK_COLORS[sink], label=LABEL[sink])
+        xs, qms = [], []
+        for prefs in SIZE_GROUPS:
+            rws = [int(pts[p]["rows"].get(sink, 0)) for p in prefs]
+            qs = [pts[p]["qms"].get(sink, np.nan) for p in prefs]
+            if 0 in rws or any(q != q for q in qs):
+                continue
+            xs.append(float(np.mean(rws))); qms.append(float(np.mean(qs)))
+        if len(xs) >= 2:
+            ax2.plot(xs, qms, "o-", color=SINK_COLORS[sink], label=LABEL[sink])
     ax2.set_xscale("log"); ax2.set_yscale("log")
     ax2.set_xlabel("Raw table size (rows)")
     ax2.set_ylabel("Cold query latency (ms, mean Q1-Q3)")
-    ax2.set_title("Query latency: gap robust to size")
+    ax2.set_title("Query latency vs table size")
     ax2.grid(alpha=0.3, which="both"); ax2.legend(fontsize=8)
     _save(fig, "eval_platform_scale")
 
