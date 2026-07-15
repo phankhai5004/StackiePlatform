@@ -226,6 +226,33 @@ from the production stream (\Cref{fig:eval:plat-scale}). Crossing the two factor
 size (at fixed composition) and composition (at fixed size) each be read independently,
 and the $\sim$9$\times$ size step tests scale directly.
 
+The bands are defined by per-vehicle reporting rate over June within the HCMC bounding box:
+a \emph{dense} vehicle emits $\geq$4{,}500 rows per active day ($\sim$10\,s cadence), a
+\emph{sparse} one $\leq$3{,}200 ($\sim$30\,s), with the ambiguous middle band dropped so
+the two compositions stay clean. Whole vehicles are drawn in a deterministic
+\texttt{md5(id)} order until the target row count is met, so each vehicle's native sampling
+density is preserved (\texttt{bench/build\_shared\_dataset.py}, stage \texttt{raw\_band});
+random row-sampling would flatten the very property under test. \Cref{tab:scale-datasets}
+lists the resulting four datasets.
+
+\begin{table}[ht]
+\centering
+\caption{The four raw datasets of the size$\,\times\,$cadence 2$\times$2: whole-vehicle band
+slices of the June production stream (HCMC bounding box, 5 columns
+\texttt{vehicle,\,event\_t,\,speed,\,x,\,y}). The same rows load into both stores.}
+\label{tab:scale-datasets}
+\begin{tabular}{lrrr}
+\toprule
+Dataset & Rows & Vehicles & Median per-vehicle gap \\
+\midrule
+dense-1M   & 1{,}117{,}146  & 9   & 10\,s \\
+sparse-1M  & 1{,}008{,}812  & 31  & 30\,s \\
+dense-10M  & 10{,}045{,}107 & 72  & 10\,s \\
+sparse-10M & 10{,}006{,}063 & 292 & 30\,s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 The footprint winner is invariant across the whole grid: Doris is the denser store in all
 four cells, 9.4--11.3 versus 16.7--20.5\,B/row (1.6--1.8$\times$). Table size barely moves
 either store's density (Doris 11.3$\to$10.7 on dense and 9.6$\to$9.4 on sparse across the
