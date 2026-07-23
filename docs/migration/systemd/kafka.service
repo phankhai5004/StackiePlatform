@@ -1,0 +1,20 @@
+# Kafka 4.1.2 KRaft (combined broker+controller). Copy to /etc/systemd/system/
+# on every node. Captured verbatim from the live cluster.
+[Unit]
+Description=Apache Kafka (KRaft Combined)
+After=network.target
+
+[Service]
+Type=simple
+User=stackie
+Group=stackie
+Environment=JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+Environment=KAFKA_HEAP_OPTS=-Xmx1g -Xms1g
+ExecStart=/opt/kafka/bin/kafka-server-start.sh /opt/kafka/config/server_combined.properties
+ExecStop=/opt/kafka/bin/kafka-server-stop.sh
+Restart=on-failure
+RestartSec=10
+LimitNOFILE=100000
+
+[Install]
+WantedBy=multi-user.target

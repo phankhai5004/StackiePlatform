@@ -1,0 +1,24 @@
+# Doris 4.0.x Backend. Copy to /etc/systemd/system/ on stackie2 and stackie3.
+# NET-NEW unit: the live cluster never had a BE unit even though bringup.sh calls
+# `systemctl start doris-be`. Modeled on doris-fe.service (BE binaries + pidfile).
+# Requires swap OFF and vm.max_map_count>=2000000 on the node (see 00-prerequisites.md).
+[Unit]
+Description=Apache Doris Backend
+After=network.target
+
+[Service]
+Type=forking
+Environment=DORIS_HOME=/opt/doris
+Environment=JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+User=stackie
+Group=stackie
+PIDFile=/opt/doris/be/bin/be.pid
+ExecStart=/opt/doris/be/bin/start_be.sh --daemon
+ExecStop=/opt/doris/be/bin/stop_be.sh
+Restart=on-failure
+RestartSec=10
+LimitNOFILE=655350
+LimitMEMLOCK=infinity
+
+[Install]
+WantedBy=multi-user.target

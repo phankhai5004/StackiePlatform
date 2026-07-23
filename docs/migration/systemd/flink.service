@@ -1,0 +1,22 @@
+# Flink 1.20.1 standalone session cluster. OPTIONAL - the live cluster starts Flink
+# via bin/start-cluster.sh (driven by bringup.sh), NOT a systemd unit. Use this only
+# if you want boot-persistence. Install on stackie1 (JobManager host); start-cluster.sh
+# SSHes to the TaskManagers listed in conf/workers. Do not use alongside bringup's
+# script start - pick one.
+[Unit]
+Description=Apache Flink Session Cluster (JM + TMs)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=stackie
+Group=stackie
+Environment=JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+Environment=FLINK_HOME=/opt/flink
+ExecStart=/opt/flink/bin/start-cluster.sh
+ExecStop=/opt/flink/bin/stop-cluster.sh
+
+[Install]
+WantedBy=multi-user.target
