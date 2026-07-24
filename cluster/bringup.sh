@@ -23,7 +23,6 @@ source cluster/cluster.env
 ACTION="${1:-status}"
 PROFILE="${2:-all}"
 S()  { ssh -o BatchMode=yes -o ConnectTimeout=8 "root@$1" "${@:2}"; }              # S <host> <cmd...>  (as root)
-HS() { ssh -o BatchMode=yes -o ConnectTimeout=8 "root@$1" "su - $SVC_USER -c \"${*:2}\""; }  # HS <host> <cmd...>  (as hpcc)
 log() { echo "[bringup] $*"; }
 
 want() {  # want <service> — is this service in the current profile?
@@ -57,8 +56,8 @@ start_profile() {
         log "gravitino iceberg-rest ($COORD_NODE)…"; S "$COORD_NODE" "systemctl start stackie-gravitino" || true
     fi
 
-    log "spark (master+workers from $COORD_NODE)…"
-    HS "$COORD_NODE" "$SPARK_HOME/sbin/start-master.sh && $SPARK_HOME/sbin/start-workers.sh" || true
+    log "spark master ($COORD_NODE)…"; S "$COORD_NODE" "systemctl start stackie-spark-master" || true
+    log "spark workers ($SPARK_WORKER_NODES)…"; for h in $SPARK_WORKER_NODES; do S "$h" "systemctl start stackie-spark-worker" || true; done
 
     if want grafana; then
         log "grafana ($COORD_NODE)…"; S "$COORD_NODE" "systemctl start grafana-server" || true
@@ -69,7 +68,8 @@ start_profile() {
 stop_all() {
     log "grafana…"; S "$COORD_NODE" "systemctl stop grafana-server" || true
     log "gravitino…"; S "$COORD_NODE" "systemctl stop stackie-gravitino" || true
-    log "spark…"; HS "$COORD_NODE" "$SPARK_HOME/sbin/stop-workers.sh && $SPARK_HOME/sbin/stop-master.sh" || true
+    log "spark workers…"; for h in $SPARK_WORKER_NODES; do S "$h" "systemctl stop stackie-spark-worker" || true; done
+    log "spark master…"; S "$COORD_NODE" "systemctl stop stackie-spark-master" || true
     log "doris BE…"; for h in $BE_NODES; do S "$h" "systemctl stop doris-be" || true; done
     log "doris FE…"; S "$COORD_NODE" "systemctl stop doris-fe" || true
     log "kafka…"; for h in $KAFKA_NODES; do S "$h" "systemctl stop kafka" || true; done
@@ -77,14 +77,13 @@ stop_all() {
 }
 
 status_all() {
-    # systemd-managed: ask systemd directly. spark: jps main-class match (as hpcc).
-    # doris_be is C++ → pidof, not jps.
+    # All our services are systemd-managed now — ask systemd directly per node.
     for h in $NODES; do
         echo "── $h ──"
-        S "$h" 'for u in kafka doris-fe doris-be grafana-server chrony; do
-                   a=$(systemctl is-active "$u" 2>/dev/null); printf "  %-34s %s\n" "$u" "${a:-unknown}"; done'
-        HS "$h" 'for c in deploy.master.Master deploy.worker.Worker; do
-                   n=$(jps -l 2>/dev/null | grep -c "$c"); printf "  %-34s %s\n" "$c" "$([ "$n" -gt 0 ] && echo up || echo .)"; done'
+        S "$h" 'for u in kafka doris-fe doris-be stackie-spark-master stackie-spark-worker stackie-gravitino grafana-server; do
+                   a=$(systemctl is-active "$u" 2>/dev/null); [ "$a" = unknown ] && continue
+                   [ "$a" = inactive ] && [ ! -e "/etc/systemd/system/$u.service" ] && continue
+                   printf "  %-26s %s\n" "$u" "${a:-?}"; done'
     done
     echo "── gravitino ──"
     code=$(S "$COORD_NODE" "curl -s -o /dev/null -w '%{http_code}' http://localhost:9181/iceberg/v1/config" 2>/dev/null || echo 000)
