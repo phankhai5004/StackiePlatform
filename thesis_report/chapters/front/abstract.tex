@@ -4,39 +4,36 @@ A streaming data platform must ingest a high-velocity event stream, process it, 
 the result to downstream analytics. The storage and serving stage admits two dominant
 designs: a \emph{two-tier} architecture, in which the streaming engine writes into a
 tightly coupled real-time OLAP warehouse, and a \emph{lakehouse}, in which the engine
-writes into an open table format on object storage that any engine can query in place. This
-report benchmarks the two architectures head to head under streaming ingest, using Apache
-Doris as the two-tier warehouse and Apache Iceberg over Apache Parquet on RustFS object
-storage, catalogued by Apache Gravitino, as the lakehouse.
+writes into an open table format on object storage that any engine can query in place.
+This thesis benchmarks the storage stage head to head on a real production workload, 1.002
+billion GPS events from 3{,}077 Ho Chi Minh City buses collected over January--June 2025 by
+the UFMS telematics system and replayed through Apache Kafka, comparing Apache Doris as the
+two-tier warehouse against Apache Iceberg over Apache Parquet on RustFS object storage,
+catalogued by Apache Gravitino, as the lakehouse. The streaming engine is held fixed (Spark
+Structured Streaming feeds both stores through native connectors), so the comparison
+isolates the storage layer rather than ranking engines.
 
-The workload is a real production dataset of 1.002 billion GPS events from 3{,}077 Ho Chi
-Minh City buses collected over January--June 2025 by the UFMS telematics system, replayed
-through Apache Kafka with a reproducible 50-vehicle, 7-day slice (1{,}095{,}348 events). The
-same stream is written to both stores by symmetric PySpark jobs through native connectors
-into tables with matched physical layouts (day partitioning and an identical
-vehicle-and-time sort order on both stores), so the two legs differ only in the sink, and
-each store is measured on both a windowed
-aggregated serving table and a raw event pass-through across seven axes: ingest throughput,
-end-to-end freshness, query latency cold and under concurrent write, storage footprint at a
-fixed codec, fault recovery, online schema evolution, and 90-minute longevity under
-sustained ingest.
+The storage head-to-head writes the same Kafka stream into both stores through native
+connectors, into tables with matched physical layouts (day partitioning and an identical
+vehicle-and-time sort order on both stores), across a size$\,\times\,$cadence grid of
+whole-vehicle slices from 1 to 10 million rows. On this raw master data the warehouse
+wins every axis measured except ingest rate, where the two stores tie: it is fresher at
+the median, serves the query suite 7--41$\times$ faster, applies online schema change one
+to two orders of magnitude quicker, and is 1.6--1.8$\times$ denser at a fixed codec. Each
+axis is traced to its mechanism: per-batch synchronous visibility versus Iceberg's
+snapshot commit chain, resident MPP serving daemons versus per-query Spark planning over
+object storage, key-sorted run-collapsing storage versus Parquet over fragmented
+streaming-committed files, and built-in compaction versus scheduled maintenance. Over 90
+minutes of sustained ingest the lakehouse accrues file and snapshot debt linearly without
+freshness degradation, but the standard maintenance pass on that debt itself aborted on
+object-store timeouts, making its real cost at this timescale operational.
 
-The central finding is that the choice between the architectures is a property of the data
-shape, not a blanket ranking. The two stores tie on ingest rate. The warehouse wins every
-latency axis, robustly across a $\sim$9$\times$ table-size step: fresher at the median, queries
-45--480$\times$ faster (the low end being the one query where day-partition pruning helps
-the lakehouse most), and online schema change an order of magnitude quicker. At a fixed
-lz4 codec the warehouse is also the denser store for the raw master data (9.5 versus
-17.7\,B/row on the idle-heavy medium slice, and 1.6--1.8$\times$ across a
-size$\,\times\,$cadence 2$\times$2 from 1 to 10\,M rows),
-while the lakehouse's density win is confined to the small aggregated serving table (60.5
-versus 112.6\,B/row); the data's composition, not its size, sets the raw-density margin.
-Over sustained ingest the lakehouse accrues file and snapshot debt linearly, but with no
-freshness or metadata degradation within a 90-minute horizon and a bounded nine-minute
-maintenance repayment, so its cost at this timescale is scheduled maintenance compute rather
-than measured degradation. The lakehouse's architectural advantages, open storage readable
-in place by any engine, remain real but are not performance advantages on this cluster and
-workload. All benchmark artifacts (producer, sink jobs, harness, and figure generators) are
-released open-source.
+A complementary TPC-DS (SF=100) study of the serving layer confirms the pattern at
+decision-support scale, the warehouse $\sim$39$\times$ faster than the Iceberg/Spark
+lakehouse path and $\sim$16$\times$ faster than a columnar MPP alternative, while the
+lakehouse retains its architectural advantages: open storage, readable in place by any
+engine, on cheap object storage. The two architectures are therefore best deployed as
+complements, and all benchmark artifacts (producer, sink jobs, harness, and figure
+generators) are released open-source.
 
 \end{preface}

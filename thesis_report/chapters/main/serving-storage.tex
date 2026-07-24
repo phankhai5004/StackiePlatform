@@ -3,7 +3,7 @@
 
 \label{sec:olap-bench}
 
-The preceding sections evaluate the streaming hot path. This section reports a
+The preceding chapters evaluate the streaming hot path. This chapter reports a
 \emph{separate, complementary} study of the analytical serving layer: the
 columnar store that a deployment would query for historical and ad-hoc
 analytics over the same telemetry. Because the 3-node 15\,GiB streaming cluster
@@ -65,7 +65,11 @@ full 118-query suite in $\sim$156\,s (median per-query $0.33$\,s) against
 $\sim$2.4\,ks for ClickHouse and $\sim$6.1\,ks for Spark. The gap reflects
 architecture: Doris and ClickHouse are purpose-built vectorised MPP engines with
 local columnar storage and rich indexing, whereas Spark pays repeated
-query-planning, JVM, and object-store I/O overhead per query.
+query-planning, JVM, and object-store I/O overhead per query. This is the same
+fixed per-query pipeline, session, planning, and metadata round trips before the
+first data byte, that flattens the lakehouse's latency in the streaming
+head-to-head (\Cref{sec:iceberg-internals}); TPC-DS merely multiplies it by 118
+queries.
 
 \begin{figure}[ht]
 \centering

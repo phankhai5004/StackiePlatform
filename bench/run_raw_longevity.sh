@@ -14,6 +14,7 @@ PY="$(pwd)/.venv/bin/python"
 DURATION="${DURATION:-5400}"
 INTERVAL="${INTERVAL:-60}"
 RATE="${RATE:-10000}"
+SLICE="${SLICE:-medium}"   # feed dir data/<SLICE> (grid-only study uses a grid dataset)
 LOG="results/platform/_raw_longevity.log"
 OUT="results/platform"; COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 PB() { echo "[rawlong] $(date '+%T') $*" | tee -a "$LOG"; }
@@ -41,12 +42,12 @@ start_lambda() {
 }
 producer_loop_start() {  # $1=log
     nohup bash -c "while true; do PRODUCER_REALTIME=1 '$PY' engines/producer/producer.py \
---csv-dir data/medium --rate-rps $RATE; done" > "$1" 2>&1 &
+--csv-dir 'data/${SLICE}' --rate-rps $RATE; done" > "$1" 2>&1 &
     echo $! > "$OUT/_long_producer.pid"
 }
 producer_stop() {
     [ -f "$OUT/_long_producer.pid" ] && kill "$(cat "$OUT/_long_producer.pid")" 2>/dev/null || true
-    pkill -f "[e]ngines/producer/producer.py --csv-dir data/medium" 2>/dev/null || true
+    pkill -f "[e]ngines/producer/producer.py --csv-dir data/${SLICE}" 2>/dev/null || true
     rm -f "$OUT/_long_producer.pid"
 }
 

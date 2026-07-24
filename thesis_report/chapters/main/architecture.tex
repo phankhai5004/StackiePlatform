@@ -15,12 +15,11 @@ raw GPS data to a queryable serving store.
   pre-exported to twelve partitioned CSV files. \textbf{(2)~Transport}: the
   producer streams JSON keyed by vehicle into the Kafka topic
   \texttt{ufms.telemetry} (12 partitions, RF=3, zstd). \textbf{(3)~Processing}:
-  two streaming engines (Spark Structured Streaming and a single-process Python
-  baseline) consume the topic and compute
-  per-cell windowed aggregates. \textbf{(4)~Sink}: the aggregates land in the
-  serving store, the two-tier Apache Doris warehouse via Stream Load (or, in the
-  lakehouse variant, an open table format on object storage, \Cref{ch:lakehouse}),
-  and per-run platform metrics are written to \texttt{ufms.bench\_results}.}
+  a Spark Structured Streaming job consumes the topic and writes the events
+  onward. \textbf{(4)~Sink}: the events land in the serving store, the two-tier
+  Apache Doris warehouse via Stream Load or, in the lakehouse variant, an open
+  table format on object storage (\Cref{ch:lakehouse}), and per-run platform
+  metrics are written to \texttt{ufms.platform\_results}.}
   \label{fig:arch-overview}
 \end{figure}
 
@@ -30,12 +29,46 @@ The pipeline has four stages:
         Jan--Jun 2025).
   \item \textbf{Transport}: Apache Kafka topic \texttt{ufms.telemetry}
         (12 partitions, RF=3).
-  \item \textbf{Processing}: three competing engines each computing the same
-        per-cell windowed aggregates.
-  \item \textbf{Sink}: windowed results written to the serving store
-        (Doris two-tier warehouse, or the lakehouse variant), with platform
-        metrics in \texttt{ufms.bench\_results}.
+  \item \textbf{Processing}: a Spark Structured Streaming job that reads the
+        stream and drives the storage write path.
+  \item \textbf{Sink}: events written to the serving store under test
+        (Doris two-tier warehouse, or the lakehouse variant), with per-run
+        metrics in \texttt{ufms.platform\_results}.
 \end{enumerate}
+
+\section{Cluster and Deployment}
+\label{sec:cluster}
+
+All experiments run on a three-node cluster:
+\texttt{stackie1} (master/FE/JM), \texttt{stackie2}, \texttt{stackie3}.
+Each node has 8 vCPU and 15 GiB RAM (Intel Xeon Gold 6148 @ 2.40 GHz),
+interconnected by a 1 Gbps LAN.
+The theoretical network ceiling is $125\,\text{MB/s} = 125{,}000 \times 1\,\text{KB}$
+messages/second. Only the services of the architecture under test run during a
+measurement, since the 15\,GiB nodes cannot host the warehouse, the streaming
+engine, and the lakehouse catalog at once.
+
+\begin{table}[ht]
+\centering
+\caption{Cluster configuration summary (from baseline snapshot 2026-05-30).}
+\label{tab:cluster}
+\begin{tabular}{ll}
+\toprule
+Parameter              & Value \\
+\midrule
+Nodes                  & 3 (stackie1/2/3) \\
+CPUs per node          & 8 vCPU (Intel Xeon Gold 6148 @ 2.40 GHz) \\
+RAM per node           & 15 GiB \\
+Network                & 1 Gbps LAN \\
+Kafka brokers          & 3 (KRaft, no ZooKeeper) \\
+Spark workers          & 3 $\times$ 7 cores = 21 total \\
+Doris FE               & stackie1:9030 / 8030 \\
+Doris BE               & stackie2, stackie3 \\
+Object store           & RustFS (S3-compatible), stackie1:9000 \\
+Catalog                & Gravitino Iceberg REST, stackie1:9181 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Data Source and Slices}
 
@@ -98,56 +131,38 @@ timestamp calculation:
 \]
 sleeping when ahead of schedule.
 
-\section{Streaming Engines}
+\section{Streaming Write Path}
+\label{sec:write-path}
 
-All three engines consume \texttt{ufms.telemetry} from the earliest offset
-with auto.offset.reset=earliest and compute the same per-cell windowed aggregates.
-Each run uses a unique consumer group ID
-\texttt{topk-\{engine\}-\{run\_id\}} for independent offset tracking.
-
-\subsection{Spark Structured Streaming}
-
-The Spark job (\texttt{jobs/spark/topk.py}) uses the \texttt{foreachBatch}
-micro-batch pattern. Each micro-batch is triggered every 10 seconds,
-matching the window slide. A driver-side Python dict maps
-\texttt{(window\_start, window\_end)} tuples to per-window aggregation state.
-An H3 UDF (registered via \texttt{spark.udf.register}) computes cell IDs
-on the executors; the \texttt{foreachBatch} callback runs on the driver,
-updating the in-memory window state.
-
-The driver-side state is appropriate for HCMC's $\approx 5{,}000$ distinct
-cells at resolution 8: the full state fits in driver memory.
-For global cardinality (millions of cells), a distributed
-\texttt{applyInPandasWithState} approach would be required.
-
-\subsection{Python Baseline}
-
-The Python baseline (\texttt{python\_baseline/topk.py}) runs as a single
-process on \texttt{stackie1}. It consumes from Kafka using \texttt{confluent-kafka}
-with a batch size of 500 messages per poll. Window management is explicit: a dict
-of \texttt{(window\_start, window\_end) $\to$ aggregation state} is
-maintained in memory, with completed windows emitted every 10 seconds.
-
-The baseline establishes the maximum throughput achievable without JVM or
-distributed overhead, providing a lower-bound reference for interpreting
-engine comparison results.
+The storage comparison is driven by a single streaming engine, so that the two
+architectures differ only in the sink and not in how events are read or processed.
+A Spark Structured Streaming job consumes \texttt{ufms.telemetry} from the earliest
+offset (\texttt{auto.offset.reset=earliest}) under a per-run consumer group, and its
+\texttt{foreachBatch} callback writes each micro-batch onward through the sink under
+test. The same job binary feeds both stores by switching only the sink connector, so
+the read, parse, and bounding-box-filter stages are shared and any measured
+difference is attributable to the storage layer (\Cref{sec:protocol}).
 
 \section{Sink Design}
 
 \subsection{Two-Tier Stream Load Sink}
 
-In the two-tier architecture, each engine's per-window per-cell aggregate rows are
-written to the Doris sink via HTTP Stream Load in batches of 5{,}000 rows with a
-1-second flush interval (\Cref{sec:doris-sink} benchmarks this path). The target is
-a UNIQUE KEY table keyed on \texttt{(window\_end, engine, run\_id, \ldots)}, so
-re-runs overwrite prior results cleanly via Merge-on-Write. The shared sink helper
-(\texttt{stream\_load} in \texttt{common.py}) re-sends \texttt{Basic} auth on the
-FE$\rightarrow$BE 307 redirect.
+In the two-tier architecture each micro-batch is written to Doris through the native
+\texttt{spark-doris-connector}, which uses HTTP Stream Load under the hood: rows are
+posted in batches with a short flush interval, and each load is a transaction that
+publishes a new tablet version atomically (\Cref{sec:doris-internals}). The shared
+sink helper (\texttt{stream\_load} in \texttt{common.py}) re-sends \texttt{Basic}
+auth on the FE$\rightarrow$BE 307 redirect. The raw benchmark table is a
+\texttt{DUPLICATE KEY} pass-through; an aggregated serving variant instead targets a
+\texttt{UNIQUE KEY} table with Merge-on-Write so re-runs overwrite cleanly.
 
-In the lakehouse variant the same aggregate rows are instead appended to an open
-table format on object storage (\Cref{ch:lakehouse}); the streaming write path for
-that variant is the subject of the proposed benchmark in
-\Cref{sec:future-lakehouse-bench}.
+\subsection{Lakehouse Append Sink}
+
+In the lakehouse variant the same micro-batches are appended to an Apache Iceberg
+table on object storage through the Iceberg Spark runtime (\Cref{ch:lakehouse});
+each batch becomes a snapshot commit (\Cref{sec:iceberg-internals}). The
+streaming-ingest head-to-head between the two sinks is the subject of
+\Cref{ch:platform}.
 
 % ==========================================================================
 \section{Technology Stack}
@@ -206,35 +221,8 @@ The Spark cluster runs in standalone mode: one master on
 \texttt{stackie1:7077} and workers on all three nodes, providing
 3 $\times$ 7 cores = 21 cores and $\approx$31 GB total executor memory.
 
-The key Spark design decision is driver-side window state. Spark Structured
-Streaming's \texttt{foreachBatch} callback runs on the driver, which collects
-all micro-batch rows before processing. This avoids serialization of window
-state across executors but limits scalability beyond the driver's memory.
-For the HCMC workload ($\approx$5{,}000 cells $\times$ 30 windows per event
-$\approx$ 24 MB peak state), driver-side processing is sufficient.
-
-\subsection{Python Confluent-Kafka Baseline}
-
-The Python baseline uses the \texttt{confluent-kafka} library (librdkafka
-bindings) for Kafka consumption. It runs as a single process on
-\texttt{stackie1}, consuming batches of 500 messages per poll call.
-All aggregation is in-process with no serialization overhead.
-The baseline's purpose is to establish the maximum throughput achievable
-before JVM startup costs, network shuffle, and distributed state management
-are introduced.
-
-\subsection{H3 Python Library}
-
-The H3 Python library~\cite{H3Uber2019} (version 4.x) provides the
-\texttt{latlng\_to\_cell(lat, lng, resolution)} function.
-Backward compatibility with H3 v3 is handled in \texttt{common.py}:
-\begin{lstlisting}[language=Python,caption={H3 version-compatible cell lookup.}]
-if hasattr(h3, "latlng_to_cell"):  # v4
-    cell = h3.latlng_to_cell(lat=y, lng=x, resolution=8)
-else:                               # v3
-    cell = h3.geo_to_h3(lat=y, lng=x, resolution=8)
-\end{lstlisting}
-
-At resolution 8, cell ID strings are 15 hexadecimal characters
-(\texttt{varchar(24)} in Doris), and the computation costs
-approximately $3\,\mu\text{s}$ per lookup in Python.
+The \texttt{foreachBatch} callback runs on the driver, giving a single place to
+hand each micro-batch to the sink connector under test. For the storage comparison
+the job is a stateless pass-through: it reads, filters to the HCMC bounding box, and
+writes, so the engine is held constant while the sink varies
+(\Cref{sec:write-path}).

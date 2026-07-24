@@ -81,10 +81,10 @@ detection.
 \section{Bus-Route Analysis}
 \label{sec:domain-routes}
 
-\paragraph{Method.} The streaming aggregation pipeline of Chapter~\ref{ch:intro}
-produces, per sliding window, per-cell event counts over H3 resolution-8 cells.
-Aggregating the exact per-cell counts over the medium slice yields a cumulative
-GPS-density surface:
+\paragraph{Method.} Each GPS event is binned into an H3 hexagonal spatial cell
+(Uber's hierarchical hex grid~\cite{H3Uber2019}, resolution~8, roughly
+$0.74\,\text{km}^2$ per cell). Aggregating the per-cell event counts over the medium
+slice yields a cumulative GPS-density surface:
 $260$ hot cells inside the HCMC bounding box, carrying $23.96$ million cumulative
 events, with the single busiest cell at $2.62$ million events. To translate this
 density surface into route geography, each hot cell is matched to its nearest

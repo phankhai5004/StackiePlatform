@@ -153,7 +153,7 @@ def iceberg_probe(engine: str, table: str = ""):
     for attempt in range(3):
         try:
             j = requests.get(f"{ICEBERG_REST}/{tbl}",
-                             headers={"Accept": "application/json"}, timeout=10).json()
+                             headers={"Accept": "application/json"}, timeout=30).json()
             meta_loc = j.get("metadata-location") or j.get("metadata", {}).get("metadata-location")
             if not meta_loc:
                 return 0, -1.0, ""

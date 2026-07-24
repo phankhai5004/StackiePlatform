@@ -35,10 +35,10 @@ Lopez~et~al.~\cite{LopezEtAl2016} compared open-source systems on a DEBS
 grand challenge dataset, identifying serialization overhead and state backend
 choice as dominant performance factors.
 
-A key difference between published benchmarks and this thesis:
-(1) the workload is real GPS telemetry, not synthetic; (2) two storage
-architectures, a two-tier warehouse and a lakehouse, are compared for the serving
-stage; (3) a Python single-process baseline establishes the JVM-overhead lower bound.
+A key difference between these published benchmarks and this thesis is that they rank
+streaming \emph{engines}, whereas this thesis holds the engine fixed and compares two
+\emph{storage architectures} for the serving stage, a two-tier warehouse against a
+lakehouse, on a real GPS workload rather than a synthetic one.
 
 \subsection{Benchmarking Tools and Frameworks}
 
@@ -73,9 +73,8 @@ This thesis occupies a distinct point in this space, summarised in
 \Cref{tab:related-bench}. It runs a real GPS workload on a real three-node
 cluster, compares a two-tier warehouse against a lakehouse serving layer, and,
 following the experiment designs of streamline~\cite{Ifath2025streamline},
-adds network-condition emulation (\Cref{sec:net-sensitivity}) and engine fault
-recovery (\Cref{sec:fault-recovery}) on that real cluster rather than under
-single-machine emulation.
+injects worker and broker faults on that real cluster (the resilience axis of
+\Cref{ch:platform}) rather than under single-machine emulation.
 
 \begin{table}[ht]
 \centering
@@ -124,17 +123,5 @@ real-time data infrastructure~\cite{FuSoman2021Uber} and the
 Lakehouse~\cite{Armbrust2021Lakehouse} describe and evaluate end-to-end platforms
 on fixed hardware through relative and feature comparisons, not universal
 performance numbers. This thesis follows the same convention: it assembles a
-streaming data platform and benchmarks design choices on it, and its performance
-claims are comparative and configuration-disclosed rather than absolute.
-
-\section{Dataflow and Stateful Stream Processing}
-
-The Dataflow Model~\cite{AkidauEtAl2015} provides the theoretical foundation
-for the window semantics used by Spark Structured Streaming. It unifies batch and
-streaming under a single model of event-time windows with watermarks.
-
-Carbone~et~al.~\cite{CarboneEtAl2017} describe barrier-based checkpointing and
-managed-state integration with RocksDB, the reference design for fault-tolerant
-stateful stream processing. The Spark deployment in this thesis instead keeps
-per-window state driver-side (\Cref{ch:design}); checkpoint-backed Spark state
-recovery is noted as future work in \Cref{sec:fault-recovery}.
+streaming data platform and benchmarks the storage design choice on it, and its
+performance claims are comparative and configuration-disclosed rather than absolute.

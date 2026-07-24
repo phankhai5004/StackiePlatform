@@ -1,56 +1,106 @@
-\chapter{Benchmark Results}
-\label{ch:platform-results}
-
-This chapter reports the head-to-head streaming-ingest benchmark of the two storage
-architectures of \Cref{ch:setup}: the two-tier warehouse (Doris) and the lakehouse (Apache
-Iceberg on RustFS object storage, catalogued by a Gravitino Iceberg REST service). The same
-Kafka stream is written to both stores by symmetric PySpark jobs through the native
-connectors, so the two legs differ only in the sink; the workload, cluster, and measurement
-protocol are given in \Cref{ch:setup}. Results are organised by metric axis on the raw event
-pass-through shape (one committed row per input event), the master data that grows with the
-fleet and dominates disk at scale.
+The remainder of the chapter reports the head-to-head results. They are organised by
+metric axis on the raw event pass-through shape (one committed row per input event), the
+master data that grows with the fleet and dominates disk at scale; the workload is defined
+in \Cref{sec:workload} and the measurement protocol in \Cref{sec:protocol}. Each axis
+section closes with an analysis paragraph that traces the outcome back to the write and
+read mechanisms of the two stores (\Cref{sec:doris-internals,sec:iceberg-internals}).
 
 \section{Ingest Throughput (Axis 1)}
 
-With one committed row per event (\Cref{fig:eval:plat-throughput-raw}), the sinks saturate
-at $\sim$21.3\,K (Doris) versus $\sim$21.8\,K (Iceberg) rows/s at 100\,K input, a tie
-within noise. Below saturation the two sinks commit the producer's effective rate
-identically at every step (2.3\,K, 7.6\,K, and 15.2--15.4\,K rows/s at the 3, 10, and
-20\,K settings), so neither store's write path separates them on throughput even with
-Iceberg paying its sort-order shuffle on every micro-batch.
+With one committed row per event, replayed per dataset across the size$\,\times\,$cadence
+2$\times$2 grid (\Cref{tab:scale-datasets}; \Cref{fig:eval:plat-grid-throughput}), the two
+sinks commit at the same rate in every cell. At the 20\,K sustained setting both hold
+$\sim$18.7--19.4\,K rows/s regardless of size or cadence, and at the 100\,K ceiling both
+saturate in the 24.7--28.7\,K band, a tie within noise, even though Iceberg pays its
+sort-order shuffle on every micro-batch. The one visible composition effect is at the
+ceiling: the dense-1M feed (only 9 vehicles, so at most 9 of the 12 Kafka partitions carry
+data) is where Iceberg dips lowest (24.7\,K versus 28.7\,K on sparse-1M), the key-skew tax on
+a saturated write path, but it never separates the two stores. Throughput is thus not a
+differentiator at any point on the grid.
 
-\begin{figure}[ht]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.85\linewidth]{graphics/Platform/eval_platform_throughput_raw.pdf}
-\caption{Platform Axis 1, raw pass-through: one committed row per event. The two sinks
-commit identical rates at every input setting and saturate at $\sim$21.3\,K (Doris)
-versus $\sim$21.8\,K (Iceberg) rows/s at 100\,K input, a tie within noise.}
-\label{fig:eval:plat-throughput-raw}
+\includegraphics[width=0.72\linewidth]{graphics/Platform/eval_platform_grid_throughput.pdf}
+\caption{Platform Axis 1: sustained commit rate per grid dataset at the 20\,K and 100\,K input
+rates (raw pass-through, $n{=}3$). Throughput ties in every cell; the only visible composition
+effect is the dense-1M feed's mild key-skew dip at the 100\,K ceiling.}
+\label{fig:eval:plat-grid-throughput}
 \end{figure}
+
+\paragraph{Why the stores tie.}
+The ceiling is set by the stage the two legs share, not by either sink. Both jobs run the
+same PySpark micro-batch pipeline (Kafka read, JSON parse, bounding-box filter,
+\texttt{foreachBatch} hand-off), and at the 100\,K offered rate that shared stage saturates
+in the 25--29\,K rows/s band before either commit path does. The sinks then absorb whatever
+the stage delivers: Doris appends each batch into an in-memory write buffer that flushes to
+sorted rowsets (\Cref{sec:doris-internals}), and Iceberg's writer tasks stream Parquet
+files to the object store in parallel, and neither path is the bottleneck at these rates.
+The cost that does differ between the stores, the commit itself (a Stream Load transaction
+publish versus the snapshot commit chain of \Cref{sec:iceberg-internals}), is paid once per
+5\,s batch and overlaps the next batch's read, so it does not subtract from sustained
+rows/s; it surfaces on the freshness axis instead. The dense-1M dip is consistent with this
+reading: with only 9 vehicles, the range shuffle that Iceberg's table write order mandates
+concentrates each batch on few writer tasks, while Doris's hash-bucketed append is less
+sensitive to the same skew.
 
 \section{Freshness (Axis 1)}
 
 Freshness is the emit-to-query-visible delay, the metric that structurally separates a
-warehouse from a lakehouse: Doris makes rows visible when a Stream Load transaction
-commits, while Iceberg exposes data only when a snapshot commits, so the commit cadence is
-a floor on lakehouse freshness. On the raw pass-through shape
-(\Cref{fig:eval:plat-freshness-raw}) the gap runs in
-Doris's favour (pooled median 2.9\,s versus 7.3\,s), since no window must close before a
-row can appear, and it grows with load: at the 3\,K input setting the medians are 1.8
-versus 4.1\,s, at 20\,K they are 3.3 versus 8.4\,s. Part of Iceberg's raw-shape cost is
-the price of layout parity: the table write order (\Cref{ch:setup}) adds a sort and range
-shuffle to every micro-batch before its snapshot can commit. The p95 tails separate too
-(8--10\,s Doris versus 10--18\,s Iceberg); the structural difference remains
-the median.
+warehouse from a lakehouse: Doris makes rows visible when a Stream Load transaction commits,
+while Iceberg exposes data only when a snapshot commits, so the commit cadence is a floor on
+lakehouse freshness. The gap runs in Doris's favour on every grid cell
+(\Cref{fig:eval:plat-grid-freshness}): at the 20\,K sustained rate Doris holds a p50 of
+3.4--4.8\,s against Iceberg's 8.2--11.2\,s, because no window must close before a row can
+appear, and part of Iceberg's cost is the price of layout parity (the table write order of
+\Cref{sec:protocol} adds a sort and range shuffle to every micro-batch before its snapshot
+can commit). The composition signature is sharper here than on throughput: the dense-1M feed's
+9-vehicle key skew gives Iceberg its worst freshness of the grid (p50 11.2\,s against
+8.2--8.5\,s on the other three), while Doris stays 3.4--4.8\,s across all four. The structural
+gap holds across the 9$\times$ size step and both cadences.
 
-\begin{figure}[ht]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.85\linewidth]{graphics/Platform/eval_platform_freshness_raw.pdf}
-\caption{Platform Axis 1: end-to-end freshness on the raw pass-through shape. With no
-window to close, Doris reaches a 2.9\,s pooled median against Iceberg's 7.3\,s
-snapshot-commit floor (which includes the sort-order shuffle of the parity layout).}
-\label{fig:eval:plat-freshness-raw}
+\includegraphics[width=0.72\linewidth]{graphics/Platform/eval_platform_grid_freshness.pdf}
+\caption{Platform Axis 1: freshness p50 (whisker to p95) per grid dataset at the 20\,K
+sustained rate. Doris (3.4--4.8\,s) is fresher than Iceberg (8.2--11.2\,s) on every cell; the
+dense-1M feed's 9-vehicle key skew gives Iceberg its worst case (11.2\,s).}
+\label{fig:eval:plat-grid-freshness}
 \end{figure}
+
+At the 100\,K ceiling, where the offered load saturates the write path and a commit backlog
+builds, the gap widens sharply (\Cref{fig:eval:plat-grid-freshness-100k}). Doris's p50 stays
+in the 4.7--7.2\,s band, but Iceberg's jumps to 13.7--40.6\,s, and the key-skew effect that
+merely nudged the tails at 20\,K now dominates: the dense-1M feed, whose 9 vehicles saturate
+at most 9 of the 12 Kafka partitions, drives Iceberg's p50 to 40.6\,s, three to four times its
+value on any other cell and roughly six times Doris on the same feed. Under saturation, then,
+freshness is where the two stores separate most, and composition sets how far.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{graphics/Platform/eval_platform_grid_freshness_100k.pdf}
+\caption{Platform Axis 1: freshness p50 (whisker to p95) per grid dataset at the 100\,K
+ceiling rate. Under saturation the gap widens well beyond the 20\,K result: Doris holds
+4.7--7.2\,s while Iceberg reaches 13.7--40.6\,s, the dense-1M feed's 9-vehicle key skew giving
+it the 40.6\,s worst case.}
+\label{fig:eval:plat-grid-freshness-100k}
+\end{figure}
+
+\paragraph{Why Doris is fresher.}
+The gap is the structural difference between the two commit protocols. A Doris row becomes
+queryable when its batch's Stream Load transaction publishes a new tablet version, one
+synchronous step per micro-batch against an always-on backend
+(\Cref{sec:doris-internals}); p50 freshness is therefore batch execution plus a short
+commit, and it stays in single-digit seconds at both rates. An Iceberg row becomes
+queryable only when the whole snapshot chain completes: every data file of the batch
+written to the object store, manifests written, and a new metadata file committed through
+the catalog's atomic pointer swap (\Cref{sec:iceberg-internals}). Layout parity adds a
+sort and range shuffle in front of that chain on every micro-batch. Because a snapshot
+commit is all-or-nothing, the slowest writer task gates visibility of the entire batch,
+which is why the 9-vehicle key skew of dense-1M produces Iceberg's 40.6\,s worst case at
+the ceiling: the skewed shuffle stretches batch execution, batches queue behind their
+predecessors under backpressure, and every queued batch delays the single visibility event
+that would expose its rows. Doris pays the same skew inside batch execution, but its
+visibility is not gated on a global chain, so the effect stays within a few seconds.
 
 \section{Query Latency (Axis 2)}
 
@@ -74,45 +124,86 @@ The one-hour cutoff \texttt{c} is \texttt{MAX(event\_t) - 3600}, resolved once t
 (a scalar subquery cannot prune partitions at plan time) so both optimizers apply static
 day-partition pruning to Q1 and Q2; Q3 scans the whole table. Cold latencies are measured
 with Doris's SQL result cache disabled, so every repetition recomputes (Spark has no
-equivalent cache). The medium-table Axis-2 figures in this section were measured before
-the Q3 redesign, with an earlier per-vehicle aggregate; the windowed Q3 above is the one
-re-run in the scale study (\Cref{fig:eval:plat-scale}).
-
-On the identical shared 879\,K-row raw table, Doris answers every query one to two orders
-of magnitude faster (\Cref{fig:eval:plat-query-raw}): the suite takes 17--48\,ms on Doris versus 2.2--8.0\,s per query
-on Iceberg via Spark SQL (45--480$\times$), because every Iceberg query pays the
+equivalent cache). Doris answers every query one to two orders of magnitude faster than Iceberg across the whole
+grid. The cold suite mean is $\sim$155\,ms on Doris versus $\sim$6.4\,s on Iceberg via Spark
+SQL at 1\,M ($\sim$41$\times$), and $\sim$895\,ms versus $\sim$6.3\,s at 10\,M
+($\sim$7$\times$; \Cref{fig:eval:plat-query-scale}), because every Iceberg query pays the
 object-store scan and Spark SQL session overhead while Doris serves from its key-sorted,
-indexed segments over the MySQL protocol. Day partitioning benefits both stores'
-time-windowed queries (the raw Q1/Q2 carry a literal partition-column cutoff, so both
-optimizers prune to the relevant days); it does not close the gap, because the gap is
-session and planning overhead, not scan volume. The under-write penalty (the same queries,
-pinned to the same literal one-hour window, issued while a live 10\,K\,events/s raw ingest
-commits into the table) is modest on Iceberg, $+$0.2--0.9\,s per query, the cost of
-planning against freshly committed snapshots, and not measurable on Doris, whose deltas
-span $-$18 to $+$32\,ms (\Cref{fig:eval:plat-query-raw-uw}). Pinning the window matters:
-with the naive floating last-hour predicate, every live row falls inside the window and the
-"penalty" silently measures result-set growth instead of write interference (a probe
-artifact this re-run eliminated).
+indexed segments over the MySQL protocol. Day partitioning benefits both stores' time-windowed
+queries (the raw Q1/Q2 carry a literal partition-column cutoff, so both optimizers prune to
+the relevant days); it does not close the gap, because the gap is session and planning
+overhead, not scan volume.
 
-\begin{figure}[ht]
+The per-query breakdown (\Cref{fig:eval:plat-query-grid}) shows where table size bites and
+where it does not. Doris serves the point lookup (Q1) and range scan (Q2) in tens to a few
+hundred milliseconds at both sizes (Q1 38--65\,ms; Q2 60--70\,ms at 1\,M, growing to
+259--282\,ms at 10\,M); the windowed Q3 is the only heavy query and the one place table size
+matters for Doris, rising from 0.34--0.36\,s at 1\,M to 2.1--2.6\,s at 10\,M as the per-vehicle
+\texttt{LAG} sort grows. Iceberg's Spark SQL suite instead stays flat at $\sim$5--7.5\,s (Q3
+alone 10--17\,s), its latency dominated by fixed planning and object-store round trips rather
+than scan volume, which is why Doris wins at every size but by a margin that narrows with
+scale (mean gap $\sim$40$\times$ at 1\,M, $\sim$7$\times$ at 10\,M).
+
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.85\linewidth]{graphics/Platform/eval_platform_query_raw.pdf}
-\caption{Platform Axis 2 on the identical 879\,K-row raw table (log scale): 17--48\,ms
-(Doris) versus 2.2--8.0\,s (Iceberg via Spark SQL), a 45--480$\times$ gap; both stores
-day-partition-pruned via the literal cutoff predicate.}
-\label{fig:eval:plat-query-raw}
+\includegraphics[width=0.72\linewidth]{graphics/Platform/eval_platform_query_scale.pdf}
+\caption{Platform Axis 2, cold query latency (mean Q1--Q3) versus table size (log-log) across
+the size$\,\times\,$cadence grid. Doris wins at both sizes but its windowed Q3 grows with the
+table while Iceberg's fixed Spark SQL and object-store overhead stays flat, so the
+$\sim$40$\times$ gap at 1\,M narrows to $\sim$7$\times$ at 10\,M.}
+\label{fig:eval:plat-query-scale}
 \end{figure}
 
-\begin{figure}[ht]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.85\linewidth]{graphics/Platform/eval_platform_query_raw_uw.pdf}
-\caption{Platform Axis 2, read-under-write on the raw table (log scale): the same
-queries, pinned to an identical literal time window, cold and while a live
-10\,K\,events/s raw ingest commits into the table. Iceberg pays $+$0.2--0.9\,s per query
-for planning against freshly committed snapshots; Doris shows no measurable penalty
-($-$18 to $+$32\,ms).}
-\label{fig:eval:plat-query-raw-uw}
+\includegraphics[width=\linewidth]{graphics/Platform/eval_platform_query_grid.pdf}
+\caption{Platform Axis 2, per-query cold latency versus table size across the grid (log-log,
+one panel per query). Q1 and Q2 stay cheap on Doris; only its windowed Q3 grows with the
+table, while Iceberg's Spark SQL latency is flat across all three queries and both sizes.}
+\label{fig:eval:plat-query-grid}
 \end{figure}
+
+Read-under-write, the same queries pinned to the same literal one-hour window while a live
+10\,K\,events/s raw ingest commits into the table (\Cref{fig:eval:plat-grid-uw}), is modest on
+Iceberg and not measurable on Doris, and the asymmetry widens with scale. Each cell's penalty
+is measured against its own in-session cold pass on the same table. Doris stays negligible on
+every dataset, its mean per-query delta ranging only $-$24 to $+$114\,ms from 1\,M to 10\,M and
+across both compositions; Iceberg's penalty instead tracks table size and composition, from
+within noise at 1\,M ($-$140 to $+$471\,ms) to $+$4.2\,s per query on sparse-10M, the widest
+and most-partitioned table (292 vehicles, 10\,M rows), where planning each query against the
+freshly committed snapshots of a large, many-partition table costs the most. Pinning the
+window matters: with a naive floating last-hour predicate every live row falls inside the
+window and the "penalty" silently measures result-set growth instead of write interference (a
+probe artifact this measurement eliminates).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{graphics/Platform/eval_platform_grid_uw.pdf}
+\caption{Platform Axis 2, read-under-write across the size$\times$cadence 2$\times$2: mean
+per-query penalty (uw $-$ cold, Q1--Q3) per dataset, each against its own in-session cold
+pass. Doris stays negligible ($-$24 to $+$114\,ms) everywhere; Iceberg grows from within
+noise at 1\,M to $+$4.2\,s on sparse-10M.}
+\label{fig:eval:plat-grid-uw}
+\end{figure}
+
+\paragraph{Why Doris wins queries, and why the margin narrows.}
+The two stores answer the same SQL through structurally different serving paths. A Doris
+query arrives over the MySQL wire at resident MPP daemons and runs against key-sorted
+segments with a prefix index on \texttt{(vehicle, event\_t)} and per-column zone maps
+(\Cref{sec:doris-internals}), so Q1 resolves to an index-guided read of a few segments
+(38--65\,ms), and only Q3, whose per-vehicle \texttt{LAG} demands a full partition and
+sort, grows with the table; that one scaling query is the entire reason the suite gap
+narrows from 41$\times$ at 1\,M to 7$\times$ at 10\,M. An Iceberg query pays a fixed
+pipeline before the first data byte: a Spark SQL session, query planning, a catalog round
+trip, then metadata-file, manifest-list, and manifest reads against the object store
+(\Cref{sec:iceberg-internals}). That is why its latency is flat at $\sim$5--7.5\,s across
+the 9$\times$ size step and even improves slightly at 10\,M: the floor is session and
+planning overhead, not scan volume, and no amount of partition pruning can remove it. The
+read-under-write asymmetry follows from the same structure. A Doris reader serves the
+latest already-published tablet versions and barely registers the concurrent load ($-$24
+to $+$114\,ms); an Iceberg reader must re-plan against the newest snapshot, and each 5\,s
+commit adds data files and manifests to plan over, so the penalty tracks the file and
+partition count and peaks on sparse-10M ($+$4.2\,s), the table with the most partitions.
 
 \section{Storage Footprint (Axis 3)}
 
@@ -120,76 +211,135 @@ Footprint is compared at one explicitly fixed codec on both stores, lz4 (Doris t
 created with \texttt{"compression"="LZ4"}, Iceberg with
 \texttt{write.parquet.compression-codec=lz4}), so the numbers measure the storage
 engines rather than two different compressors. On the raw telemetry Doris is the denser
-store on every dataset measured (\Cref{fig:eval:plat-footprint-raw}): 9.5 versus
-17.7\,B/row on the identical 879{,}441-row medium dataset (1.9$\times$), and remains the
-denser store in every cell of the size$\,\times\,$cadence 2$\times$2 below (9.4--11.3
-versus 16.7--20.5\,B/row, 1.6--1.8$\times$; \Cref{fig:eval:plat-scale}). Both
-stores here carry the derived day-partition column of the parity DDL, and both pay for
+store in every cell of the size$\,\times\,$cadence 2$\times$2 (9.4--11.3 versus
+16.7--20.5\,B/row, 1.6--1.8$\times$; \Cref{fig:eval:plat-footprint-density}). Table size
+barely moves either store's density
+(Doris 11.3$\to$10.7 on dense and 9.6$\to$9.4 on sparse across the $\sim$9$\times$ step;
+Iceberg 20.5$\to$17.4 and 17.3$\to$16.7, its 1\,M values marginally inflated by small-table
+row-group overhead that amortises by 10\,M), so the winner never flips with scale. Both
+stores carry the derived day-partition column of the parity DDL, and both pay for
 partitioning (each day becomes its own set of files or tablets, shrinking compression
 units); Iceberg's Parquet pays more, because splitting its row groups across 7--30 day
 partitions hurts columnar encoding more than Doris's per-partition tablets hurt its
-key-sorted segments. The size of Doris's margin is set by value repetition: the medium
-slice is idle-heavy (median per-vehicle gap 10\,s with buses often stationary), so the
-\emph{median} coordinate delta between a vehicle's consecutive rows is exactly zero, and
+key-sorted segments. The size of Doris's margin is set by value repetition: the idle-heavy
+dense composition (median per-vehicle gap 10\,s with buses often stationary) has a
+\emph{median} coordinate delta between a vehicle's consecutive rows of exactly zero, and
 Doris's key-sorted duplicate-key storage turns those runs of identical values into
-near-nothing. Parquet is the more stable encoder across compositions (16.7--20.5\,B/row)
-while Doris moves with the repetitiveness of the data (9.4--11.3\,B/row); composition sets
-the margin, not the winner (\Cref{fig:eval:plat-scale}). Iceberg's table-format metadata
-stays negligible (0.03--0.14\% of data bytes on the raw datasets).
+near-nothing. Counter-intuitively this makes Doris leaner on the sparser, lower-reporting
+vehicles (9.4--9.6\,B/row) than on the denser, higher-entropy ones (10.7--11.3), because the
+highest-reporting vehicles are also the most active, with more coordinate movement per row. Parquet is the more stable encoder across compositions
+($\sim$17\,B/row) while Doris moves with the repetitiveness of the data; composition sets the
+margin, not the winner. Iceberg's table-format metadata stays negligible (0.03--0.14\% of
+data bytes on the raw datasets). Doris compaction is part of the measurement discipline here:
+the freshly loaded tables report their sizes only after rowset compaction settles (verified
+via the BE compaction status), so the numbers are the maintained state, not load-time
+fragmentation.
 
-\begin{figure}[ht]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.8\linewidth]{graphics/Platform/eval_platform_footprint_raw.pdf}
-\caption{Platform Axis 3, raw shape (lz4 on both stores, parity DDL incl.\ the derived
-day-partition column): the identical 879{,}441 raw rows occupy 9.5\,B/row in Doris versus
-17.7\,B/row in Iceberg; Doris is the denser store on the master data.}
-\label{fig:eval:plat-footprint-raw}
+\includegraphics[width=0.72\linewidth]{graphics/Platform/eval_platform_footprint_density.pdf}
+\caption{Platform Axis 3, on-disk density (B/row, lz4) per raw dataset across the
+size$\,\times\,$cadence grid. Doris is the denser store in all four cells (9.4--11.3 versus
+16.7--20.5\,B/row); neither the $\sim$9$\times$ size step nor the cadence change flips the
+winner, and Doris is leaner on the lower-entropy sparse vehicles.}
+\label{fig:eval:plat-footprint-density}
 \end{figure}
+
+Because each store holds the same rows at a nearly size-independent density, total footprint
+scales close to linearly with row count: over the $\sim$9$\times$ step both grow
+$\sim$8.6--9.7$\times$ in on-disk bytes (\Cref{fig:eval:plat-footprint-scale}, left). The
+scalability question this settles is whether the lakehouse closes the density gap as data
+grows, and it does not. The Iceberg-over-Doris footprint ratio stays at 1.6--1.8$\times$
+across the whole grid (\Cref{fig:eval:plat-footprint-scale}, right), narrowing only
+marginally on the dense composition (1.82$\times$ at 1\,M to 1.63$\times$ at 10\,M, as
+small-table Parquet row-group overhead amortises) and holding flat on sparse (1.80 to
+1.78$\times$). The warehouse's storage advantage is thus not a small-table artifact that
+Parquet overtakes at scale; it is stable across an order of magnitude of growth.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/Platform/eval_platform_footprint_scale.pdf}
+\caption{Platform Axis 3, footprint scalability across the size$\,\times\,$cadence grid
+(lz4). Left: total on-disk size versus table size (log-log); both stores scale close to
+linearly (slope $\sim$1) for both compositions, Iceberg above Doris at every point. Right:
+the Iceberg-over-Doris footprint ratio versus table size stays at 1.6--1.8$\times$ over the
+$\sim$9$\times$ size step (dotted parity line at 1$\times$), so the lakehouse never closes the
+density gap as the table grows.}
+\label{fig:eval:plat-footprint-scale}
+\end{figure}
+
+\paragraph{Why the warehouse is denser.}
+Both stores compress the same rows with the same codec, so the difference is what each
+storage engine feeds the compressor. Doris's \texttt{DUPLICATE KEY} storage physically
+orders every segment by \texttt{(vehicle, event\_t)} (\Cref{sec:doris-internals}); on
+idle-heavy telemetry, where the median coordinate delta between a vehicle's consecutive
+rows is zero, that ordering turns entire column stretches into runs of identical values,
+which its run-collapsing columnar encodings reduce to near nothing. Parquet's
+general-purpose encodings capture some of the same repetition, but the lakehouse fragments
+its row groups across many streaming-committed files and 7--30 day partitions
+(\Cref{sec:iceberg-internals}), and smaller compression units encode less efficiently, so
+it stays near a stable $\sim$17\,B/row while Doris moves with the repetitiveness of the
+data. Notably, the small-files debt does not act through metadata volume: Iceberg's
+table-format metadata is 0.03--0.14\% of data bytes, so the debt costs planning and
+maintenance rather than stored bytes, and the density gap is a property of the encodings,
+which is why the 1.6--1.8$\times$ ratio holds across the 9$\times$ size step instead of
+closing.
 
 \section{Resilience (Axis 4a)}
 
-Faults are injected mid-stream while the raw pass-through sink ingests at a sustained
-20\,K\,events/s (Spark worker kill, Kafka broker kill, \texttt{netem} link degradation on
-two nodes; $n{=}3$ each), and four properties are measured per cell: recovery of the
-committed-row rate to 90\% of its pre-fault baseline, the freshness spike (peak
-newest-commit visibility age over the steady-state baseline), the commit-path stall (the
-longest gap between commits after injection), and delivery correctness (a bounded
-nine-pass producer makes the expected row count exact, so committed-versus-expected
-reconciles loss and duplication). An earlier run of this axis used the windowed aggregated
-job and found the Iceberg leg unable to recover; that result conflated the engine's
-window-state rebuild with the sink commit path and is superseded by the stateless raw sink
-measured here.
+Two process faults are injected mid-stream while the raw pass-through sink ingests a grid
+dataset at a sustained 20\,K\,events/s, a Spark worker kill and a Kafka broker kill ($n{=}3$
+each), and four properties are measured per cell: recovery of the committed-row rate to 90\% of
+its pre-fault baseline, the freshness spike (peak newest-commit visibility age over the
+steady-state baseline), the commit-path stall (the longest gap between commits after
+injection), and delivery correctness (a bounded multi-pass producer makes the expected row
+count exact, so committed-versus-expected reconciles loss and duplication). Recovery drains a
+backlog of \emph{rate\,$\times$\,fault-window} and so is invariant to table size; the axis
+therefore runs on the 1M pair (dense-1M and sparse-1M), which isolates the composition
+contrast, and an earlier windowed-aggregate run whose Iceberg leg could not recover is
+superseded by the stateless raw sink measured here. A third fault, sustained \texttt{netem}
+link degradation, was measured but is excluded from the store-to-store comparison: the injected
+delay falls on the two nodes hosting the Doris BEs while Iceberg's object store sits on the
+untouched third node, so any gap it shows reflects storage placement rather than architecture
+(\Cref{sec:ttv}).
 
 The process faults separate the stores barely at all
-(\Cref{fig:eval:plat-recovery-raw}). Both legs recover in single-digit seconds from a
-worker kill (Doris 8.0\,s, Iceberg 7.3\,s mean) and a broker kill (9.3 versus 8.7\,s),
-commit stalls stay near one trigger interval (10--13\,s), freshness spikes stay below
-4\,s, and every one of the twelve kill cells delivers \emph{exactly once}: 7{,}914{,}969
-expected rows, zero missing, zero duplicated, in both stores. Doris Stream Load
-transactions and Iceberg commit-on-checkpoint both compose correctly with Spark's task
-retry on this shape; fault tolerance of the commit path is not a differentiator.
+(\Cref{fig:eval:plat-grid-recovery}). Both legs recover in single-digit to low-tens of seconds
+from a worker kill (Doris 6--10\,s, Iceberg 5--22\,s) and a broker kill (Doris 5--9\,s, Iceberg
+6--9\,s), and every one of the twelve kill cells delivers \emph{exactly once}: zero missing,
+zero duplicated over the 6.0--6.7\,M expected rows per cell, in both stores. The one
+composition effect is in recovery timing: the dense-1M feed, whose 9 vehicles touch at most 9
+of 12 Kafka partitions, recovers more slowly than the 31-vehicle sparse-1M feed (Iceberg 22
+versus 5\,s after a worker kill; Doris 10 versus 6\,s), because fewer active partitions leave a
+more skewed post-fault backlog to drain. Doris Stream Load transactions and Iceberg
+commit-on-checkpoint both compose correctly with Spark's task retry on this shape; fault
+tolerance of the commit path is not a differentiator.
 
-Sustained network degradation is a different story, and a topological one.
-\texttt{netem} (100\,ms added delay on two of three nodes for the whole post-fault
-window) starves both legs: the producer itself times out in-flight
-\texttt{ProduceRequest}s to the delayed brokers, losing $\sim$0.83\,M of the 7.9\,M
-events per run upstream of Kafka, identically for both stores, so the netem cells
-measure end-to-end pipeline delivery under a degraded network rather than sink-side
-correctness. On the store side, Doris's freshness spikes higher (145\,s versus
-Iceberg's 86\,s): the delayed nodes host the Doris BEs, so its storage write path is
-degraded along with the brokers, while Iceberg's object store lives on the unaffected
-master node. The lesson is that where the storage tier sits relative to a degraded
-link matters more than which table format it speaks.
-
-\begin{figure}[ht]
+\begin{figure}[H]
 \centering
-\includegraphics[width=0.9\linewidth]{graphics/Platform/eval_platform_recovery_raw.pdf}
-\caption{Platform Axis 4a, raw pass-through shape: recovery time (bars) and throughput
-drop (diamonds) per injected fault, $n{=}3$. Both stores recover kills in single-digit
-seconds with exactly-once delivery; under sustained \texttt{netem} degradation neither
-returns to baseline within the window and the loss occurs upstream at the producer.}
-\label{fig:eval:plat-recovery-raw}
+\includegraphics[width=0.9\linewidth]{graphics/Platform/eval_platform_grid_recovery.pdf}
+\caption{Platform Axis 4a on the grid 1M pair (dense-1M vs sparse-1M, raw pass-through,
+$n{=}3$): recovery time per process fault (worker kill, broker kill). Both stores recover in
+single-digit to low-tens of seconds with exactly-once delivery; the dense-1M feed's 9-vehicle
+key skew (fewer active partitions) recovers more slowly than the 31-vehicle sparse-1M feed.
+Recovery is rate$\times$fault-window bounded, so table size is omitted; \texttt{netem} is
+excluded as a storage-placement artifact.}
+\label{fig:eval:plat-grid-recovery}
 \end{figure}
+
+\paragraph{Why the fault axis does not separate the stores.}
+Exactly-once delivery is a property both commit protocols share once they compose with
+Spark's checkpointed replay. After a fault, Spark re-executes from its last checkpoint. On
+the Doris leg each replayed batch carries the same Stream Load transaction label, and the
+frontend rejects a label it has already committed, so a replayed batch either commits once
+or is deduplicated (\Cref{sec:doris-internals}). On the Iceberg leg a batch's snapshot
+commit is a single atomic catalog pointer swap, so a replayed batch either re-commits in
+full or was already in the table (\Cref{sec:iceberg-internals}). With correctness
+identical by construction, what remains is recovery time, and that is backlog drain: the
+fault window times the input rate, divided by the drain rate of the shared Spark stage.
+Neither store's commit path enters that arithmetic, which is why both legs recover in
+seconds and the only visible effect is composition, the 9-vehicle dense-1M feed leaving a
+more skewed backlog that drains more slowly on both legs.
 
 \section{Schema Evolution (Axis 4b)}
 
@@ -199,12 +349,17 @@ both (\texttt{ADD COLUMN <c> INT}, no default) across the size$\,\times\,$cadenc
 Iceberg's metadata-only evolution in 0.35--1.9\,s; neither tracks table size, because the
 change touches only catalog metadata rather than the data files (Iceberg's spread is
 per-\texttt{ALTER} Spark SQL and Gravitino-catalog cold-start overhead, not row count).
-Reader downtime is zero on both (a hot-path reader probe polling across the change never
+The clearest evidence is that Iceberg's \emph{fastest} cell is dense-10M (0.35\,s), the
+\emph{largest} table of the four: each cell is an independent \texttt{spark-submit} that pays
+its own fresh Spark session start and Gravitino REST round-trip, so at $n{=}1$ the
+0.35--1.9\,s range is session and catalog warm-up jitter, and the minimum landing on the
+biggest table, where any genuine per-row cost would instead predict the slowest, confirms the
+ALTER latency is uncorrelated with table size. Reader downtime is zero on both (a hot-path reader probe polling across the change never
 fails on either store) and the pre-change snapshot stays readable. Schema agility is thus
 not a differentiator: both deliver an online, size-independent add-column, Doris one to two
 orders of magnitude quicker.
 
-\begin{figure}[ht]
+\begin{figure}[H]
 \centering
 \includegraphics[width=0.8\linewidth]{graphics/Platform/eval_platform_schema.pdf}
 \caption{Platform Axis 4b: online schema evolution (the identical \texttt{ADD COLUMN})
@@ -212,132 +367,83 @@ across the size$\times$cadence 2$\times$2 (log scale). Both stores apply the cha
 with zero reader downtime and the pre-change snapshot readable; Doris's light schema change
 (15--32\,ms) is size-independent and one to two orders of magnitude faster than Iceberg's
 metadata-only evolution (0.35--1.9\,s), which is dominated by per-\texttt{ALTER} Spark SQL
-and catalog overhead, not table size.}
+and catalog overhead, not table size (its fastest cell is the largest table, dense-10M,
+ruling out a per-row cost).}
 \label{fig:eval:plat-schema}
 \end{figure}
 
-\section{Scale and Composition Validity}
-
-To separate table size from data composition, the footprint and query axes were repeated
-across a fully crossed size$\,\times\,$sampling-cadence 2$\times$2: dense (median
-per-vehicle reporting gap $\sim$10\,s) and sparse ($\sim$30\,s) compositions, each built
-at 1.0\,M and 10.0\,M raw rows by sampling whole vehicles of the matching cadence band
-from the production stream (\Cref{fig:eval:plat-scale}). Crossing the two factors lets
-size (at fixed composition) and composition (at fixed size) each be read independently,
-and the $\sim$9$\times$ size step tests scale directly.
-
-The bands are defined by per-vehicle reporting rate over June within the HCMC bounding box:
-a \emph{dense} vehicle emits $\geq$4{,}500 rows per active day ($\sim$10\,s cadence), a
-\emph{sparse} one $\leq$3{,}200 ($\sim$30\,s), with the ambiguous middle band dropped so
-the two compositions stay clean. Whole vehicles are drawn in a deterministic
-\texttt{md5(id)} order until the target row count is met, so each vehicle's native sampling
-density is preserved (\texttt{bench/build\_shared\_dataset.py}, stage \texttt{raw\_band});
-random row-sampling would flatten the very property under test. \Cref{tab:scale-datasets}
-lists the resulting four datasets.
-
-\begin{table}[ht]
-\centering
-\caption{The four raw datasets of the size$\,\times\,$cadence 2$\times$2: whole-vehicle band
-slices of the June production stream (HCMC bounding box, 5 columns
-\texttt{vehicle,\,event\_t,\,speed,\,x,\,y}). The same rows load into both stores.}
-\label{tab:scale-datasets}
-\begin{tabular}{lrrr}
-\toprule
-Dataset & Rows & Vehicles & Median per-vehicle gap \\
-\midrule
-dense-1M   & 1{,}117{,}146  & 9   & 10\,s \\
-sparse-1M  & 1{,}008{,}812  & 31  & 30\,s \\
-dense-10M  & 10{,}045{,}107 & 72  & 10\,s \\
-sparse-10M & 10{,}006{,}063 & 292 & 30\,s \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The footprint winner is invariant across the whole grid: Doris is the denser store in all
-four cells, 9.4--11.3 versus 16.7--20.5\,B/row (1.6--1.8$\times$). Table size barely moves
-either store's density (Doris 11.3$\to$10.7 on dense and 9.6$\to$9.4 on sparse across the
-$\sim$9$\times$ step; Iceberg 20.5$\to$17.4 and 17.3$\to$16.7, its 1\,M values marginally
-inflated by small-table row-group overhead that amortises by 10\,M), so the na\"ive
-expectation that the lakehouse's footprint degrades with table size is wrong here; if
-anything the larger tables are slightly leaner. Sampling composition moves Doris's margin
-but never flips it: Doris is leaner on the sparser, lower-reporting vehicles (9.4--9.6)
-than on the denser-reporting ones (10.7--11.3), because the highest-reporting vehicles are
-the most active, with higher coordinate entropy and fewer runs of repeated values for its
-key-sorted duplicate-key storage to collapse, while Iceberg's Parquet is nearly
-cadence-invariant ($\sim$17\,B/row). This is the same mechanism as the headline medium
-dataset (\Cref{fig:eval:plat-footprint-raw}), whose idle-heavy telemetry is the most
-compressible measured and gives Doris its widest margin (9.5\,B/row, 1.9$\times$): Doris's
-density tracks the data's compressibility, which composition sets and table size does not,
-and the winner is the same on every dataset.
-
-The query verdict holds across scale, and the redesigned windowed Q3 exposes where the
-two stores diverge under load. Doris serves the point lookup (Q1) and range scan (Q2) in
-tens to a few hundred milliseconds at both sizes (Q1 38--65\,ms; Q2 60--70\,ms at 1\,M,
-growing to 259--282\,ms at 10\,M); the windowed Q3 is the only heavy query and the one
-place table size matters for Doris, rising from 0.34--0.36\,s at 1\,M to 2.1--2.6\,s at
-10\,M as the per-vehicle \texttt{LAG} sort grows. Iceberg's Spark SQL suite instead stays
-flat at $\sim$5--7.5\,s (Q3 alone 10--17\,s), its latency dominated by fixed planning and
-object-store round trips rather than scan volume. Doris therefore wins the suite at every
-size, but by a margin that narrows with scale (mean gap $\sim$40$\times$ at 1\,M,
-$\sim$7$\times$ at 10\,M), because only its windowed query grows while Iceberg's fixed
-overhead does not. Doris
-compaction is part of the measurement discipline here: the freshly loaded tables report
-their sizes after rowset compaction settles (verified via the BE compaction status), so
-the numbers are the maintained state, not load-time fragmentation.
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=\linewidth]{graphics/Platform/eval_platform_scale.pdf}
-\caption{Scale and composition validity: a size$\,\times\,$sampling-cadence 2$\times$2
-(footprint at lz4 on both stores). Left: on-disk density for dense ($\sim$10\,s cadence)
-and sparse ($\sim$30\,s) compositions, each at 1\,M and 10\,M rows. Doris is the denser
-store in all four cells (9.4--11.3 versus 16.7--20.5\,B/row); neither the $\sim$9$\times$
-size step nor the cadence change flips the winner, and Doris is leaner on the lower-entropy
-sparse vehicles. Right: cold query latency (mean Q1--Q3) versus table size; Doris wins at
-both sizes but its windowed Q3 grows with the table while Iceberg's fixed Spark SQL and
-object-store overhead stays flat, so the gap narrows at scale.}
-\label{fig:eval:plat-scale}
-\end{figure}
+\paragraph{Why both are online and Doris is faster.}
+Neither store touches a data file: an added nullable column is a metadata operation in
+both designs, which is why neither latency tracks table size and reader downtime is zero
+on both. The one to two orders of magnitude between them is the machinery around that
+metadata write. Doris's light schema change is executed by the already-running frontend
+over an open MySQL connection, an in-process catalog update (\Cref{sec:doris-internals}),
+so it completes in tens of milliseconds. Iceberg's evolution is itself only one new
+metadata file and a catalog pointer swap (\Cref{sec:iceberg-internals}), but the measured
+path to issue it pays a fresh \texttt{spark-submit} JVM, a Spark SQL session start, and a
+Gravitino REST round trip per \texttt{ALTER}; the 0.35--1.9\,s spread is that tooling cold
+start, not the format, as the largest table landing the fastest cell shows. A long-lived
+engine session would shrink Iceberg's number substantially, but a resident serving daemon
+is exactly what the two-tier design ships by default and the lakehouse must add.
 
 \section{Longevity: Maintenance Debt under Sustained Ingest}
 
 The 300\,s steady-state windows above cannot show the property operators fear most in a
-streaming lakehouse: the accumulation of small files and snapshots over hours of
-continuous commits. A 90-minute sustained run measures it directly: each store ingests
-the raw stream at a committed $\sim$7.9\,K\,rows/s (43.0\,M rows), sampled every minute
-(\Cref{fig:eval:plat-longevity}). Iceberg accrues debt linearly, one snapshot per 5\,s
-micro-batch commit and roughly twelve data files per commit, reaching 12{,}642 data files
-and 1{,}064 snapshots after 90 minutes. Two things do \emph{not} happen within this
-horizon: freshness does not drift (visibility age holds at $\sim$2--3\,s throughout,
-because the manifest-merge writer settings keep planning cost bounded), and the
-table-format metadata stays small (0.69\% of data bytes). The debt is nonetheless real
-and must be repaid by an operator: the standard maintenance pass
-(\texttt{rewrite\_data\_files}, \texttt{rewrite\_manifests}, \texttt{expire\_snapshots})
-ran for nine minutes on this table and cut Iceberg's own footprint from 10.4 to
-4.1\,B/row, while collapsing 1{,}076 snapshots to one. Doris under the identical load
-needs none of this: its internal compaction runs continuously (visibility age steady at
-$\sim$1\,s, no operator action, density settling at $\sim$9.6\,B/row), and there is no
-table-format metadata to expire. The
-operational contrast, scheduled maintenance compute versus built-in continuous
-compaction, is thus the real cost axis of the lakehouse, rather than any measured
-freshness or metadata degradation at this timescale. (This run uses the sinks'
-operational zstd default and loops the medium slice $\sim$49$\times$; its density panel
-is therefore Iceberg's own before/after-maintenance behaviour, and the cross-store
+streaming lakehouse: the accumulation of small files and snapshots over hours of continuous
+commits. A 90-minute sustained run over the dense-10M feed measures it directly: each store
+ingests the raw stream at a committed $\sim$9.8\,K\,rows/s ($\sim$53\,M rows), sampled every
+minute (\Cref{fig:eval:plat-longevity}). Iceberg accrues debt linearly, one snapshot per 5\,s
+micro-batch commit and roughly twelve data files per commit, reaching 12{,}668 data files and
+1{,}064 snapshots after 90 minutes at 10.7\,B/row. Two things do \emph{not} happen within this
+horizon: freshness does not drift (visibility age holds at $\sim$5\,s throughout, because the
+manifest-merge writer settings keep planning cost bounded), and the table-format metadata
+stays small (0.5\% of data bytes). Doris under the identical load accrues no such debt: its
+internal compaction runs continuously (visibility age steady at $\sim$5\,s, no operator
+action, density $\sim$9.4\,B/row, no snapshots to expire).
+
+The debt is nonetheless real and must be repaid by an operator, and on this larger table that
+repayment is itself costly: the standard maintenance pass (\texttt{rewrite\_data\_files},
+\texttt{rewrite\_manifests}, \texttt{expire\_snapshots}) did not complete, aborting on
+repeated RustFS read timeouts while rewriting the accumulated data files, so its repayment
+magnitude is not reported for this run. The finding is if anything sharper than a fixed
+compute cost: at a dense-10M data volume the lakehouse's accumulated debt can exceed a single
+rewrite job's object-store I/O budget, whereas Doris's built-in continuous compaction needs no
+such pass at all. The operational contrast, scheduled (and here unfinished) maintenance versus
+built-in continuous compaction, is thus the real cost axis of the lakehouse, rather than any
+measured freshness or metadata degradation at this timescale. (This run uses the sinks'
+operational zstd default and loops the dense-10M feed $\sim$5.3$\times$; the cross-store
 density comparison is drawn only from the codec-controlled lz4 datasets above.)
 
-\begin{figure}[ht]
+\begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{graphics/Platform/eval_platform_longevity.pdf}
-\caption{Longevity: 90 minutes of sustained raw ingest ($\sim$7.9\,K committed rows/s,
-43\,M rows per store). Left: Iceberg accumulates data files and snapshots linearly
-(Doris's tablet version is the analogous cumulative commit counter; its live rowsets are
-compacted away continuously). Middle: Iceberg's own on-disk density over time under its
-operational codec; the annotation is the maintenance repayment (a nine-minute
-rewrite+expire job, 10.4 to 4.1\,B/row). Right: visibility age of the newest data holds
-steady on both stores; the lakehouse debt at this timescale is operational (maintenance
-compute), not freshness.}
+\caption{Longevity: 90 minutes of sustained raw ingest over the dense-10M feed
+($\sim$9.8\,K committed rows/s, $\sim$53\,M rows per store). Left: Iceberg accumulates data
+files and snapshots linearly (Doris's tablet version is the analogous cumulative commit
+counter; its live rowsets are compacted away continuously). Middle: Iceberg's own on-disk
+density over time under its operational codec. Right: visibility age of the newest data holds
+steady at $\sim$5\,s on both stores; the lakehouse debt at this timescale is operational
+(maintenance compute), not freshness.}
 \label{fig:eval:plat-longevity}
 \end{figure}
+
+\paragraph{Why the debt accrues, and where its cost lands.}
+The arithmetic is the commit cadence. Streaming ingest gives Iceberg one snapshot per
+5\,s micro-batch (1{,}064 of them in 90 minutes) and roughly a dozen data files per
+commit, one per writer task and touched day partition (\Cref{sec:iceberg-internals}); at
+that cadence a single batch carries far less than the 128\,MiB target file size, so the
+small files are not a tuning failure but the structural product of committing often, and
+the file count grows linearly for as long as ingest runs. The writer-side mitigations in
+the table properties explain what does \emph{not} degrade: per-commit manifest merging
+keeps planning cost bounded, which is why visibility age holds at $\sim$5\,s throughout,
+and metadata expiry keeps the metadata share at 0.5\% of data bytes. What the format
+cannot do for itself is rewrite the data files; that is a scheduled maintenance job with
+real compute and object-store I/O, and on this run the job itself failed against the
+accumulated debt. Doris faces the same physics, its 5\,s batches also land as small
+sorted rowsets, but its background cumulative and base compaction folds them continuously
+into larger segments with no operator action (\Cref{sec:doris-internals}): the same debt
+exists only momentarily and is repaid as it accrues, which is precisely the operational
+difference this axis measures.
 
 \section{Verdict}
 \label{sec:plat-verdict}
@@ -345,37 +451,45 @@ compute), not freshness.}
 \begin{table}[ht]
 \centering
 \caption{Two-tier (Doris) versus lakehouse (Iceberg) head-to-head on the raw event
-pass-through shape. Identical shared datasets for query/footprint/schema; footprint rows
-at an explicitly fixed lz4 codec on both stores; means over $n{\geq}3$ repetitions
-(queries: 10). Generated by \texttt{bench/viz\_platform.py}
-(\texttt{raw\_vs\_aggregated\_headtohead.csv}).}
+pass-through shape, means across the size$\,\times\,$cadence grid (query at 1\,M and 10\,M
+shown separately; footprint at an explicitly fixed lz4 codec on both stores; means over
+$n{\geq}3$ repetitions, queries 10). Each grid cell loads identical rows into both stores.}
 \label{tab:plat-headtohead}
 \begin{tabular}{lrrl}
 \toprule
 Metric & Doris & Iceberg & Winner \\
 \midrule
-Commit rate @100\,K input (rows/s) & 21{,}316 & 21{,}781 & tie \\
-Freshness p50 (ms)                 & 2{,}927 & 7{,}307 & Doris \\
-Query Q1 mean (ms)                 & 47 & 3{,}336 & Doris \\
-Query Q3 mean (ms)                 & 17 & 8{,}019 & Doris \\
-Footprint (B/row, lz4)             & 9.5 & 17.7 & Doris \\
-Schema change (ms)                 & 29 & 582 & Doris \\
+Commit rate @100\,K input (rows/s) & 26{,}716 & 27{,}181 & tie \\
+Freshness p50 @20\,K (ms)          & 3{,}805 & 9{,}074 & Doris \\
+Query suite mean @1\,M (ms)        & 156 & 6{,}369 & Doris \\
+Query suite mean @10\,M (ms)       & 895 & 6{,}289 & Doris \\
+Footprint (B/row, lz4)             & 10.3 & 18.0 & Doris \\
+Schema change (ms)                 & 24 & 1{,}277 & Doris \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\Cref{tab:plat-headtohead} summarises (the query and footprint rows report the identical
-879\,K medium dataset; \Cref{fig:eval:plat-scale} shows how each behaves across a
-size$\,\times\,$cadence 2$\times$2 up to 10\,M rows). All numbers come from the
-layout-parity re-run (\Cref{ch:setup}): both stores
-day-partitioned and key-sorted, so neither wins by physical design. On the raw master data,
-the workload that actually grows with the fleet, the two-tier warehouse wins every axis
-measured, robustly across both table sizes: it matches Iceberg's ingest rate, is fresher
-at the median, serves queries 45--480$\times$ faster (the low end being the one query
-day-partition pruning helps Iceberg most), and changes schema online an order of magnitude
-faster. It is also the denser store on every dataset measured, by 1.9$\times$ on the
-repetition-heavy medium slice and 1.6--1.8$\times$ across the size$\,\times\,$cadence
-2$\times$2; the data's composition, not its size, sets that margin. The lakehouse retains its architectural advantages, open
-Parquet files on cheap object storage readable in place by any engine, but on this cluster
-and workload they are not performance advantages. These findings feed the recommendation
-in \Cref{ch:conclusion}.
+\Cref{tab:plat-headtohead} summarises the grid means (the per-dataset figures above show how
+each metric behaves across the size$\,\times\,$cadence 2$\times$2 up to 10\,M rows). All
+numbers come from the layout-parity re-run (\Cref{sec:protocol}): both stores day-partitioned and
+key-sorted, so neither wins by physical design. On the raw master data, the workload that
+actually grows with the fleet, the two-tier warehouse wins every axis measured, robustly
+across both table sizes: it matches Iceberg's ingest rate, is fresher at the median, serves
+the query suite 7--41$\times$ faster (the margin narrowing from 1\,M to 10\,M as only its
+windowed query grows), and changes schema online one to two orders of magnitude faster. It is
+also the denser store in every grid cell, by 1.6--1.8$\times$; the data's composition, not its
+size, sets that margin. The lakehouse retains its architectural advantages, open Parquet files
+on cheap object storage readable in place by any engine, but on this cluster and workload they
+are not performance advantages.
+
+Mechanistically, the scoreboard reduces to four design differences and two shared
+components. Every Doris win traces to one of: per-batch synchronous visibility versus a
+snapshot commit chain (freshness); resident serving daemons versus per-query planning over
+object storage (query latency, read-under-write, and the schema-change gap, which is the
+same daemon difference applied to a metadata write); key-sorted, run-collapsing storage
+versus general-purpose Parquet encoding over fragmented files (footprint); and built-in
+continuous compaction versus scheduled maintenance (longevity). The two ties are equally
+structural: throughput is set by the shared Spark micro-batch stage, and fault tolerance
+by the shared pattern of an idempotent commit composed with checkpointed replay
+(\Cref{sec:doris-internals,sec:iceberg-internals}). These findings feed the
+recommendation in \Cref{ch:conclusion}.

@@ -71,22 +71,6 @@ the object store, file format, table format, and catalog, and \Cref{tab:arch-tra
 summarises the qualitative differences that the benchmark chapters make concrete.
 
 
-\section{H3 Hexagonal Spatial Indexing}
-
-H3 is Uber's hierarchical hexagonal geospatial indexing system~\cite{H3Uber2019}.
-The globe is recursively subdivided into hexagonal cells at 16 resolution
-levels. Resolution 8 (used in this thesis) produces cells of
-$\approx 0.74\,\text{km}^2$ average area; the HCMC metropolitan area contains
-approximately 5{,}000 relevant resolution-8 cells.
-
-Hexagonal grids offer advantages over square grids for mobility data: all six
-neighbors are equidistant from the center, reducing directional bias in spatial
-aggregation~\cite{H3Uber2019}. Given UFMS coordinates where $x=\text{longitude}$
-and $y=\text{latitude}$ (non-standard order), the H3 cell is computed as:
-\begin{verbatim}
-cell = h3.latlng_to_cell(lat=row.y, lng=row.x, resolution=8)
-\end{verbatim}
-
 \section{HCMC Bus GPS Data}
 
 The UFMS dataset covers January--June 2025, comprising 1.002 billion GPS events
@@ -98,7 +82,7 @@ from 3{,}077 vehicles. Key characteristics relevant to the streaming benchmark:
         the HCMC urban core (Districts 1--12).
   \item \textbf{Temporal skew}: daily peaks at 07:00--09:00 and 17:00--19:00
         local time (UTC+7), with $\approx 2\times$ the off-peak rate.
-  \item \textbf{Frequency skew}: the busiest 10 H3 cells account for $\approx
-        15$--$20\%$ of all events, a heavy-tailed spatial distribution that
-        concentrates ingest load on a small number of partitions.
+  \item \textbf{Frequency skew}: the busiest handful of city districts account for
+        a large share of all events, a heavy-tailed spatial distribution that
+        concentrates ingest load on a small number of Kafka partitions.
 \end{itemize}

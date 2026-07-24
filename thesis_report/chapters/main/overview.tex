@@ -27,9 +27,8 @@ to benchmark on a real workload.
 \section{Problem Statement}
 
 Given a continuous stream of bus GPS events arriving through Apache Kafka at up to $R$
-events per second, processed by a streaming engine into sliding-window aggregates over
-H3 resolution-8 cells, the platform must land those results in a serving store. The thesis
-evaluates two storage architectures for that serving stage:
+events per second and processed by a streaming engine, the platform must land those events
+in a serving store. The thesis evaluates two storage architectures for that serving stage:
 \begin{enumerate}
   \item \textbf{Two-tier}: the engine writes into Apache Doris, a real-time MPP OLAP
         warehouse, via its native Stream Load path;
@@ -41,9 +40,9 @@ evaluates two storage architectures for that serving stage:
 The \textbf{anchor question} of this thesis is:
 \begin{quote}
 \textit{For a streaming telemetry workload on a fixed cluster, how do a two-tier
-OLAP-warehouse architecture and an open-table-format lakehouse compare on ingestion
-throughput, end-to-end latency, query performance, storage footprint, and resilience, and
-which streaming engine (Spark or a single-process baseline) best feeds each?}
+OLAP-warehouse architecture and an open-table-format lakehouse compare on ingest
+throughput and freshness, query performance, storage footprint, resilience, schema
+evolution, and long-duration maintenance behaviour?}
 \end{quote}
 
 \section{Contributions}
@@ -51,39 +50,41 @@ which streaming engine (Spark or a single-process baseline) best feeds each?}
 This thesis makes the following contributions:
 
 \begin{enumerate}
-  \item \textbf{An end-to-end streaming-platform benchmark on real telemetry.}
-        We characterise the full Kafka $\rightarrow$ engine $\rightarrow$ store pipeline on
-        1.002 billion real GPS events, measuring Kafka capacity, partitioning, and
-        broker-kill resilience; engine throughput, trigger, and core scaling; end-to-end
-        latency; fault recovery; network sensitivity; and Doris sink throughput.
+  \item \textbf{A head-to-head streaming-ingest benchmark of two storage architectures on
+        real telemetry.} The same Kafka stream is written through native connectors into a
+        two-tier warehouse (Apache Doris) and a lakehouse (Apache Iceberg on RustFS object
+        storage, Gravitino catalog) and compared across ingest throughput and freshness,
+        query latency cold and under concurrent write, storage footprint, fault recovery,
+        schema evolution, and 90-minute longevity, over a size$\,\times\,$cadence grid of
+        real GPS slices from 1 to 10 million rows.
 
-  \item \textbf{An engine comparison of the ingest/process stage.}
-        Spark Structured Streaming and a single-process Python confluent-kafka
-        baseline are compared on throughput, latency, and resource footprint under
-        an identical fairness protocol.
+  \item \textbf{A mechanistic account of the results.} Each benchmark axis is traced to the
+        write and read mechanisms of the two stores, the synchronous Stream Load commit
+        versus the Iceberg snapshot commit chain, resident MPP serving versus per-query
+        planning over object storage, key-sorted run-collapsing storage versus Parquet over
+        fragmented streaming-committed files, and built-in compaction versus scheduled
+        maintenance, so the comparison explains \emph{why} each store wins its axis.
 
-  \item \textbf{A two-architecture serving comparison.}
+  \item \textbf{A complementary serving-layer comparison.}
         A TPC-DS (SF=100) query study contrasts the two-tier warehouse (Doris) with the
         lakehouse query path (Iceberg/Spark on object storage) and a columnar MPP
-        alternative, quantifying the query-latency and storage trade-offs between the
-        architectures.
+        alternative, quantifying the analytical query-latency and storage trade-offs
+        between the architectures.
 
-  \item \textbf{An executed head-to-head streaming-ingest benchmark.}
-        The same Kafka stream is written through native connectors into both stores and
-        compared across ingest throughput and freshness, query latency cold and under
-        write, storage footprint, fault recovery, schema evolution, and long-duration
-        maintenance behaviour (\Cref{sec:eval-platform}), with scale and
-        data-composition controls; the producer, engine jobs, sinks, and harness are
-        released open-source.
+  \item \textbf{An open-source artifact release.} The producer, symmetric sink jobs,
+        benchmark harness, and figure generators are released so the comparison is
+        reproducible.
 \end{enumerate}
 
 \section{Scope and Limitations}
 
 The comparison is conducted on a fixed 3-node cluster (21 cores total), so systems figures
 are reported as relative comparisons within the cluster ceiling rather than portable
-constants~\cite{KarimovEtAl2018}. Both architectures are benchmarked end to end on the
-streaming cluster: the serving side through a TPC-DS query study and the write side
-through the executed streaming-ingest benchmark of \Cref{sec:eval-platform}. Object
+constants~\cite{KarimovEtAl2018}. The study fixes the streaming engine (Spark Structured
+Streaming) and varies only the storage architecture, so the contribution is the
+warehouse-versus-lakehouse comparison rather than an engine ranking. Both stores are
+benchmarked on the write side through the streaming-ingest head-to-head of
+\Cref{ch:platform} and on the query side through a TPC-DS study (\Cref{ch:serving}). Object
 storage is provided by RustFS, an S3-compatible store; the table-format comparison
 considers Iceberg as the representative open format, with Delta Lake and Hudi left as
 future work.
@@ -91,16 +92,19 @@ future work.
 \section{Thesis Structure}
 
 \Cref{ch:domain} characterises the HCMC bus GPS domain and the workload it drives.
-\Cref{ch:background} introduces stream-processing concepts (event time, watermarks, sliding
-windows), the H3 spatial index, and storage-architecture background.
-\Cref{ch:related} surveys streaming-engine benchmarks and warehouse-versus-lakehouse
-storage work.
-\Cref{ch:design} describes the end-to-end system architecture and the streaming technology
-stack (Kafka, Spark, Doris).
-\Cref{ch:lakehouse} describes the two storage architectures and the lakehouse stack (object
-storage, Parquet, table formats, catalog) and their qualitative trade-offs.
-\Cref{ch:eval} reports the platform benchmark: engine throughput and latency, Kafka
-capacity and resilience, fault recovery, network sensitivity, and sink throughput.
-\Cref{ch:serving} compares the serving-layer storage architectures in a TPC-DS study.
-\Cref{ch:conclusion} synthesises the findings and details the proposed streaming-ingest
-benchmark.
+\Cref{ch:background} introduces the stream-processing concepts (event time, watermarks) and
+the warehouse-versus-lakehouse storage background the comparison rests on.
+\Cref{ch:related} surveys warehouse and lakehouse storage work and streaming-benchmark
+methodology.
+\Cref{ch:design} describes the end-to-end system, the cluster and deployment, the Kafka and
+Spark write path, and the technology stack (Kafka, Spark, Doris).
+\Cref{ch:lakehouse} describes the two storage architectures in depth: the warehouse's
+write and read path, the lakehouse stack (object storage, Parquet, table format, catalog),
+and the commit mechanics that later explain the benchmark outcomes.
+\Cref{ch:platform} reports the head-to-head streaming-ingest benchmark of the two storage
+architectures across ingest, freshness, query, footprint, resilience, schema evolution,
+and longevity, closing each axis with a mechanism analysis.
+\Cref{ch:serving} complements it with a TPC-DS comparison of the serving-layer storage
+engines.
+\Cref{ch:conclusion} synthesises the findings into recommendations, states the threats to
+validity, and lists the remaining extensions.

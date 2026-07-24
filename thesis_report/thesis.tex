@@ -60,32 +60,27 @@ versus a Lakehouse on the Ho Chi Minh City Bus GPS Stream}
 \counterwithin{table}{section}
 \counterwithin{figure}{section}
 
-% Platform-benchmark-only report (2026-07-04). The full-thesis chapters below are kept on
-% disk and can be re-enabled by uncommenting; this build includes only the streaming-ingest
-% platform benchmark (Doris two-tier vs Iceberg lakehouse).
-\include{chapters/main/platform_intro.tex}       % Introduction and Setup
-\include{chapters/main/platform_results.tex}     % Benchmark Results
-\include{chapters/main/platform_conclusion.tex}  % Threats to Validity and Conclusion
-
-% --- full-thesis chapters, excluded from this build (files preserved on disk) ---
-% \include{chapters/main/overview.tex}        % Introduction
-% \include{chapters/main/domain.tex}          % Bus GPS Domain Analysis
-% \include{chapters/main/methodology.tex}     % Background
-% \include{chapters/main/sys-design.tex}      % Related Work
-% \include{chapters/main/architecture.tex}    % System Design and Technology Stack
-% \include{chapters/main/lakehouse.tex}       % Storage Architectures: 2-tier vs lakehouse
-% \include{chapters/main/explanation_main}    % Implementation
-% \include{chapters/main/eval.tex}            % Evaluation (engine/Kafka/sink + platform)
-% \include{chapters/main/serving-storage.tex} % Serving-Layer Storage (TPC-DS)
-% \include{chapters/main/discussion.tex}      % Discussion and Conclusion
+% Platform-storage-focused thesis (refocused 2026-07-19). Engine benchmark (eval.tex)
+% and sketch-algorithm implementation (explanation_main.tex) are excluded from this
+% build (kept on disk); eval.tex's cluster table moved into architecture.tex and its
+% threats-to-validity into discussion.tex.
+\include{chapters/main/overview.tex}        % 1  Introduction
+\include{chapters/main/domain.tex}          % 2  Bus GPS Domain Analysis
+\include{chapters/main/methodology.tex}     % 3  Background
+\include{chapters/main/sys-design.tex}      % 4  Related Work
+\include{chapters/main/architecture.tex}    % 5  System Design (incl. cluster + tech stack)
+\include{chapters/main/lakehouse.tex}       % 6  Storage Architectures + store internals
+\include{chapters/main/platform_intro.tex}  % 7  Two-tier vs lakehouse under ingest
+\include{chapters/main/serving-storage.tex} % 8  Serving-Layer Storage (TPC-DS)
+\include{chapters/main/discussion.tex}      % 9  Discussion, Threats to Validity, Conclusion
 
 \bibliographystyle{plain}
 \bibliography{refs/thesis}
-% \nocite{*}  % disabled: only works actually cited in the platform thesis appear in References
+% \nocite{*}  % disabled: only works actually cited in the thesis appear in References
 
-% \appendix%
-% \include{chapters/back/design-docs.tex}   % excluded from platform-only build (kept on disk)
-% \include{chapters/back/test-suite.tex}    % excluded from platform-only build (kept on disk)
+\appendix%
+\include{chapters/back/design-docs.tex}
+\include{chapters/back/test-suite.tex}
 
 \backmatter%
 

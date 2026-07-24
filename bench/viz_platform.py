@@ -325,11 +325,18 @@ SCALE_SETS = [("rawlz4dense1m",   "rawlz4dense1m",   "dense\n1M"),
               ("rawlz4dense10m",  "rawlz4dense10m",  "dense\n10M"),
               ("rawlz4sparse10m", "rawlz4sparse10m", "sparse\n10M")]
 
+# streaming axes over the same 2x2 grid (run_raw_grid_stream.sh -> rawgrid<ds>_*). The
+# smoke variant is rawsmokegrid* and is excluded by the startswith("rawgrid") filters.
+GRID_SETS = [("rawgriddense1m",   "dense\n1M"),
+             ("rawgridsparse1m",  "sparse\n1M"),
+             ("rawgriddense10m",  "dense\n10M"),
+             ("rawgridsparse10m", "sparse\n10M")]
 
-def fig_scale(df):
-    """Left: footprint B/row per raw dataset (categorical: the composition story, lz4).
-    Right: cold-query latency vs table size (dense vs 3.9M; the comp dataset has no
-    query runs). Skips silently until the lz4 footprint runs exist."""
+
+def _scale_pts(df):
+    """Shared extraction for the footprint-density and query-scale figures: per grid dataset
+    (SCALE_SETS), the max rows, mean B/row, and mean cold-query latency per sink. Returns
+    None if the lz4 footprint runs don't exist yet."""
     d = df[df["engine"] == "spark"].copy()
     pts = {}
     for fp_pref, q_pref, _ in SCALE_SETS:
@@ -337,40 +344,52 @@ def fig_scale(df):
         q = (d[d["run_id"].str.startswith(f"{q_pref}_query") & d["query_mean_ms"].notna()]
              if q_pref else d.iloc[0:0])
         if fp.empty:
-            print(f"[viz] no {fp_pref} footprint rows; skip scale figure"); return
+            return None
         pts[fp_pref] = {
             "rows": fp.groupby("sink")["rows_ingested"].max(),
             "bpr": fp.groupby("sink")["bytes_per_row"].mean(),
             "qms": q.groupby("sink")["query_mean_ms"].mean(),   # mean over Q1-Q3
         }
-    recs = []
-    for fp_pref, _, _ in SCALE_SETS:
-        p = pts[fp_pref]
-        for sink in p["bpr"].index:
-            recs.append({"scale": fp_pref, "sink": sink,
-                         "rows": int(p["rows"].get(sink, 0)),
-                         "bytes_per_row": round(p["bpr"][sink], 1),
-                         "query_mean_ms": round(p["qms"].get(sink, float("nan")), 1)})
-    pd.DataFrame(recs).to_csv(CSV_DIR / "platform_scale.csv", index=False)
+    return pts
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.5, 3.8))
-    # left: categorical composition/size bars
+
+def fig_footprint_density(df):
+    """Per-cell on-disk density (B/row, lz4) across the size x cadence grid: the composition
+    story (Doris leaner on the lower-entropy sparse vehicles; winner never flips with size)."""
+    pts = _scale_pts(df)
+    if pts is None:
+        print("[viz] no lz4 grid footprint rows; skip fig_footprint_density"); return
+    recs = [{"dataset": pref, "sink": sink, "rows": int(pts[pref]["rows"].get(sink, 0)),
+             "bytes_per_row": round(pts[pref]["bpr"][sink], 1)}
+            for pref, _, _ in SCALE_SETS for sink in pts[pref]["bpr"].index]
+    pd.DataFrame(recs).to_csv(CSV_DIR / "platform_footprint_density.csv", index=False)
+
+    fig, ax = plt.subplots(figsize=(6.5, 3.8))
     x = np.arange(len(SCALE_SETS)); w = 0.35
     for i, sink in enumerate(("doris", "iceberg")):
         vals = [pts[pref]["bpr"].get(sink, np.nan) for pref, _, _ in SCALE_SETS]
-        ax1.bar(x + (i - 0.5) * w, vals, w, color=SINK_COLORS[sink], label=LABEL[sink])
+        ax.bar(x + (i - 0.5) * w, vals, w, color=SINK_COLORS[sink], label=LABEL[sink])
         for xi, v in zip(x + (i - 0.5) * w, vals):
             if v == v:
-                ax1.text(xi, v, f"{v:.1f}", ha="center", va="bottom", fontsize=8)
-    ax1.set_xticks(x)
-    ax1.set_xticklabels([lab for _, _, lab in SCALE_SETS], fontsize=8)
-    ax1.set_ylabel("On-disk bytes/row (lz4)")
-    ax1.set_title("Footprint per raw dataset (lz4)")
-    ax1.grid(alpha=0.3, axis="y"); ax1.legend(fontsize=8)
-    # right: query latency vs size (log-log), aggregated over composition per (sink,size)
-    # -- the message is "gap robust to size", and composition barely moves query latency.
+                ax.text(xi, v, f"{v:.1f}", ha="center", va="bottom", fontsize=8)
+    ax.set_xticks(x); ax.set_xticklabels([lab for _, _, lab in SCALE_SETS], fontsize=8)
+    ax.set_ylabel("On-disk bytes/row (lz4)")
+    ax.set_title("Footprint density per raw dataset (lz4)")
+    ax.grid(alpha=0.3, axis="y"); ax.legend(fontsize=8)
+    _save(fig, "eval_platform_footprint_density")
+
+
+def fig_query_scale(df):
+    """Cold query latency (mean Q1-Q3) vs table size (log-log), aggregated over composition
+    per (sink, size): the query verdict is robust to scale, and the Doris gap narrows because
+    only its windowed Q3 grows while Iceberg's fixed Spark SQL overhead does not."""
+    pts = _scale_pts(df)
+    if pts is None:
+        print("[viz] no lz4 grid query rows; skip fig_query_scale"); return
     SIZE_GROUPS = [("rawlz4dense1m", "rawlz4sparse1m"),
                    ("rawlz4dense10m", "rawlz4sparse10m")]
+    fig, ax = plt.subplots(figsize=(6, 3.8))
+    recs = []
     for sink in ("doris", "iceberg"):
         xs, qms = [], []
         for prefs in SIZE_GROUPS:
@@ -379,14 +398,301 @@ def fig_scale(df):
             if 0 in rws or any(q != q for q in qs):
                 continue
             xs.append(float(np.mean(rws))); qms.append(float(np.mean(qs)))
+        for xv, qv in zip(xs, qms):
+            recs.append({"sink": sink, "rows": int(xv), "query_mean_ms": round(qv, 1)})
         if len(xs) >= 2:
-            ax2.plot(xs, qms, "o-", color=SINK_COLORS[sink], label=LABEL[sink])
-    ax2.set_xscale("log"); ax2.set_yscale("log")
-    ax2.set_xlabel("Raw table size (rows)")
-    ax2.set_ylabel("Cold query latency (ms, mean Q1-Q3)")
-    ax2.set_title("Query latency vs table size")
-    ax2.grid(alpha=0.3, which="both"); ax2.legend(fontsize=8)
-    _save(fig, "eval_platform_scale")
+            ax.plot(xs, qms, "o-", color=SINK_COLORS[sink], label=LABEL[sink])
+    pd.DataFrame(recs).to_csv(CSV_DIR / "platform_query_scale.csv", index=False)
+    ax.set_xscale("log"); ax.set_yscale("log")
+    ax.set_xlabel("Raw table size (rows)")
+    ax.set_ylabel("Cold query latency (ms, mean Q1-Q3)")
+    ax.set_title("Query latency vs table size")
+    ax.grid(alpha=0.3, which="both"); ax.legend(fontsize=8)
+    _save(fig, "eval_platform_query_scale")
+
+
+def fig_query_grid(df):
+    """Per-query (Q1/Q2/Q3) cold latency vs table size across the grid, one panel per query,
+    aggregated over composition per size. Shows the per-query detail the medium headline used
+    to carry: Q1/Q2 stay cheap, only Doris's windowed Q3 grows with the table while Iceberg's
+    fixed Spark SQL overhead is flat throughout. Reads rawlz4<ds>_query rows."""
+    d = df[df["engine"] == "spark"].copy()
+    pts = _scale_pts(df)                     # rows per dataset come from the footprint rows
+    if pts is None:
+        print("[viz] no lz4 grid rows; skip fig_query_grid"); return
+    SIZE_GROUPS = [("rawlz4dense1m", "rawlz4sparse1m"),
+                   ("rawlz4dense10m", "rawlz4sparse10m")]
+    qids = ["Q1", "Q2", "Q3"]
+    def qlat(pref, qid, sink):               # per-query mean latency from the query rows
+        sub = d[d["run_id"].str.startswith(f"{pref}_query") & (d["query_id"] == qid)
+                & d["query_mean_ms"].notna()]
+        m = sub.groupby("sink")["query_mean_ms"].mean()
+        return float(m[sink]) if sink in m.index else np.nan
+    recs = []
+    fig, axes = plt.subplots(1, 3, figsize=(11, 3.6), sharey=True)
+    any_data = False
+    for ax, qid in zip(axes, qids):
+        for sink in ("doris", "iceberg"):
+            xs, ys = [], []
+            for prefs in SIZE_GROUPS:
+                rws = [float(pts[p]["rows"].get(sink, np.nan)) for p in prefs]
+                lats = [qlat(p, qid, sink) for p in prefs]
+                if all(r == r for r in rws) and all(v == v for v in lats):
+                    xs.append(float(np.mean(rws))); ys.append(float(np.mean(lats)))
+            for xv, yv in zip(xs, ys):
+                recs.append({"query": qid, "sink": sink, "rows": int(xv),
+                             "query_mean_ms": round(yv, 1)})
+            if len(xs) >= 2:
+                ax.plot(xs, ys, "o-", color=SINK_COLORS[sink], label=LABEL[sink]); any_data = True
+        ax.set_xscale("log"); ax.set_yscale("log")
+        ax.set_title(qid); ax.set_xlabel("Table size (rows)")
+        ax.grid(alpha=0.3, which="both")
+    if not any_data:
+        plt.close(fig); print("[viz] no grid per-query rows; skip fig_query_grid"); return
+    pd.DataFrame(recs).to_csv(CSV_DIR / "platform_query_grid.csv", index=False)
+    axes[0].set_ylabel("Cold query latency (ms, log)")
+    axes[0].legend(fontsize=8)
+    fig.suptitle("Per-query cold latency vs table size (Q1 point lookup, Q2 range scan, "
+                 "Q3 windowed LAG)", fontsize=10)
+    _save(fig, "eval_platform_query_grid")
+
+
+# ── footprint scalability: total on-disk size vs table size across the grid ───────
+COMP_COLOR = {"dense": "#d62728", "sparse": "#9467bd"}
+
+
+def fig_footprint_scale(df):
+    """Footprint SCALABILITY across the size x cadence grid: does the storage gap hold as the
+    table grows 1M -> 10M? Left: total on-disk size (MiB, log) vs rows (log) for
+    {doris,iceberg} x {dense,sparse}; both slopes ~1 (linear scaling), Iceberg above Doris at
+    both sizes. Right: the Iceberg/Doris footprint ratio vs size, which stays ~1.7x (the
+    lakehouse never catches up). Reads the lz4 grid footprint rows (rawlz4<ds>_fp)."""
+    d = df[df["engine"] == "spark"].copy()
+    pts = {}
+    for fp_pref, _q, _lab in SCALE_SETS:
+        fp = d[d["run_id"].str.startswith(f"{fp_pref}_fp") & d["footprint_gib"].notna()]
+        if fp.empty:
+            print(f"[viz] no {fp_pref} footprint rows; skip fig_footprint_scale"); return
+        pts[fp_pref] = {"comp": "dense" if "dense" in fp_pref else "sparse",
+                        "rows": fp.groupby("sink")["rows_ingested"].max(),
+                        "gib": fp.groupby("sink")["footprint_gib"].mean()}
+    # series keyed by (sink, composition); ratio keyed by (composition, rows)
+    series, wide = {}, {}
+    for p in pts.values():
+        for sink in p["gib"].index:
+            r = float(p["rows"].get(sink, np.nan)); g = float(p["gib"][sink])
+            series.setdefault((sink, p["comp"]), []).append((r, g))
+            wide.setdefault((p["comp"], round(r)), {})[sink] = g
+    recs = []
+    for (comp, rows_v), g in sorted(wide.items(), key=lambda kv: (kv[0][0], kv[0][1])):
+        if {"doris", "iceberg"} <= set(g):
+            recs.append({"composition": comp, "rows": rows_v,
+                         "doris_mib": round(g["doris"] * 1024, 2),
+                         "iceberg_mib": round(g["iceberg"] * 1024, 2),
+                         "ratio_ice_over_doris": round(g["iceberg"] / g["doris"], 3)})
+    pd.DataFrame(recs).to_csv(CSV_DIR / "platform_footprint_scale.csv", index=False)
+
+    fig, (axL, axR) = plt.subplots(1, 2, figsize=(9.5, 3.8))
+    for (sink, comp), vals in sorted(series.items()):
+        vals = sorted(vals)
+        axL.plot([v[0] for v in vals], [v[1] * 1024 for v in vals], marker="o",
+                 color=SINK_COLORS[sink], linestyle="-" if comp == "dense" else "--",
+                 label=f"{LABEL[sink].split()[0]} / {comp}")
+    axL.set_xscale("log"); axL.set_yscale("log")
+    axL.set_xlabel("Table size (rows)"); axL.set_ylabel("On-disk size (MiB, lz4)")
+    axL.set_title("Footprint vs table size (both scale linearly)")
+    axL.grid(alpha=0.3, which="both"); axL.legend(fontsize=7)
+    for comp in ("dense", "sparse"):
+        sub = sorted([r for r in recs if r["composition"] == comp], key=lambda r: r["rows"])
+        if len(sub) >= 2:
+            axR.plot([r["rows"] for r in sub], [r["ratio_ice_over_doris"] for r in sub],
+                     marker="s", color=COMP_COLOR[comp],
+                     linestyle="-" if comp == "dense" else "--", label=comp)
+    axR.axhline(1.0, color="#bbb", lw=0.8, ls=":")           # parity reference
+    axR.set_xscale("log"); axR.set_ylim(0, 2.2)
+    axR.set_xlabel("Table size (rows)")
+    axR.set_ylabel("Footprint ratio (Iceberg / Doris)")
+    axR.set_title("Density gap vs table size (scale-stable)")
+    axR.grid(alpha=0.3, which="both"); axR.legend(fontsize=8, title="composition")
+    _save(fig, "eval_platform_footprint_scale")
+
+
+# ── streaming grid: Axis-1 throughput per dataset (20K + 100K) ────────────────────
+def fig_grid_throughput(df):
+    """Sustained commit rate per grid dataset at 20K and 100K: the throughput tie across
+    size/composition, with the mild key-skew dip at the 100K ceiling. rawgrid<ds>_ ingest."""
+    d = df[df["run_id"].str.startswith("rawgrid") & df["write_rps"].notna()
+           & df["rate_rps"].notna()].copy()
+    if d.empty:
+        print("[viz] no grid throughput rows; skip fig_grid_throughput"); return
+    d["dskey"] = "rawgrid" + d["slice"].astype(str)
+    label = {p: l for p, l in GRID_SETS}
+    present = [p for p, _ in GRID_SETS if p in set(d["dskey"])]
+    if not present:
+        print("[viz] no recognised grid ds; skip fig_grid_throughput"); return
+    rates = sorted(d["rate_rps"].dropna().unique())
+    tg = (d.groupby(["dskey", "sink", "rate_rps"])["write_rps"]
+          .agg(["mean", "std"]).reset_index())
+    tg.to_csv(CSV_DIR / "platform_grid_throughput.csv", index=False)
+    xlab = [label[p] for p in present]; x = np.arange(len(present))
+    fig, ax = plt.subplots(figsize=(7, 4))
+    combos = [(s, r) for s in ("doris", "iceberg") for r in rates]
+    w = 0.8 / max(len(combos), 1)
+    for j, (sink, rate) in enumerate(combos):
+        vals, errs = [], []
+        for p in present:
+            row = tg[(tg.dskey == p) & (tg.sink == sink) & (tg.rate_rps == rate)]
+            vals.append(row["mean"].iloc[0] if not row.empty else np.nan)
+            errs.append(row["std"].iloc[0] if not row.empty else 0)
+        off = (j - (len(combos) - 1) / 2) * w
+        ax.bar(x + off, vals, w, yerr=np.nan_to_num(errs), capsize=2,
+               color=SINK_COLORS[sink], alpha=1.0 if rate == min(rates) else 0.5,
+               label=f"{LABEL[sink]} @{int(rate/1000)}k")
+    ax.set_xticks(x); ax.set_xticklabels(xlab, fontsize=8)
+    ax.set_ylabel("Sustained commit rate (rows/s)")
+    ax.set_title("Axis 1: throughput per grid dataset")
+    ax.grid(alpha=0.3, axis="y"); ax.legend(fontsize=7)
+    _save(fig, "eval_platform_grid_throughput")
+
+
+# ── streaming grid: Axis-1 freshness per dataset at the 20K sustained rate ─────────
+def fig_grid_freshness(df):
+    """Freshness p50 (p95 whisker) per grid dataset at the 20K sustained rate. rawgrid<ds>_."""
+    d = df[df["run_id"].str.startswith("rawgrid") & (df["rate_rps"] == 20000)
+           & df["freshness_p50_ms"].notna()].copy()
+    if d.empty:
+        print("[viz] no grid freshness @20k rows; skip fig_grid_freshness"); return
+    d["dskey"] = "rawgrid" + d["slice"].astype(str)
+    label = {p: l for p, l in GRID_SETS}
+    present = [p for p, _ in GRID_SETS if p in set(d["dskey"])]
+    fg = (d.groupby(["dskey", "sink"])[["freshness_p50_ms", "freshness_p95_ms"]]
+          .mean().reset_index())
+    fg.to_csv(CSV_DIR / "platform_grid_freshness_20k.csv", index=False)
+    xlab = [label[p] for p in present]; x = np.arange(len(present)); w2 = 0.35
+    fig, ax = plt.subplots(figsize=(7, 4))
+    for i, sink in enumerate(("doris", "iceberg")):
+        p50, p95 = [], []
+        for p in present:
+            row = fg[(fg.dskey == p) & (fg.sink == sink)]
+            p50.append(row["freshness_p50_ms"].iloc[0] if not row.empty else np.nan)
+            p95.append(row["freshness_p95_ms"].iloc[0] if not row.empty else np.nan)
+        p50 = np.array(p50, float); p95 = np.array(p95, float)
+        ax.bar(x + (i - 0.5) * w2, p50, w2, yerr=np.clip(p95 - p50, 0, None), capsize=3,
+               color=SINK_COLORS[sink], label=LABEL[sink])
+        for xi, v in zip(x + (i - 0.5) * w2, p50):
+            if v == v:
+                ax.text(xi, v, f"{v/1000:.1f}", ha="center", va="bottom", fontsize=7)
+    ax.set_xticks(x); ax.set_xticklabels(xlab, fontsize=8)
+    ax.set_ylabel("Freshness p50 ms (whisker=p95)")
+    ax.set_title("Axis 1: freshness at the 20K sustained rate")
+    ax.grid(alpha=0.3, axis="y"); ax.legend(fontsize=8)
+    _save(fig, "eval_platform_grid_freshness")
+
+
+def fig_grid_freshness_100k(df):
+    """Freshness p50 (p95 whisker) per grid dataset at the 100K ceiling rate. Under saturation
+    the commit backlog grows, so the freshness gap widens sharply and the dense-1M feed's
+    9-vehicle key skew gives Iceberg an outsized tail. rawgrid<ds>_ ingest rows @100K."""
+    d = df[df["run_id"].str.startswith("rawgrid") & (df["rate_rps"] == 100000)
+           & df["freshness_p50_ms"].notna()].copy()
+    if d.empty:
+        print("[viz] no grid freshness @100k rows; skip fig_grid_freshness_100k"); return
+    d["dskey"] = "rawgrid" + d["slice"].astype(str)
+    label = {p: l for p, l in GRID_SETS}
+    present = [p for p, _ in GRID_SETS if p in set(d["dskey"])]
+    g = (d.groupby(["dskey", "sink"])[["freshness_p50_ms", "freshness_p95_ms"]]
+         .mean().reset_index())
+    g.to_csv(CSV_DIR / "platform_grid_freshness_100k.csv", index=False)
+    xlab = [label[p] for p in present]; x = np.arange(len(present)); w = 0.35
+    fig, ax = plt.subplots(figsize=(7, 4))
+    for i, sink in enumerate(("doris", "iceberg")):
+        p50, p95 = [], []
+        for p in present:
+            row = g[(g.dskey == p) & (g.sink == sink)]
+            p50.append(row["freshness_p50_ms"].iloc[0] if not row.empty else np.nan)
+            p95.append(row["freshness_p95_ms"].iloc[0] if not row.empty else np.nan)
+        p50 = np.array(p50, float); p95 = np.array(p95, float)
+        ax.bar(x + (i - 0.5) * w, p50, w, yerr=np.clip(p95 - p50, 0, None), capsize=3,
+               color=SINK_COLORS[sink], label=LABEL[sink])
+        for xi, v in zip(x + (i - 0.5) * w, p50):
+            if v == v:
+                ax.text(xi, v, f"{v/1000:.1f}", ha="center", va="bottom", fontsize=7)
+    ax.set_xticks(x); ax.set_xticklabels(xlab, fontsize=8)
+    ax.set_ylabel("Freshness p50 ms (whisker=p95)")
+    ax.set_title("Axis 1: freshness at the 100K ceiling rate")
+    ax.grid(alpha=0.3, axis="y"); ax.legend(fontsize=8)
+    _save(fig, "eval_platform_grid_freshness_100k")
+
+
+# ── streaming grid: A3 read-under-write penalty across the 2x2 ────────────────────
+def fig_grid_uw(df):
+    """Under-write penalty (mean Q1-Q3 query_delta_uw_ms) per grid dataset. Each cell's
+    delta is uw - its OWN in-session cold pass (rawgrid<ds>_uw_ rows)."""
+    d = df[df["run_id"].str.startswith("rawgrid") & df["run_id"].str.contains("_uw_")
+           & df["query_delta_uw_ms"].notna()].copy()
+    if d.empty:
+        print("[viz] no grid under-write rows; skip fig_grid_uw"); return
+    d["dskey"] = "rawgrid" + d["slice"].astype(str)
+    label = {p: l for p, l in GRID_SETS}
+    present = [p for p, _ in GRID_SETS if p in set(d["dskey"])]
+    g = d.groupby(["dskey", "sink"])["query_delta_uw_ms"].mean().reset_index()
+    g.to_csv(CSV_DIR / "platform_grid_uw.csv", index=False)
+    xlab = [label[p] for p in present]; x = np.arange(len(present)); w = 0.35
+    fig, ax = plt.subplots(figsize=(8, 4))
+    negative = (g["query_delta_uw_ms"] < 0).any()
+    for i, sink in enumerate(("doris", "iceberg")):
+        vals = [g[(g.dskey == p) & (g.sink == sink)]["query_delta_uw_ms"].mean()
+                for p in present]
+        ax.bar(x + (i - 0.5) * w, vals, w, color=SINK_COLORS[sink], label=LABEL[sink])
+        for xi, v in zip(x + (i - 0.5) * w, vals):
+            if v == v:
+                ax.text(xi, v, f"{v:.0f}", ha="center",
+                        va="bottom" if v >= 0 else "top", fontsize=8)
+    if negative:
+        ax.set_yscale("symlog", linthresh=10); ax.axhline(0, color="#888", lw=0.6)
+    ax.set_xticks(x); ax.set_xticklabels(xlab, fontsize=8)
+    ax.set_ylabel("Under-write penalty (ms, uw - cold)")
+    ax.set_title("A3: read-under-write penalty per grid dataset")
+    ax.grid(alpha=0.3, axis="y"); ax.legend(fontsize=8)
+    _save(fig, "eval_platform_grid_uw")
+
+
+# ── resilience (Axis 4a) on the grid 1M pair (composition under fault) ────────────
+def fig_grid_recovery(df):
+    """Recovery time per fault on the grid 1M pair (dense-1M vs sparse-1M). The sole
+    resilience figure in the grid-only report; recovery is rate x fault-window bounded, so
+    the pair shows the composition/partition-skew contrast. rawgrid{dense1m,sparse1m}_ faults.
+    netem is EXCLUDED: its injected delay hits Doris's BE nodes (stackie2/3) but not Iceberg's
+    RustFS (stackie1), a topology artifact rather than a store comparison. Kills only."""
+    d = df[df["run_id"].str.startswith("rawgrid") & df["fault"].notna()
+           & (df["fault"] != "netem")].copy()
+    if d.empty:
+        print("[viz] no grid fault rows; skip fig_grid_recovery"); return
+    d["dskey"] = "rawgrid" + d["slice"].astype(str)
+    label = {p: l.replace("\n", "-") for p, l in GRID_SETS}
+    present = [p for p, _ in GRID_SETS if p in set(d["dskey"])]
+    g = d.groupby(["dskey", "sink", "fault"])["recovery_s"].mean().reset_index()
+    g.to_csv(CSV_DIR / "platform_grid_recovery.csv", index=False)
+    faults = sorted(d["fault"].dropna().unique())
+    cells = [(p, flt) for p in present for flt in faults]
+    xlab = [f"{label[p]}\n{flt}" for p, flt in cells]; x = np.arange(len(cells)); w = 0.38
+    fig, ax = plt.subplots(figsize=(9.5, 4))
+    for i, sink in enumerate(("doris", "iceberg")):
+        vals = []
+        for p, flt in cells:
+            row = g[(g.dskey == p) & (g.sink == sink) & (g.fault == flt)]
+            vals.append(row["recovery_s"].iloc[0] if not row.empty else np.nan)
+        ax.bar(x + (i - 0.5) * w, np.nan_to_num(vals), w, color=SINK_COLORS[sink],
+               label=LABEL[sink])
+        for xi, v in zip(x + (i - 0.5) * w, vals):
+            if v != v:
+                ax.text(xi, 0.02, "no rec.\nin window", ha="center", va="bottom",
+                        fontsize=6, rotation=90, color="#900")
+    ax.set_xticks(x); ax.set_xticklabels(xlab, fontsize=7)
+    ax.set_ylabel("Recovery time (s)")
+    ax.set_title("Axis 4a: fault recovery on the grid 1M pair")
+    ax.grid(alpha=0.3, axis="y"); ax.legend(fontsize=8)
+    _save(fig, "eval_platform_grid_recovery")
 
 
 # ── longevity: maintenance debt over a long sustained ingest ─────────────────────
@@ -540,28 +846,22 @@ def main():
     fig_footprint(agg[agg["codec"] == "lz4"])
     fig_recovery(agg)
     if not raw.empty:
-        fig_throughput(raw, suffix="_raw")
-        # doris/flink raw: the connector commits ~0 rows (known limitation), so its few
-        # freshness samples (from the one partially-committing 3k rep) are artifacts --
-        # near-zero bars would read as "freshest" -- keep the cell only in the throughput
-        # figure, which is what actually shows the collapse.
-        fig_freshness(raw[~((raw["sink"] == "doris") & (raw["engine"] == "flink"))],
-                      suffix="_raw")
-        # raw query rows come from three sessions on different tables (rawstatic 879k,
-        # rawscale 3.9M, rawuw 879k+ingest): never pool them. The static figure keeps
-        # the identical-879k dataset; the uw figure is the self-consistent cold+uw pair
-        # measured in one session; rawscale feeds fig_scale only.
-        fig_query(raw[raw["run_id"].str.startswith("rawstatic_")], suffix="_raw")
-        fig_query(raw[raw["run_id"].str.startswith("rawuw_")], suffix="_raw_uw")
-        # lz4-only, dense dataset only: the headline identical-dataset comparison
-        # (the comp/scale lz4 datasets appear per-dataset in fig_scale; pooling the
-        # three into one mean would mix compositions)
-        fig_footprint(raw[raw["run_id"].str.startswith("rawlz4dense")], suffix="_raw")
-        # Axis 4a raw re-scope (2026-07-12): stateless raw sink + fault injection,
-        # with freshness-spike / commit-stall / delivery-correctness columns
-        fig_recovery(raw, suffix="_raw")
-        fig_scale(raw)
-        fig_schema(raw)   # Axis 4b now on the raw 2x2 (rawlz4*_schema_*)
+        # GRID-ONLY report (2026-07-18): the medium-slice headline figures were dropped; every
+        # dataset-sensitive axis reports on the size x cadence grid, where each cell is still
+        # identical rows in both stores. Axis 2 (query): mean-vs-size + per-query breakdown.
+        fig_query_scale(raw)         # cold query latency (mean Q1-Q3) vs table size
+        fig_query_grid(raw)          # per-query Q1/Q2/Q3 latency vs size (breakdown)
+        # Axis 3 (footprint): per-cell density bars + growth/ratio scalability.
+        fig_footprint_density(raw)
+        fig_footprint_scale(raw)
+        fig_schema(raw)   # Axis 4b on the raw 2x2 (rawlz4*_schema_*)
+        # Axis 1 streaming (throughput + freshness) + A3 under-write on the grid.
+        fig_grid_throughput(raw)       # throughput per dataset (20K + 100K)
+        fig_grid_freshness(raw)        # freshness p50 at the 20K sustained rate
+        fig_grid_freshness_100k(raw)   # freshness at the 100K ceiling (gap widens under load)
+        fig_grid_uw(raw)
+        # Axis 4a resilience on the grid 1M pair (rawgrid dense1m/sparse1m fault rows).
+        fig_grid_recovery(raw)
     fig_longevity()
     headtohead(df)
     print(f"Figures -> {FIG_DIR}\nTables -> {CSV_DIR}")

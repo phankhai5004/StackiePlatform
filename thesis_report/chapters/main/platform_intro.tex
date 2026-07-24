@@ -1,21 +1,16 @@
-\chapter{Introduction and Setup}
-\label{ch:setup}
+\chapter{Two-Tier Warehouse versus Lakehouse under Streaming Ingest}
+\label{ch:platform}
 
 \section{Motivation}
 
-A streaming data platform must ingest a high-velocity event stream, process it, and serve
-the result to downstream analytics. The storage and serving stage admits two dominant
-designs. In a \emph{two-tier} architecture the streaming engine writes directly into a
-tightly coupled real-time OLAP warehouse; storage and compute are co-located, giving low
-query latency and simple operations at the cost of a proprietary on-disk format. In a
-\emph{lakehouse} the engine writes into an open table format on object storage that any
-engine can query in place; storage and compute are decoupled, giving open, cheap, evolvable
-storage at the cost of higher query latency and a larger operational surface.
-
-This report benchmarks the two architectures head to head under \emph{streaming ingest},
-using Apache Doris as the two-tier warehouse and Apache Iceberg over Apache Parquet on
-RustFS object storage, catalogued by Apache Gravitino, as the lakehouse. The guiding
-question is:
+The storage and serving stage of the platform admits the two dominant designs described in
+\Cref{ch:lakehouse}: the \emph{two-tier} architecture, in which the streaming engine writes
+directly into a tightly coupled real-time OLAP warehouse (here Apache Doris), and the
+\emph{lakehouse}, in which it writes into an open table format (Apache Iceberg over Apache
+Parquet) on RustFS object storage, catalogued by Apache Gravitino. This chapter benchmarks
+the two architectures head to head under \emph{streaming ingest}, where the write path,
+not the read path, is under test; the serving-layer TPC-DS study of \Cref{ch:serving}
+complements it on the query side. The guiding question is:
 \begin{quote}
 \textit{For a streaming telemetry workload on a fixed cluster, how do a two-tier
 OLAP-warehouse architecture and an open-table-format lakehouse compare on ingest throughput
@@ -33,86 +28,40 @@ stored in Doris \texttt{stackie.gps\_raw}. Each event carries (JSON, $\sim$300 b
 longitude/latitude, and a set of booleans; the producer stamps a wall-clock \texttt{emit\_t}
 at send time for freshness measurement.
 
-The primary benchmark workload is the \textbf{medium slice} (50 vehicles, 16--22 June 2025,
-1{,}095{,}348 events; 879{,}441 rows after the HCMC bounding-box filter), replayed from
-pre-exported partitioned CSV files for deterministic replay. The three identical-dataset
-axes (storage footprint, query latency, and schema evolution) are additionally stressed
-across a size$\,\times\,$cadence 2$\times$2 of whole-vehicle band slices (dense and sparse
-compositions at 1 and 10\,M rows), which isolates table size from data composition.
+The benchmark workload is a size$\,\times\,$cadence 2$\times$2 grid of whole-vehicle band
+slices drawn from this stream: dense ($\sim$10\,s reporting cadence) and sparse ($\sim$30\,s)
+compositions, each built at 1 and 10\,M rows (\Cref{tab:scale-datasets}), all replayed from
+pre-exported partitioned CSV files for deterministic replay. Crossing size and composition
+isolates the two factors, and every dataset-sensitive axis is reported across the grid, where
+each cell loads \emph{identical} rows into both stores so any difference is the store, not the
+data. The two dataset-invariant axes replay a single representative grid feed: resilience
+(recovery is rate$\,\times\,$fault-window bounded) uses the 1M pair, and the 90-minute
+longevity study (a looped feed washes out dataset size) uses the dense-10M feed.
 
-\section{Cluster}
-\label{sec:cluster}
-
-All experiments run on a three-node cluster: \texttt{stackie1} (master/FE),
-\texttt{stackie2}, \texttt{stackie3}. Each node has 8 vCPU and 15 GiB RAM (Intel Xeon Gold
-6148 @ 2.40 GHz), interconnected by a 1 Gbps LAN
-($125\,\text{MB/s} \approx 125{,}000$ 1-KB messages/second).
-
-\begin{table}[ht]
-\centering
-\caption{Cluster configuration summary (from baseline snapshot 2026-05-30).}
-\label{tab:cluster}
-\begin{tabular}{ll}
-\toprule
-Parameter              & Value \\
-\midrule
-Nodes                  & 3 (stackie1/2/3) \\
-CPUs per node          & 8 vCPU (Intel Xeon Gold 6148 @ 2.40 GHz) \\
-RAM per node           & 15 GiB \\
-Network                & 1 Gbps LAN \\
-Kafka brokers          & 3 (KRaft, no ZooKeeper) \\
-Spark workers          & 3 $\times$ 7 cores = 21 total \\
-Doris FE               & stackie1:9030 / 8030 \\
-Doris BE               & stackie2, stackie3 \\
-Object store           & RustFS (S3-compatible), stackie1:9000 \\
-Catalog                & Gravitino Iceberg REST, stackie1:9181 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\section{The Two Architectures}
-\label{ch:lakehouse}
-
-\paragraph{Two-tier (streaming engine + OLAP warehouse).}
-In the two-tier design the streaming engine writes directly into a real-time analytical
-(OLAP) warehouse, here Apache Doris. Storage and compute are co-located inside the
-warehouse: data is ingested through a write path tuned for the warehouse's own columnar
-format, indexed on arrival, and served by the warehouse's massively-parallel (MPP) query
-engine over the MySQL protocol. The result is a tightly coupled system with low query
-latency and simple operations, at the cost of a proprietary on-disk format and storage that
-cannot be read by other engines without going through the warehouse.
-
-\paragraph{Lakehouse (streaming engine + open table format on object storage).}
-In the lakehouse design the streaming engine writes into an \emph{open table format} (here
-Apache Iceberg) layered over columnar files (Apache Parquet) on a horizontally scalable
-object store (RustFS, an S3-compatible store), with a catalog (Apache Gravitino Iceberg REST
-service) tracking table metadata. Storage and compute are decoupled: any engine that
-understands the table format (Spark, Trino, or the warehouse acting as an external reader)
-can query the same files in place. The result is an open, engine-agnostic storage tier with
-cheap object storage and schema/partition evolution, at the cost of higher query latency and
-the operational surface of managing object storage, table metadata, and compaction. Iceberg
-stands in for the open table formats; Delta Lake and Apache Hudi were brought up but proved
-fragile to commit reliably against the RustFS endpoint (\Cref{ch:conclusion}).
-
-\Cref{tab:arch-tradeoffs} summarises the qualitative differences that the benchmark makes
-concrete.
+The bands are defined by per-vehicle reporting rate over June within the HCMC bounding box: a
+\emph{dense} vehicle emits $\geq$4{,}500 rows per active day ($\sim$10\,s cadence), a
+\emph{sparse} one $\leq$3{,}200 ($\sim$30\,s), with the ambiguous middle band dropped so the
+two compositions stay clean. Whole vehicles are drawn in a deterministic \texttt{md5(id)}
+order until the target row count is met, so each vehicle's native sampling density is
+preserved (\texttt{bench/build\_shared\_dataset.py}, stage \texttt{raw\_band}); random
+row-sampling would flatten the very property under test. \Cref{tab:scale-datasets} lists the
+four resulting datasets, and the $\sim$9$\times$ size step at fixed composition tests scale
+directly.
 
 \begin{table}[ht]
 \centering
-\caption{Qualitative trade-offs between the two-tier warehouse and the lakehouse storage
-architectures for a streaming workload.}
-\label{tab:arch-tradeoffs}
-\begin{tabular}{lll}
+\caption{The four raw datasets of the size$\,\times\,$cadence 2$\times$2: whole-vehicle band
+slices of the June production stream (HCMC bounding box, 5 columns
+\texttt{vehicle,\,event\_t,\,speed,\,x,\,y}). The same rows load into both stores.}
+\label{tab:scale-datasets}
+\begin{tabular}{lrrr}
 \toprule
-Dimension & Two-tier (Doris) & Lakehouse (Iceberg on RustFS) \\
+Dataset & Rows & Vehicles & Median per-vehicle gap \\
 \midrule
-Storage--compute & coupled (inside warehouse) & decoupled (object store + any engine) \\
-On-disk format & proprietary columnar & open (Parquet + table format) \\
-Query latency & low (MPP, indexed) & higher (object-store reads) \\
-Storage cost & warehouse nodes & cheap object storage \\
-Schema evolution & light schema change & metadata evolution (snapshot) \\
-Multi-engine access & via the warehouse only & native (Spark, Trino, \ldots) \\
-Operational surface & one system & store + table format + catalog + compaction \\
+dense-1M   & 1{,}117{,}146  & 9   & 10\,s \\
+sparse-1M  & 1{,}008{,}812  & 31  & 30\,s \\
+dense-10M  & 10{,}045{,}107 & 72  & 10\,s \\
+sparse-10M & 10{,}006{,}063 & 292 & 30\,s \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -123,19 +72,28 @@ Operational surface & one system & store + table format + catalog + compaction \
 The same Kafka \texttt{ufms.telemetry} stream is written to both stores by symmetric PySpark
 jobs through the native connectors (\texttt{spark-doris-connector} 26.0.0, Iceberg runtime
 1.11.0), never through a hand-rolled Stream Load path, so the two legs differ only in the
-sink. The producer replays the medium slice into Kafka at a fixed input rate
-$\in \{3, 10, 20, 100\}$\,K\,events/s (\texttt{PRODUCER\_REALTIME=1}), with a 60\,s warm-up
+sink. All measurements run on the three-node cluster of \Cref{sec:cluster}
+(\Cref{tab:cluster}), which also hosts the object store (RustFS, stackie1:9000) and the
+Gravitino Iceberg REST catalog (stackie1:9181). The producer replays a grid feed into Kafka
+at a fixed input rate (20\,K sustained and
+100\,K ceiling for the streaming axes; \texttt{PRODUCER\_REALTIME=1}), with a 60\,s warm-up
 and a 300\,s steady-state window, $n{=}3$ repetitions per cell, mean\,$\pm$\,sd, following
 established stream-benchmarking discipline~\cite{Ifath2025streamline, KarimovEtAl2018}. Only
 the services of the architecture under test run during a measurement (the 15\,GiB nodes
-cannot host Doris, Spark, and Gravitino simultaneously).
+cannot host Doris, Spark, and Gravitino simultaneously). Iceberg stands in for the open
+table formats: Delta Lake and Apache Hudi were brought up but proved fragile to commit
+reliably against the RustFS endpoint, and a one-format lakehouse leg keeps the comparison
+clean (\Cref{sec:future-lakehouse-bench}).
 
 The benchmark measures the \emph{raw} shape, a pass-through of the original telemetry
 events (one committed row per input event), which is the master data that dominates disk at
-scale. The static axes (query latency, storage footprint, schema evolution) load one
-\emph{identical} raw dataset into both stores
-(\texttt{bench/build\_shared\_dataset.py}; 879{,}441 rows), so
-any difference is the store, not the data. Results are stored in
+scale. Every dataset-sensitive axis, the static ones (query latency, storage footprint,
+schema evolution) and the streaming ones (throughput, freshness, read-under-write), is
+reported across the size$\,\times\,$cadence grid, each cell loading or replaying \emph{identical}
+rows into both stores (\texttt{bench/build\_shared\_dataset.py}; grid CSV feeds exported by
+\texttt{bench/export\_grid\_csv.py}, streaming axes driven by
+\texttt{bench/run\_raw\_grid\_stream.sh}), so any difference is the store, not the data.
+Results are stored in
 \texttt{ufms.platform\_results}; the harness is \texttt{bench/run\_platform.sh} and figures
 are produced by \texttt{bench/viz\_platform.py}.
 
@@ -160,3 +118,5 @@ transform is UTC (a one-partition offset at UTC+7), and Doris buckets rows withi
 partition (\texttt{HASH(vehicle)}, 4 buckets) as a requirement of its MPP execution model,
 for which Iceberg has no counterpart that a lakehouse operator would deploy for this
 workload.
+
+\input{chapters/main/platform_results.tex}

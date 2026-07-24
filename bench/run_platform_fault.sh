@@ -98,9 +98,13 @@ ensure_doris_raw_table() { doris_exec "CREATE TABLE IF NOT EXISTS platform_raw_s
 SINK_PID=""; FLINK_JOB=""
 sink_start() {
     [[ "$RAW" == 1 && "$SINK" == doris ]] && { ensure_doris_raw_table; doris_exec "TRUNCATE TABLE platform_raw_speed;" || true; }
+    # iceberg raw: drop the table per cell so snapshot metadata never accumulates across
+    # cells/runs (a bloated platform_raw makes every catalog GET time out at 10M). The sink
+    # recreates it fresh via CREATE TABLE IF NOT EXISTS.
+    [[ "$RAW" == 1 && "$SINK" == iceberg ]] && { curl -s -o /dev/null --max-time 90 -X DELETE "http://stackie1:9181/iceberg/v1/namespaces/ufms/tables/platform_raw?purgeRequested=false" 2>/dev/null || true; }
     if [[ "$ENGINE" == spark ]]; then
         rm -rf "/tmp/checkpoints/lakehouse_${SINK}"
-        nohup env PYSPARK_PYTHON="$PY" PYSPARK_DRIVER_PYTHON="$PY" "$SPARK_HOME/bin/spark-submit" --master spark://stackie1:7077 engines/spark/lakehouse_sink.py --sink "$SINK" --topic "$TOPIC" --trigger-s "$TRIGGER_S" --codec "$CODEC" $RAW_FLAG > "$D/engine.log" 2>&1 &
+        nohup env PYSPARK_PYTHON="$PY" PYSPARK_DRIVER_PYTHON="$PY" "$SPARK_HOME/bin/spark-submit" --master spark://stackie1:7077 ${SINK_SPARK_CONF:-} engines/spark/lakehouse_sink.py --sink "$SINK" --topic "$TOPIC" --trigger-s "$TRIGGER_S" --codec "$CODEC" $RAW_FLAG > "$D/engine.log" 2>&1 &
         SINK_PID=$!
     else
         local sub; sub=$("$FLINK_HOME/bin/flink" run -d -py engines/flink/lakehouse_sink.py -pyexec "$PY" -pyclientexec "$PY" -- --sink "$SINK" --topic "$TOPIC" --window-s "$WINDOW_S" --codec "$CODEC" $RAW_FLAG 2>&1 | tee "$D/engine.log")
