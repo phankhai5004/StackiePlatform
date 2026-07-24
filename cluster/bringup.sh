@@ -54,7 +54,7 @@ start_profile() {
     fi
 
     if want gravitino; then
-        log "gravitino iceberg-rest…"; bash cluster/install_gravitino.sh start || true
+        log "gravitino iceberg-rest ($COORD_NODE)…"; S "$COORD_NODE" "systemctl start stackie-gravitino" || true
     fi
 
     log "spark (master+workers from $COORD_NODE)…"
@@ -68,7 +68,7 @@ start_profile() {
 
 stop_all() {
     log "grafana…"; S "$COORD_NODE" "systemctl stop grafana-server" || true
-    log "gravitino…"; bash cluster/install_gravitino.sh stop || true
+    log "gravitino…"; S "$COORD_NODE" "systemctl stop stackie-gravitino" || true
     log "spark…"; HS "$COORD_NODE" "$SPARK_HOME/sbin/stop-workers.sh && $SPARK_HOME/sbin/stop-master.sh" || true
     log "doris BE…"; for h in $BE_NODES; do S "$h" "systemctl stop doris-be" || true; done
     log "doris FE…"; S "$COORD_NODE" "systemctl stop doris-fe" || true
@@ -86,7 +86,9 @@ status_all() {
         HS "$h" 'for c in deploy.master.Master deploy.worker.Worker; do
                    n=$(jps -l 2>/dev/null | grep -c "$c"); printf "  %-34s %s\n" "$c" "$([ "$n" -gt 0 ] && echo up || echo .)"; done'
     done
-    echo "── gravitino ──"; bash cluster/install_gravitino.sh status || true
+    echo "── gravitino ──"
+    code=$(S "$COORD_NODE" "curl -s -o /dev/null -w '%{http_code}' http://localhost:9181/iceberg/v1/config" 2>/dev/null || echo 000)
+    echo "  stackie-gravitino ($COORD_NODE:9181/iceberg/)  http=$code  $([ "$code" = 200 ] && echo UP || echo DOWN)"
     echo "── endpoints (via stackie1 alias -> $COORD_NODE) ──"
     echo "  kafka:   stackie1:9092   doris-fe(mysql): stackie1:$DORIS_FE_QUERY_PORT  doris-fe(http): stackie1:$DORIS_FE_HTTP_PORT"
     echo "  spark:   stackie1:$SPARK_MASTER_WEBUI_PORT  s3(platform rustfs): $S3_ENDPOINT  grafana: stackie1:$GRAFANA_PORT"

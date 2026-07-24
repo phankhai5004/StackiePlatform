@@ -1,0 +1,20 @@
+# Thesis Gravitino Iceberg REST catalog (bd-2 / COORD). Backed by local MariaDB,
+# data on the platform RustFS (S3FileIO). Runs as hpcc. The gravitino script
+# self-manages its PID (no pidfile), so Type=forking + GuessMainPID.
+[Unit]
+Description=Stackie Gravitino Iceberg REST (thesis)
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=forking
+User=hpcc
+Group=hpcc
+Environment=JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+ExecStart=/home/hpcc/stackie/gravitino/bin/gravitino-iceberg-rest-server.sh start
+ExecStop=/home/hpcc/stackie/gravitino/bin/gravitino-iceberg-rest-server.sh stop
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target
