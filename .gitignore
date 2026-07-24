@@ -61,11 +61,8 @@ ir_*.bak
 Thumbs.db
 
 # ── graphify knowledge graph ──
-# commit the viewable outputs (graph.html, graph.json, GRAPH_REPORT.md, manifest, cost)
-# but not the heavy regenerable extraction cache or temp dotfiles
-graphify-out/cache/
-graphify-out/.graphify_*
-graphify-out/.needs_update
+# fully regenerable from the repo; do not track (was selectively tracked before)
+graphify-out/
 
 # ── TPC-DS suite: track the toolkit (queries/ddl/prep/bench/viz), not data/results ──
 tpcds/results/
