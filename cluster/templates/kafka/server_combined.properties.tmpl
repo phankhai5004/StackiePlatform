@@ -1,8 +1,9 @@
 # Kafka 4.x KRaft — combined broker+controller. Per-node fields filled by
-# cluster/provision.sh: @@NODE_ID@@ (1/2/3) and @@ADVERTISED_IP@@ (that node IP).
+# cluster/provision.sh: @@NODE_ID@@ (1/2/3), @@ADVERTISED_IP@@ (that node IP),
+# and @@QUORUM_VOTERS@@ (built from KAFKA_NODES in cluster.env).
 process.roles=broker,controller
 node.id=@@NODE_ID@@
-controller.quorum.voters=1@stackie1:9093,2@stackie2:9093,3@stackie3:9093
+controller.quorum.voters=@@QUORUM_VOTERS@@
 listeners=PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
 inter.broker.listener.name=PLAINTEXT
 advertised.listeners=PLAINTEXT://@@ADVERTISED_IP@@:9092

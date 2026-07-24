@@ -1,7 +1,7 @@
-# stackie1 — local-only chrony server (no internet NTP reachable from cluster).
-# Provides LAN time coherence for stackie1/2/3, NOT absolute UTC accuracy.
+# Cluster chrony server (CHRONY_SERVER) — local-only, no upstream NTP assumed.
+# Provides LAN time coherence for the cluster, NOT absolute UTC accuracy.
 # For thesis E2E latency: only hop-deltas matter, not absolute time.
-# provision.sh fills @@CHRONY_ALLOW@@ with one `allow <IP>` line per node.
+# provision.sh substitutes one `allow <IP>` directive per node below.
 local stratum 8
 @@CHRONY_ALLOW@@
 makestep 1.0 3

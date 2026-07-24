@@ -1,0 +1,22 @@
+# Spark 3.5.8 standalone worker. Copy to /etc/systemd/system/ on the Spark worker nodes.
+# NOTE: the live cluster hard-coded the master's raw IP (spark://103.75.183.3:7077).
+# Using the stackie1 hostname alias here is portable across clusters (resolves via
+# /etc/hosts). Change back to an IP only if name resolution is unavailable.
+[Unit]
+Description=Stackie Spark Worker (thesis)
+After=network.target
+
+[Service]
+Type=forking
+Environment=JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+Environment=SPARK_HOME=/home/hpcc/stackie/spark
+User=hpcc
+Group=hpcc
+PIDFile=/home/hpcc/stackie/spark/pids/spark-hpcc-org.apache.spark.deploy.worker.Worker-1.pid
+ExecStart=/home/hpcc/stackie/spark/sbin/start-worker.sh spark://stackie1:7077
+ExecStop=/home/hpcc/stackie/spark/sbin/stop-worker.sh
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

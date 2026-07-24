@@ -1,0 +1,8 @@
+# chrony client — sync to the cluster chrony server (@@CHRONY_SERVER@@).
+# NOTE: on the shared bd platform the datacenter may already run NTP; consider
+# leaving /etc/chrony/chrony.conf untouched and only verifying offsets are small.
+server @@CHRONY_SERVER@@ iburst prefer
+makestep 1.0 3
+rtcsync
+driftfile /var/lib/chrony/chrony.drift
+logdir /var/log/chrony

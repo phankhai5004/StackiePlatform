@@ -1,8 +1,16 @@
+import os
 import findspark
 findspark.init()
 
 from pyspark.sql import SparkSession
 from sedona.spark import *
+
+# S3 creds for the object store. On bd we REUSE the platform RustFS (access key
+# 'rustfsadmin'); its secret is not the shared Doris password, so read it from the
+# environment (export S3_SECRET=...) rather than hardcoding. Endpoint stays the
+# stackie1 alias (-> bd-2, path-style).
+S3_ACCESS_KEY = os.environ.get("S3_ACCESS_KEY", "rustfsadmin")
+S3_SECRET = os.environ.get("S3_SECRET", "")
 
 SPARK_JARS_PACKAGES = ",".join([
     # SEDONA
@@ -51,9 +59,9 @@ def get_spark(app_name: str = "default"):
         # use path-style access - you can change this, see: https://stackoverflow.com/a/59732437
         .config("spark.hadoop.fs.s3a.path.style.access", "true")
         
-        # credentials from Rustfs
-        .config("spark.hadoop.fs.s3a.access.key", "stackie")
-        .config("spark.hadoop.fs.s3a.secret.key", "Stackie@DATN253")
+        # credentials from Rustfs (platform RustFS on bd; secret via env S3_SECRET)
+        .config("spark.hadoop.fs.s3a.access.key", S3_ACCESS_KEY)
+        .config("spark.hadoop.fs.s3a.secret.key", S3_SECRET)
         
         # endpoint configuration (you can enable ssl, but more work)
         .config("spark.hadoop.fs.s3a.endpoint", "stackie1:9000")

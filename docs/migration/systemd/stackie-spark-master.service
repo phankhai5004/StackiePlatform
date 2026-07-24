@@ -1,0 +1,20 @@
+# Spark 3.5.8 standalone master. Copy to /etc/systemd/system/ on bd-2 (COORD).
+# Captured verbatim from the live cluster.
+[Unit]
+Description=Stackie Spark Master (thesis)
+After=network.target
+
+[Service]
+Type=forking
+Environment=JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+Environment=SPARK_HOME=/home/hpcc/stackie/spark
+User=hpcc
+Group=hpcc
+PIDFile=/home/hpcc/stackie/spark/pids/spark-hpcc-org.apache.spark.deploy.master.Master-1.pid
+ExecStart=/home/hpcc/stackie/spark/sbin/start-master.sh
+ExecStop=/home/hpcc/stackie/spark/sbin/stop-master.sh
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

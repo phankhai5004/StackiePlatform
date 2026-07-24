@@ -1,5 +1,10 @@
 # >>> stackie cluster (managed by cluster/provision.sh) >>>
-@@STACKIE1_IP@@ stackie1
-@@STACKIE2_IP@@ stackie2
-@@STACKIE3_IP@@ stackie3
+# Real bd hostnames already resolve via the platform's /etc/hosts; this block adds
+# the stackie1/2/3 compat aliases so app code that hardcodes them keeps resolving.
+@@BD1_IP@@ bd-1
+@@BD2_IP@@ bd-2 stackie1
+@@BD3_IP@@ bd-3 stackie2
+@@BD4_IP@@ bd-4 stackie3
+@@BD5_IP@@ bd-5
+@@BD6_IP@@ bd-6
 # <<< stackie cluster <<<

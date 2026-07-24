@@ -1,4 +1,4 @@
-# Doris 4.0.x Frontend. Copy to /etc/systemd/system/ on stackie1.
+# Doris 4.0.x Frontend. Copy to /etc/systemd/system/ on bd-2 (COORD).
 # Captured verbatim from the live cluster.
 [Unit]
 Description=Apache Doris Frontend
@@ -6,13 +6,13 @@ After=network.target
 
 [Service]
 Type=forking
-Environment=DORIS_HOME=/opt/doris
+Environment=DORIS_HOME=/home/hpcc/stackie/doris
 Environment=JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-User=stackie
-Group=stackie
-PIDFile=/opt/doris/fe/bin/fe.pid
-ExecStart=/opt/doris/fe/bin/start_fe.sh --daemon
-ExecStop=/opt/doris/fe/bin/stop_fe.sh
+User=hpcc
+Group=hpcc
+PIDFile=/home/hpcc/stackie/doris/fe/bin/fe.pid
+ExecStart=/home/hpcc/stackie/doris/fe/bin/start_fe.sh --daemon
+ExecStop=/home/hpcc/stackie/doris/fe/bin/stop_fe.sh
 Restart=on-failure
 RestartSec=10
 LimitNOFILE=655350

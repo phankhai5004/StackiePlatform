@@ -1,5 +1,5 @@
-# Grafana 13.0.1. Copy to /etc/systemd/system/ on stackie1. Captured verbatim from
-# the live cluster - note User/Group=stackie (edited from the deb's default grafana).
+# Grafana 13.0.1. Copy to /etc/systemd/system/ on bd-2 (COORD). Adapted from
+# the live cluster - runs as hpcc (edited from the deb default grafana user).
 [Unit]
 Description=Grafana instance
 Documentation=http://docs.grafana.org
@@ -9,8 +9,8 @@ After=postgresql.service mariadb.service mysql.service influxdb.service
 
 [Service]
 EnvironmentFile=/etc/default/grafana-server
-User=stackie
-Group=stackie
+User=hpcc
+Group=hpcc
 Type=simple
 Restart=on-failure
 WorkingDirectory=/usr/share/grafana

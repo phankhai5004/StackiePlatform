@@ -1,18 +1,15 @@
 #!/usr/bin/env bash
-# Spark env. Master uses the stackie1 alias (resolves via /etc/hosts). The
-# per-node memory branch relies on each node's OS hostname being stackie1/2/3
-# (provision.sh sets it via hostnamectl).
+# Spark env. Master uses the stackie1 alias (-> bd-2, resolves via /etc/hosts).
+# Worker sizing is uniform (COORD bd-2 is excluded from workers), filled by
+# cluster/provision.sh from cluster.env. Runs as the hpcc user under /home/hpcc.
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 export SPARK_MASTER_HOST=stackie1
 export SPARK_MASTER_WEBUI_PORT=8090
 export SPARK_WORKER_WEBUI_PORT=8091
-export SPARK_LOG_DIR=/opt/spark/logs
-export SPARK_PID_DIR=/opt/spark/pids
+export SPARK_LOG_DIR=@@SPARK_HOME@@/logs
+export SPARK_PID_DIR=@@SPARK_HOME@@/pids
+export SPARK_WORKER_DIR=@@SPARK_HOME@@/work
+export SPARK_LOCAL_DIRS=@@SPARK_HOME@@/local
 export SPARK_DAEMON_MEMORY=512m
-if [ "$(hostname)" = "stackie1" ]; then
-    export SPARK_WORKER_CORES=7
-    export SPARK_WORKER_MEMORY=11g
-else
-    export SPARK_WORKER_CORES=7
-    export SPARK_WORKER_MEMORY=10g
-fi
+export SPARK_WORKER_CORES=@@SPARK_WORKER_CORES@@
+export SPARK_WORKER_MEMORY=@@SPARK_WORKER_MEMORY@@
