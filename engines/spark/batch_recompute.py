@@ -21,7 +21,7 @@ from stackie.common import (
     DORIS_FE, DORIS_HTTP_PORT, DORIS_USER, DORIS_PASS, WINDOW_SIZE_S,
 )
 
-S3_BUCKET = "stackie"
+S3_BUCKET = "stackie-thesis"
 RAW_PATH = f"s3a://{S3_BUCKET}/lambda/raw"
 H3_RES = 8
 

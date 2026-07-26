@@ -15,18 +15,20 @@ RATE="${RATE:-20000}"
 # PASSES sized so the producer outlasts the sampler window (warmup 60 + pre 60 + post 300):
 # 9 * 879441 rows / 20k rps ~= 396 s of input vs the 360 s sampling window.
 PASSES="${PASSES:-9}"
-FAULTS="${FAULTS:-worker-kill broker-kill netem}"
+# thesis excludes netem from reported A4a; also avoid tc/netem on the shared bd cluster
+FAULTS="${FAULTS:-worker-kill broker-kill}"
+BE_HOSTS="${BE_HOSTS:-bd-3 bd-4 bd-5 bd-6}"
 PB() { echo "[rawfault] $(date '+%T') $*" | tee -a "$LOG"; }
 
 start_lakehouse() {
     PB "=== LAKEHOUSE ==="; ssh -o ConnectTimeout=8 stackie1 "systemctl stop doris-fe" >>"$LOG" 2>&1 || true
-    for h in stackie2 stackie3; do ssh -o ConnectTimeout=8 "$h" "systemctl stop doris-be" >>"$LOG" 2>&1 || true; done
-    bash cluster/install_gravitino.sh start >>"$LOG" 2>&1 || true; sleep 12
+    for h in $BE_HOSTS; do ssh -o ConnectTimeout=8 "$h" "systemctl stop doris-be" >>"$LOG" 2>&1 || true; done
+    ssh -o ConnectTimeout=8 stackie1 "systemctl start stackie-gravitino" >>"$LOG" 2>&1 || true; sleep 12
 }
 start_lambda() {
-    PB "=== LAMBDA ==="; bash cluster/install_gravitino.sh stop >>"$LOG" 2>&1 || true
+    PB "=== LAMBDA ==="; ssh -o ConnectTimeout=8 stackie1 "systemctl stop stackie-gravitino" >>"$LOG" 2>&1 || true
     ssh -o ConnectTimeout=8 stackie1 "systemctl start doris-fe" >>"$LOG" 2>&1 || true; sleep 12
-    for h in stackie2 stackie3; do ssh -o ConnectTimeout=8 "$h" "systemctl start doris-be" >>"$LOG" 2>&1 || true; done
+    for h in $BE_HOSTS; do ssh -o ConnectTimeout=8 "$h" "systemctl start doris-be" >>"$LOG" 2>&1 || true; done
     for i in $(seq 1 18); do mysql -h stackie1 -P 9030 -u root -pStackie@DATN253 -e "SELECT 1;" 2>/dev/null | grep -q '^1$' && break; sleep 10; done
     # wait for 2 alive BEs before ingesting (precedent: run_raw_scale.sh)
     for i in $(seq 1 18); do

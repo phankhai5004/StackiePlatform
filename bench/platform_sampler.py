@@ -51,9 +51,9 @@ from stackie.common import (
 
 KAFKA_BIN = "/opt/kafka/bin"
 S3_ENDPOINT = "http://stackie1:9000"
-S3_BUCKET = "stackie"
-S3_KEY, S3_SECRET = "stackie", DORIS_PASS
-# warehouse root from cluster/install_gravitino.sh: s3://stackie/lakehouse/iceberg
+S3_BUCKET = "stackie-thesis"
+S3_KEY, S3_SECRET = "rustfsadmin", "1234abcd"
+# warehouse root from cluster/install_gravitino.sh: s3://stackie-thesis/lakehouse/iceberg
 ICEBERG_WAREHOUSE_PREFIX = "lakehouse/iceberg"
 
 DORIS_TABLE = "platform_cells_speed"      # default streaming sink target

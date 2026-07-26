@@ -24,15 +24,17 @@ DORIS() { mysql -h stackie1 -P 9030 -u root -pStackie@DATN253 ufms -e "$1" 2>&1;
 drop_ice() { curl -s -o /dev/null --max-time 60 -X DELETE \
     "http://stackie1:9181/iceberg/v1/namespaces/ufms/tables/$1?purgeRequested=true" 2>/dev/null || true; }
 spark_up() { pgrep -f 'deploy.master.Master' >/dev/null 2>&1 || { "$SPARK_HOME/sbin/start-master.sh"; "$SPARK_HOME/sbin/start-workers.sh"; sleep 8; }; }
+# bd BE nodes (Doris backends bd-3..6) + coordinator (FE + Gravitino) via /etc/hosts alias
+BE_HOSTS="${BE_HOSTS:-bd-3 bd-4 bd-5 bd-6}"
 start_lakehouse() {
     PB "=== LAKEHOUSE ==="; ssh -o ConnectTimeout=8 stackie1 "systemctl stop doris-fe" >>"$LOG" 2>&1 || true
-    for h in stackie2 stackie3; do ssh -o ConnectTimeout=8 "$h" "systemctl stop doris-be" >>"$LOG" 2>&1 || true; done
-    bash cluster/install_gravitino.sh start >>"$LOG" 2>&1 || true; sleep 12; spark_up
+    for h in $BE_HOSTS; do ssh -o ConnectTimeout=8 "$h" "systemctl stop doris-be" >>"$LOG" 2>&1 || true; done
+    ssh -o ConnectTimeout=8 stackie1 "systemctl start stackie-gravitino" >>"$LOG" 2>&1 || true; sleep 12; spark_up
 }
 start_lambda() {
-    PB "=== LAMBDA ==="; bash cluster/install_gravitino.sh stop >>"$LOG" 2>&1 || true
+    PB "=== LAMBDA ==="; ssh -o ConnectTimeout=8 stackie1 "systemctl stop stackie-gravitino" >>"$LOG" 2>&1 || true
     ssh -o ConnectTimeout=8 stackie1 "systemctl start doris-fe" >>"$LOG" 2>&1 || true; sleep 12
-    for h in stackie2 stackie3; do ssh -o ConnectTimeout=8 "$h" "systemctl start doris-be" >>"$LOG" 2>&1 || true; done
+    for h in $BE_HOSTS; do ssh -o ConnectTimeout=8 "$h" "systemctl start doris-be" >>"$LOG" 2>&1 || true; done
     for i in $(seq 1 18); do mysql -h stackie1 -P 9030 -u root -pStackie@DATN253 -e "SELECT 1;" 2>/dev/null | grep -q '^1$' && break; sleep 10; done
     for i in $(seq 1 30); do
         n=$(mysql -h stackie1 -P 9030 -u root -pStackie@DATN253 -N -e "SHOW BACKENDS;" 2>/dev/null | awk -F'\t' '$10=="true"' | wc -l)
@@ -45,9 +47,11 @@ query_summary() {  # $1=q_cold.csv $2=arch $3=sink $4=out_dir $5=slice
       for q in Q1 Q2 Q3; do c=$(awk -F, -v q="$q" '$1==q{print $4","$5","$6","$7}' "$1"); echo "$(basename $4),$2,$3,spark,$5,query,${COMMIT},${q},${c},"; done
     } > "$4/summary.csv"; }
 
-DS_NAMES=(dense1m sparse1m dense10m sparse10m)
-DS_PATHS=(s3a://stackie/shared/raw_dense_1m s3a://stackie/shared/raw_sparse_1m \
-          s3a://stackie/shared/raw_dense_10m s3a://stackie/shared/raw_sparse_10m)
+# DS_LIST env-overridable for a reduced smoke (e.g. DS_LIST="dense1m"); default = full 2x2 grid
+read -ra DS_NAMES <<< "${DS_LIST:-dense1m sparse1m dense10m sparse10m}"
+declare -A _DSP=( [dense1m]=s3a://stackie-thesis/shared/raw_dense_1m [sparse1m]=s3a://stackie-thesis/shared/raw_sparse_1m
+                  [dense10m]=s3a://stackie-thesis/shared/raw_dense_10m [sparse10m]=s3a://stackie-thesis/shared/raw_sparse_10m )
+DS_PATHS=(); for _d in "${DS_NAMES[@]}"; do DS_PATHS+=("${_DSP[$_d]}"); done
 
 PB "########## RAW 2x2 FOOTPRINT+QUERY START (commit $COMMIT) ##########"
 

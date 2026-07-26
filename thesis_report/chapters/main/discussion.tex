@@ -156,6 +156,19 @@ cluster~\cite{HenningHasselbring2024Scalability}.
 \subsection{Platform-Benchmark Validity}
 
 \begin{itemize}
+  \item \textbf{Replication cluster (bd) is shared and contended}: the full protocol was
+        re-run on a second cluster (\Cref{sec:plat-bd}) whose per-node spec matches the
+        primary one, but which is a multi-tenant HPCC platform (co-resident Kubernetes and
+        other tenants), runs the stack over five nodes rather than three, and reuses the
+        platform's shared RustFS as the lakehouse store. Its absolute numbers are therefore
+        not comparable to the primary cluster's and are read only as a same-workload
+        replication. The serving-side axes (query latency, footprint, schema) reproduce the
+        primary verdict; the high-rate ingest-side axes invert (Iceberg wins throughput at the
+        100\,K ceiling, median freshness, recovery, and read-under-write), which is
+        attributable to Doris's synchronous-commit path falling behind its sustainable rate
+        under contention (committed $\approx$15\,K/s at 100\,K input) rather than to a
+        reversal of store design. The primary-cluster results, on dedicated hardware, remain
+        the headline; bd bounds how the ingest advantage degrades without headroom.
   \item \textbf{Steady-state duration}: the per-cell measurements hold 300\,s of steady
         state; the longevity study extends this to 90 minutes of continuous commits per
         store and finds no freshness or metadata degradation within that horizon. The

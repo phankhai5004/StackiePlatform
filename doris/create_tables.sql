@@ -178,6 +178,7 @@ CREATE TABLE IF NOT EXISTS ufms.platform_results (
     fault            VARCHAR(24),             -- 'none'|'worker-kill'|'tm-kill'|'broker-kill'|'netem' (axis 4a)
     schema_mode      VARCHAR(24),             -- 'static' | 'add-col' (axis 4b)
     slice            VARCHAR(16),             -- 'small'|'medium'|'large'
+    dataset          VARCHAR(32),             -- 'raw'|'aggregated' or grid cell (dense_1m,sparse_10m,...)
     reps             INT,                     -- reps this run summarises (1 for a single rep)
     -- axis 1: ingest throughput + freshness
     write_rps        DOUBLE,                  -- sink committed rows/s over steady state

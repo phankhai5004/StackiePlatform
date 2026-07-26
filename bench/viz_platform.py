@@ -72,12 +72,14 @@ def fetch_df(run_prefix: str = "") -> pd.DataFrame:
     return df
 
 
+SUFFIX = ""   # set from --out-suffix; e.g. "_bd" so bd figures never overwrite stackie ones
+
 def _save(fig, name):
     plt.tight_layout()
-    fig.savefig(FIG_DIR / f"{name}.pdf")
-    fig.savefig(FIG_DIR / f"{name}.png", dpi=110)
+    fig.savefig(FIG_DIR / f"{name}{SUFFIX}.pdf")
+    fig.savefig(FIG_DIR / f"{name}{SUFFIX}.png", dpi=110)
     plt.close(fig)
-    print(f"Saved {name}.pdf")
+    print(f"Saved {name}{SUFFIX}.pdf")
 
 
 def _leg(sink, engine):
@@ -814,7 +816,9 @@ def headtohead(df):
 def main():
     ap = argparse.ArgumentParser(description="Lambda-vs-Lakehouse platform figures")
     ap.add_argument("--run-prefix", default="", help="restrict to run_id LIKE '<prefix>%%'")
+    ap.add_argument("--out-suffix", default="", help="append to every figure name, e.g. _bd (keeps stackie figs)")
     args = ap.parse_args()
+    global SUFFIX; SUFFIX = args.out_suffix
     df = fetch_df(args.run_prefix)
     if df.empty:
         print("No platform_results rows found; run the harness + load_platform_results.py first.")

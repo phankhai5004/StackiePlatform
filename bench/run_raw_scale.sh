@@ -9,7 +9,7 @@ export SPARK_HOME="${SPARK_HOME:-/opt/spark}" FLINK_HOME="${FLINK_HOME:-/opt/fli
 export PATH="$SPARK_HOME/bin:$PATH"
 source .venv/bin/activate 2>/dev/null || true
 PY="$(pwd)/.venv/bin/python"
-AGG="${AGG:-s3a://stackie/shared/raw_large}"
+AGG="${AGG:-s3a://stackie-thesis/shared/raw_large}"
 SLICE="${SLICE:-large}"
 LOG="results/platform/_raw_scale.log"
 OUT="results/platform"; COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"

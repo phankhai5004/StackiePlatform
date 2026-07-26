@@ -12,9 +12,9 @@ export SPARK_HOME="${SPARK_HOME:-/opt/spark}" FLINK_HOME="${FLINK_HOME:-/opt/fli
 export PATH="$SPARK_HOME/bin:$PATH"
 source .venv/bin/activate 2>/dev/null || true
 PY="$(pwd)/.venv/bin/python"
-RAW_LARGE="${RAW_LARGE:-s3a://stackie/shared/raw_large}"
-RAW_MED="${RAW_MED:-s3a://stackie/shared/raw_med}"
-RAW_COMP="${RAW_COMP:-s3a://stackie/shared/raw_comp}"
+RAW_LARGE="${RAW_LARGE:-s3a://stackie-thesis/shared/raw_large}"
+RAW_MED="${RAW_MED:-s3a://stackie-thesis/shared/raw_med}"
+RAW_COMP="${RAW_COMP:-s3a://stackie-thesis/shared/raw_comp}"
 UW_RATE="${UW_RATE:-10000}"
 LOG="results/platform/_raw_followup.log"
 OUT="results/platform"; COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
@@ -105,8 +105,8 @@ UW_CUT=$("$PY" - <<PYEOF
 import duckdb
 con = duckdb.connect(); con.execute("INSTALL httpfs; LOAD httpfs;")
 con.execute("SET s3_endpoint='stackie1:9000'; SET s3_use_ssl=false; SET s3_url_style='path';"
-            "SET s3_access_key_id='stackie'; SET s3_secret_access_key='Stackie@DATN253';")
-print(con.execute("SELECT MAX(event_t)-3600 FROM read_parquet('s3://stackie/shared/raw_med/*.parquet')").fetchone()[0])
+            "SET s3_access_key_id='rustfsadmin'; SET s3_secret_access_key='1234abcd';")
+print(con.execute("SELECT MAX(event_t)-3600 FROM read_parquet('s3://stackie-thesis/shared/raw_med/*.parquet')").fetchone()[0])
 PYEOF
 )
 PB "A3 pinned query window cutoff=$UW_CUT"

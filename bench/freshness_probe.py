@@ -45,8 +45,8 @@ from stackie.common import (
 
 DORIS_TABLE = "platform_cells_speed"
 S3_ENDPOINT = "http://stackie1:9000"
-S3_BUCKET = "stackie"
-S3_KEY, S3_SECRET = "stackie", DORIS_PASS
+S3_BUCKET = "stackie-thesis"
+S3_KEY, S3_SECRET = "rustfsadmin", "1234abcd"
 ICEBERG_WAREHOUSE_PREFIX = "lakehouse/iceberg"
 
 

@@ -2,7 +2,7 @@
 Lambda batch layer — ingestion. Kafka -> immutable raw Parquet on RustFS, the
 append-only master dataset that engines/spark/batch_recompute.py reprocesses.
 
-Lands to s3a://stackie/lambda/raw partitioned by event_date. Use --once (trigger
+Lands to s3a://stackie-thesis/lambda/raw partitioned by event_date. Use --once (trigger
 availableNow) for smoke / bounded backfill; omit it for a continuous landing
 stream.
 
@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from stackie.common import KAFKA_BOOTSTRAP, KAFKA_TOPIC
 
-S3_BUCKET = "stackie"
+S3_BUCKET = "stackie-thesis"
 RAW_PATH = f"s3a://{S3_BUCKET}/lambda/raw"
 
 

@@ -493,3 +493,99 @@ structural: throughput is set by the shared Spark micro-batch stage, and fault t
 by the shared pattern of an idempotent commit composed with checkpointed replay
 (\Cref{sec:doris-internals,sec:iceberg-internals}). These findings feed the
 recommendation in \Cref{ch:conclusion}.
+
+\section{Replication on a Second, Shared Cluster (bd)}
+\label{sec:plat-bd}
+
+To test how far the verdict travels, the entire Chapter's protocol was re-run end to end on
+an independent cluster, referred to here as \emph{bd}. Its nodes match the primary cluster's
+per-node specification (8 vCPU, 15\,GiB RAM), but bd differs in two ways that matter for
+interpretation and are disclosed as threats to validity (\Cref{sec:ttv}): it is a
+\emph{shared, multi-tenant} HPCC platform (a Kubernetes control plane, a platform-wide RustFS
+object store, and other tenants' jobs co-reside), and the thesis stack runs across five of its
+nodes rather than three, reusing the platform's RustFS as the lakehouse object store rather
+than a dedicated one. The same 1.002-billion-row source table, the same deterministic
+size$\,\times\,$cadence grid (identical row counts per cell), the same PySpark sink jobs, and
+the same harness produced the figures below; the two-tier and lakehouse legs were again run in
+isolation under the RAM co-tenancy rule. Because bd is contended, its absolute numbers are not
+comparable to the primary cluster's and are read only as a same-workload replication.
+
+\begin{table}[ht]
+\centering
+\caption{Two-tier (Doris) versus lakehouse (Iceberg) on the \emph{bd} cluster, raw
+pass-through shape, grid means ($n{\geq}3$; footprint at fixed lz4; recovery over
+worker-kill and broker-kill on the 1\,M pair; netem excluded). Compare with
+\Cref{tab:plat-headtohead}: the serving-side axes reproduce, the high-rate ingest-side axes
+invert.}
+\label{tab:plat-headtohead-bd}
+\begin{tabular}{lrrl}
+\toprule
+Metric & Doris & Iceberg & Winner (bd) \\
+\midrule
+Commit rate @20\,K input (rows/s)  & 11{,}621 & 13{,}241 & tie \\
+Commit rate @100\,K input (rows/s) & 15{,}350 & 25{,}945 & Iceberg \\
+Freshness p50 (ms)                 & 43{,}017 & 27{,}957 & Iceberg \\
+Query suite mean (ms)              & 224 & 2{,}092 & Doris \\
+Footprint (B/row, lz4)             & 10.7 & 18.4 & Doris \\
+Schema change (ms)                 & 390 & 385 & tie \\
+Recovery, worker-kill (s)          & 34.6 & 24.3 & Iceberg \\
+Recovery, broker-kill (s)          & 36.1 & 9.4 & Iceberg \\
+Read-under-write penalty (ms)      & +189 & $-$44 & Iceberg \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.49\textwidth]{graphics/Platform/eval_platform_grid_throughput_bd.pdf}\hfill
+\includegraphics[width=0.49\textwidth]{graphics/Platform/eval_platform_grid_freshness_bd.pdf}
+\caption{bd cluster, Axis 1: ingest throughput (left) and freshness at 20\,K (right) across
+the grid. Freshness inverts relative to the primary cluster (\Cref{fig:eval:plat-grid-freshness}).}
+\label{fig:eval:plat-bd-a1}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.49\textwidth]{graphics/Platform/eval_platform_grid_freshness_100k_bd.pdf}\hfill
+\includegraphics[width=0.49\textwidth]{graphics/Platform/eval_platform_grid_uw_bd.pdf}
+\caption{bd cluster: freshness at the 100\,K ceiling (left) and read-under-write penalty
+(right). Under sustained high-rate ingest Doris's synchronous commit path falls behind on
+this contended cluster, so both freshness and the under-write penalty favour Iceberg.}
+\label{fig:eval:plat-bd-a1b}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.49\textwidth]{graphics/Platform/eval_platform_query_scale_bd.pdf}\hfill
+\includegraphics[width=0.49\textwidth]{graphics/Platform/eval_platform_footprint_density_bd.pdf}
+\caption{bd cluster, Axes 2--3: query latency vs scale (left) and footprint density (right).
+Both reproduce the primary-cluster result: Doris serves an order of magnitude faster and stores
+$\approx$1.7$\times$ denser at matched lz4.}
+\label{fig:eval:plat-bd-a23}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.49\textwidth]{graphics/Platform/eval_platform_grid_recovery_bd.pdf}\hfill
+\includegraphics[width=0.49\textwidth]{graphics/Platform/eval_platform_longevity_bd.pdf}
+\caption{bd cluster, Axis 4a (recovery, left) and longevity (right). On the shared cluster
+Iceberg returns to rate faster after both fault kinds, while the longevity run reproduces the
+Iceberg small-file/snapshot accrual under sustained ingest.}
+\label{fig:eval:plat-bd-a4}
+\end{figure}
+
+The replication splits cleanly. The three \emph{serving-side} axes reproduce the primary
+cluster's verdict unchanged: Doris serves the query suite roughly nine times faster
+(\Cref{fig:eval:plat-bd-a23}), stores $\approx$1.7$\times$ denser at matched lz4, and schema
+change is a wash. The \emph{ingest-side} axes under load, however, invert
+(\Cref{tab:plat-headtohead-bd}): at the 100\,K ceiling Iceberg sustains a higher committed
+rate, is fresher at the median, recovers faster from injected faults, and is not penalised by
+reads issued during ingest, whereas Doris is. The mechanism is consistent across those four
+axes: on this contended, five-node cluster Doris's per-batch synchronous-visibility commit
+cannot keep pace at the 100\,K ceiling (its committed rate, $\approx$15\,K/s, trails the input),
+so a backlog forms and inflates both median freshness and the read-under-write delta, and the
+same backpressure lengthens post-fault recovery. This is the expected behaviour of a two-tier
+warehouse pushed past its sustainable ingest rate on shared hardware, and it sharpens rather
+than contradicts the primary finding: the two-tier warehouse is the stronger \emph{serving}
+store on both clusters, while its \emph{ingest} advantage is conditional on headroom that a
+dedicated cluster provides and a contended one does not (\Cref{sec:ttv}).

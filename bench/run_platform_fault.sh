@@ -141,9 +141,9 @@ trap 'net_clear_all' EXIT INT TERM
 
 inject_fault() {
     case "$FAULT" in
-        worker-kill|executor-kill) ssh -o ConnectTimeout=5 "$FAULT_NODE" "pkill -9 -f '[d]eploy.worker.Worker'" 2>/dev/null || true ;;
+        worker-kill|executor-kill) ssh -o ConnectTimeout=5 "$FAULT_NODE" "systemctl stop stackie-spark-worker" 2>/dev/null || true ;;
         tm-kill)     ssh -o ConnectTimeout=5 "$FAULT_NODE" "pkill -9 -f '[T]askManagerRunner'" 2>/dev/null || true ;;
-        broker-kill) ${FAULT_KILL_CMD:+bash -c "$FAULT_KILL_CMD"} || ssh -o ConnectTimeout=5 "$FAULT_NODE" "pkill -9 -f '[k]afka.Kafka'" 2>/dev/null || true ;;
+        broker-kill) ${FAULT_KILL_CMD:+bash -c "$FAULT_KILL_CMD"} || ssh -o ConnectTimeout=5 "$FAULT_NODE" "systemctl stop kafka" 2>/dev/null || true ;;
         netem)       for n in $NET_NODES; do bash bench/net_emulate.sh apply "$n" "$DELAY" "$LOSS" 0 $((POST_FAULT_S+30)) >>"$D/net.log" 2>&1 || true; done ;;
         *) log "unknown FAULT=$FAULT"; exit 1 ;;
     esac
@@ -151,9 +151,9 @@ inject_fault() {
 }
 heal_fault() {
     case "$FAULT" in
-        worker-kill|executor-kill) ssh -o ConnectTimeout=5 "$FAULT_NODE" "$SPARK_HOME/sbin/start-worker.sh spark://stackie1:7077" 2>/dev/null || true ;;
+        worker-kill|executor-kill) ssh -o ConnectTimeout=5 "$FAULT_NODE" "systemctl start stackie-spark-worker" 2>/dev/null || true ;;
         tm-kill)     ssh -o ConnectTimeout=5 "$FAULT_NODE" "$FLINK_HOME/bin/taskmanager.sh start" 2>/dev/null || true ;;
-        broker-kill) ${FAULT_HEAL_CMD:+bash -c "$FAULT_HEAL_CMD"} || ssh -o ConnectTimeout=5 "$FAULT_NODE" "nohup $KAFKA_BIN/kafka-server-start.sh -daemon /opt/kafka/config/server.properties" 2>/dev/null || true ;;
+        broker-kill) ${FAULT_HEAL_CMD:+bash -c "$FAULT_HEAL_CMD"} || ssh -o ConnectTimeout=5 "$FAULT_NODE" "systemctl start kafka" 2>/dev/null || true ;;
         netem)       net_clear_all ;;
     esac
 }

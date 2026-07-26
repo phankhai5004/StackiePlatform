@@ -37,7 +37,7 @@ RAW_BYTES_PER_ROW = 300                      # ~300 B/event JSON (plan Dataset s
 CATALOG = "iceberg"
 NAMESPACE = "ufms"
 S3_ENDPOINT = "http://stackie1:9000"
-S3_BUCKET = "stackie"
+S3_BUCKET = "stackie-thesis"
 
 
 def build_spark(app):
@@ -64,8 +64,8 @@ def _s3():
     import boto3
     from botocore.client import Config
     from stackie.common import DORIS_PASS
-    return boto3.client("s3", endpoint_url=S3_ENDPOINT, aws_access_key_id="stackie",
-                        aws_secret_access_key=DORIS_PASS,
+    return boto3.client("s3", endpoint_url=S3_ENDPOINT, aws_access_key_id="rustfsadmin",
+                        aws_secret_access_key="1234abcd",
                         config=Config(s3={"addressing_style": "path"}))
 
 

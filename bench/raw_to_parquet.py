@@ -1,7 +1,7 @@
 """One-off: read a gps_raw slice from Doris via the spark-doris-connector and write it to
 Parquet on RustFS, so the SAME raw rows can be loaded into a fresh Iceberg table (and a fresh
 Doris table) for a fair raw-data storage-footprint comparison.
-  spark-submit bench/raw_to_parquet.py --filter "event_date='2025-06-20'" --out s3a://stackie/shared/raw_day
+  spark-submit bench/raw_to_parquet.py --filter "event_date='2025-06-20'" --out s3a://stackie-thesis/shared/raw_day
 """
 import argparse, sys
 from pyspark.sql import SparkSession

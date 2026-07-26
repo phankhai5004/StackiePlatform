@@ -41,8 +41,8 @@ KAFKA_BIN = "/opt/kafka/bin"
 VENV_PY = sys.executable                       # shared venv path on all nodes
 SMOKE_TOPIC = "ufms.smoke"
 S3_ENDPOINT = "http://stackie1:9000"
-S3_BUCKET = "stackie"
-S3_KEY, S3_SECRET = "stackie", DORIS_PASS
+S3_BUCKET = "stackie-thesis"
+S3_KEY, S3_SECRET = "rustfsadmin", "1234abcd"
 GRAVITINO_CFG = "http://stackie1:9181/iceberg/v1/config"
 
 OK, BAD, EXP, SKIP = "PASS ✓", "FAIL ✗", "EXPERIMENTAL", "SKIP"

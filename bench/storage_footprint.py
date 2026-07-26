@@ -38,8 +38,8 @@ from stackie.common import (
 
 RAW_BYTES_PER_ROW = 300         # ~300 B/event JSON (plan Dataset section)
 S3_ENDPOINT = "http://stackie1:9000"
-S3_BUCKET = "stackie"
-S3_KEY, S3_SECRET = "stackie", DORIS_PASS
+S3_BUCKET = "stackie-thesis"
+S3_KEY, S3_SECRET = "rustfsadmin", "1234abcd"
 ICEBERG_WAREHOUSE_PREFIX = "lakehouse/iceberg"
 DORIS_TABLE = "platform_cells_speed"
 

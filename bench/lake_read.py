@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from stackie.common import DORIS_FE, DORIS_HTTP_PORT, DORIS_USER, DORIS_PASS
 
-S3_BUCKET = "stackie"
+S3_BUCKET = "stackie-thesis"
 LAKE = f"s3a://{S3_BUCKET}/lakehouse"
 ICEBERG_TABLE = "iceberg.ufms.platform_cells_spark"
 DORIS_TABLE = "ufms.platform_cells_speed"

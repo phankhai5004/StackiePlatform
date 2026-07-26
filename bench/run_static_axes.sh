@@ -10,7 +10,7 @@ export SPARK_HOME="${SPARK_HOME:-/opt/spark}" FLINK_HOME="${FLINK_HOME:-/opt/fli
 export PATH="$SPARK_HOME/bin:$FLINK_HOME/bin:$PATH"
 source .venv/bin/activate 2>/dev/null || true
 PY="$(pwd)/.venv/bin/python"
-AGG="${AGG:-s3a://stackie/shared/agg}"
+AGG="${AGG:-s3a://stackie-thesis/shared/agg}"
 LOG="results/platform/_static_axes.log"
 OUT="results/platform"; COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 PB() { echo "[static] $(date '+%T') $*" | tee -a "$LOG"; }

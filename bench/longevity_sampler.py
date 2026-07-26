@@ -86,8 +86,8 @@ def _parse_size(s: str) -> int:
 def _s3_client():
     import boto3
     from botocore.client import Config
-    return boto3.client("s3", endpoint_url=S3_ENDPOINT, aws_access_key_id="stackie",
-                        aws_secret_access_key=DORIS_PASS,
+    return boto3.client("s3", endpoint_url=S3_ENDPOINT, aws_access_key_id="rustfsadmin",
+                        aws_secret_access_key="1234abcd",
                         config=Config(s3={"addressing_style": "path"}))
 
 

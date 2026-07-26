@@ -217,7 +217,7 @@ import sys, time, boto3
 from botocore.client import Config
 tbl = sys.argv[1]
 s3 = boto3.client("s3", endpoint_url="http://stackie1:9000",
-                  aws_access_key_id="stackie", aws_secret_access_key="Stackie@DATN253",
+                  aws_access_key_id="rustfsadmin", aws_secret_access_key="1234abcd",
                   config=Config(s3={"addressing_style": "path"},
                                 connect_timeout=8, read_timeout=30,
                                 retries={"max_attempts": 1}))

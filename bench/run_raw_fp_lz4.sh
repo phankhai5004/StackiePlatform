@@ -38,7 +38,7 @@ start_lambda() {
 
 # dataset name -> parquet path
 DS_NAMES=(dense comp scale)
-DS_PATHS=(s3a://stackie/shared/raw_med s3a://stackie/shared/raw_comp s3a://stackie/shared/raw_large)
+DS_PATHS=(s3a://stackie-thesis/shared/raw_med s3a://stackie-thesis/shared/raw_comp s3a://stackie-thesis/shared/raw_large)
 
 PB "########## RAW LZ4 FOOTPRINT START ##########"
 

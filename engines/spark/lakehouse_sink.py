@@ -32,7 +32,7 @@ from stackie.common import (
 )
 
 H3_RES = 8
-S3_BUCKET = "stackie"
+S3_BUCKET = "stackie-thesis"
 LAKE_PREFIX = f"s3a://{S3_BUCKET}/lakehouse"
 ICEBERG_TABLE = "iceberg.ufms.platform_cells_spark"
 
