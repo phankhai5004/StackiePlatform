@@ -30,7 +30,8 @@ import subprocess
 import sys
 import time
 
-ALL_NODES = ["stackie1", "stackie2", "stackie3"]
+# Node list: override for a different cluster, e.g. BENCH_NODES="bd-2 bd-3 bd-4 bd-5 bd-6".
+ALL_NODES = os.environ.get("BENCH_NODES", "stackie1 stackie2 stackie3").split()
 LOCAL_SAMPLER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "node_sampler.py")
 REMOTE_SAMPLER = "/tmp/node_sampler.py"
 

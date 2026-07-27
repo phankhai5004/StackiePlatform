@@ -45,6 +45,18 @@ TRIGGER_S="${TRIGGER_S:-10}"          # spark micro-batch trigger
 WINDOW_S="${WINDOW_S:-30}"            # flink tumbling window (commit cadence)
 DRAIN_TIMEOUT_S="${DRAIN_TIMEOUT_S:-180}"
 PHASE="${PHASE:-ingest}"
+# ── per-repetition validity gate (a collapsed rep must never be averaged in) ─────
+# A rep is INVALID when the sink committed far below the offered rate (transient
+# contention on a shared cluster stalls the write path) or the producer could not hand
+# off to Kafka. Invalid reps are retried up to MAX_ATTEMPTS; the verdict is recorded in
+# the summary's `notes` column so load_platform_results.py can exclude them.
+# The floor is ABSOLUTE, not a fraction of the offered rate: at the 100K ceiling the
+# pipeline saturates well below the offered rate by design, so a relative floor would
+# wrongly discard healthy ceiling reps. Observed separation on bd is clean -- collapsed
+# reps land at 0.2-4.8K rows/s, the slowest healthy rep at ~10K. Partial degradation is
+# NOT auto-excluded (that would bias the mean); it stays visible via per-cell n and sd.
+ABS_FLOOR_RPS="${ABS_FLOOR_RPS:-5000}" # below this the sink clearly stalled, not "slow"
+MAX_ATTEMPTS="${MAX_ATTEMPTS:-3}"      # attempts per repetition before giving up
 DRY_RUN=0
 [[ "${1:-}" == "--dry-run" ]] && DRY_RUN=1
 [[ "${1:-}" == "--phase" ]] && { PHASE="${2:-ingest}"; }
@@ -251,13 +263,51 @@ drop_iceberg_table() {  # $1=table
 reset_iceberg_table() { drop_iceberg_table "$1"; }      # ensure a fresh per-run table starts empty
 
 # ── Axis 1: ingest throughput + freshness ───────────────────────────────────────
+# rep_verdict <run_dir> <offered_rate> -> "valid" | "INVALID:<reason>"
+# Rules are deliberately narrow: only signals that unambiguously mean "this rep did not
+# measure the intended steady state". NOTE a `DorisWrite aborted` line in engine.log is NOT
+# such a signal -- it also appears in healthy reps when the harness stops the sink.
+rep_verdict() {
+    local d="$1" rate="$2" s="$d/sampler.csv.summary" rps
+    rps=$(csv_val "$s" write_rps)
+    [[ -z "$rps" ]] && { echo "INVALID:no_sampler_summary"; return; }
+    if awk -v a="$rps" -v b="$ABS_FLOOR_RPS" 'BEGIN{exit (a+0 < b+0) ? 0 : 1}'; then
+        echo "INVALID:write_rps_${rps%%.*}_below_floor_${ABS_FLOOR_RPS}"; return
+    fi
+    # NOTE: a "BufferError: Local: Queue full" in producer.log is NOT used as an invalidity
+    # signal -- it appears in plainly healthy reps (13-16K rows/s) as librdkafka's local
+    # queue transiently backing up, and using it discarded ~1/3 of good measurements.
+    echo "valid"
+}
+
+# run_ingest_cell: one repetition, retried until it yields a valid measurement.
 run_ingest_cell() {
-    local sink="$1" eng="$2" rate="$3" seed="$4"
+    local sink="$1" eng="$2" rate="$3" seed="$4" a verdict d
+    for a in $(seq 1 "$MAX_ATTEMPTS"); do
+        _ingest_attempt "$sink" "$eng" "$rate" "$seed" "$a"
+        d="$LAST_RUN_DIR"
+        [[ $DRY_RUN -eq 1 ]] && return 0
+        verdict=$(rep_verdict "$d" "$rate")
+        # stamp the verdict into the row the loader reads
+        sed -i "1s/\$/,notes/; 2s/\$/,${verdict}/" "$d/summary.csv" 2>/dev/null || true
+        if [[ "$verdict" == valid ]]; then
+            log "rep valid (attempt $a/$MAX_ATTEMPTS) -> $(basename "$d")"; return 0
+        fi
+        log "rep $verdict (attempt $a/$MAX_ATTEMPTS) -> $(basename "$d")$([[ $a -lt $MAX_ATTEMPTS ]] && echo '; retrying')"
+    done
+    log "WARN cell exhausted $MAX_ATTEMPTS attempts without a valid rep: $sink/$eng/${rate}rps/s${seed}"
+    return 0
+}
+
+LAST_RUN_DIR=""
+_ingest_attempt() {
+    local sink="$1" eng="$2" rate="$3" seed="$4" attempt="${5:-1}"
     local ts; ts=$(date '+%Y%m%d_%H%M%S')
     local run_id="${RUN_TAG}_${sink}_${eng}_${rate}rps_${CODEC}_s${seed}_${ts}"
     local d="$OUT_ROOT/$run_id"; mkdir -p "$d"
+    LAST_RUN_DIR="$d"
     local arch; arch=$(arch_of "$sink")
-    log "=== INGEST $run_id (arch=$arch rate=$rate) ==="
+    log "=== INGEST $run_id (arch=$arch rate=$rate attempt=$attempt) ==="
     [[ $DRY_RUN -eq 1 ]] && { log "(dry-run) skip"; return; }
 
     # per-sink target table. Iceberg: FRESH per-run table (the shared platform_cells{,_flink}

@@ -17,6 +17,7 @@ query id to stay unique under the UNIQUE KEY(run_id).
 """
 import csv
 import glob
+import os
 import sys
 from pathlib import Path
 
@@ -24,6 +25,9 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from stackie.common import stream_load
 
 RESULTS = Path(__file__).parent.parent / "results" / "platform"
+# Reps stamped INVALID:* by the harness gate are skipped by default. Set
+# KEEP_INVALID=1 to load them anyway (audit / before-after comparison).
+KEEP_INVALID = os.environ.get("KEEP_INVALID") == "1"
 
 # columns that exist in ufms.platform_results (doris/create_tables.sql)
 STR_COLS = {"run_id", "arch", "sink", "engine", "codec", "fault", "schema_mode",
@@ -84,6 +88,12 @@ def load_summary(path: Path, rows: list):
     base = path.parent.name                      # run_id from the directory
     for r in recs:
         rid = r.get("run_id", base) or base
+        # Repetitions the harness marked INVALID (a stalled sink under transient cluster
+        # contention) must never reach the aggregate -- averaging them in is what produced
+        # the contaminated bd Axis-1 means. They stay on disk for the audit trail.
+        if not KEEP_INVALID and str(r.get("notes", "")).startswith("INVALID:"):
+            print(f"  skip {rid}: {r['notes']}")
+            continue
         if r.get("query_id"):                    # query phase: 1 row per query id
             rid = f"{rid}_{r['query_id']}"
         row = row_from(r, rid)

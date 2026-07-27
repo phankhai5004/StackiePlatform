@@ -73,6 +73,25 @@ def fetch_df(run_prefix: str = "") -> pd.DataFrame:
 
 
 SUFFIX = ""   # set from --out-suffix; e.g. "_bd" so bd figures never overwrite stackie ones
+EXPECTED_REPS = 3   # the protocol's n; cells below this are reported, not hidden
+
+
+def _warn_thin_cells(g, what, n_col="count"):
+    """Print any aggregated cell whose repetition count is below the protocol's n.
+
+    The contaminated bd Axis-1 run was averaged from cells where some reps had collapsed;
+    with the harness validity gate those reps are now excluded, so a cell can legitimately
+    end up with n<3. That must be visible when reading the figure rather than silently
+    folded into a mean."""
+    if n_col not in g.columns:
+        return
+    thin = g[g[n_col] < EXPECTED_REPS]
+    if thin.empty:
+        return
+    print(f"[viz] WARNING {what}: {len(thin)} cell(s) below n={EXPECTED_REPS}:")
+    for _, r in thin.iterrows():
+        dims = ", ".join(f"{c}={r[c]}" for c in g.columns if c not in (n_col, "mean", "std"))
+        print(f"[viz]   n={int(r[n_col])}  {dims}")
 
 def _save(fig, name):
     plt.tight_layout()
@@ -534,8 +553,11 @@ def fig_grid_throughput(df):
         print("[viz] no recognised grid ds; skip fig_grid_throughput"); return
     rates = sorted(d["rate_rps"].dropna().unique())
     tg = (d.groupby(["dskey", "sink", "rate_rps"])["write_rps"]
-          .agg(["mean", "std"]).reset_index())
+          .agg(["mean", "std", "count"]).reset_index())
     tg.to_csv(CSV_DIR / "platform_grid_throughput.csv", index=False)
+    # Surface the repetition count: a cell that could not produce the full n (reps
+    # discarded by the harness validity gate) must be visible, not silently averaged.
+    _warn_thin_cells(tg, "grid throughput")
     xlab = [label[p] for p in present]; x = np.arange(len(present))
     fig, ax = plt.subplots(figsize=(7, 4))
     combos = [(s, r) for s in ("doris", "iceberg") for r in rates]
