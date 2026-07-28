@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio" version="26.0.0">
+  <diagram name="twotier-vs-lakehouse">
+    <mxGraphModel dx="1000" dy="560" grid="0" gridSize="10" page="1" pageScale="1" pageWidth="1000" pageHeight="560" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="Two storage and serving architectures for the same stream" style="text;html=1;align=center;verticalAlign=middle;fontSize=17;fontStyle=1;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="960" height="26" as="geometry" />
+        </mxCell>
+
+        <mxCell id="hdr" value="&lt;b&gt;Shared by both (Chapter 5):&lt;/b&gt;   Kafka  ufms.telemetry   &amp;#8594;   Spark Structured Streaming,  foreachBatch" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="20" y="46" width="960" height="50" as="geometry" />
+        </mxCell>
+
+        <!-- LEFT -->
+        <mxCell id="L" value="TWO-TIER  WAREHOUSE" style="swimlane;html=1;startSize=28;fillColor=#fffaf2;strokeColor=#d79b00;fontSize=14;fontStyle=1;fontColor=#a06800;align=center;verticalAlign=middle;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="20" y="140" width="340" height="392" as="geometry" />
+        </mxCell>
+        <mxCell id="lbox" value="Apache Doris:  one system" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;strokeWidth=2;fontSize=13;fontStyle=1;fontColor=#a06800;verticalAlign=top;spacingTop=6;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="L">
+          <mxGeometry x="14" y="38" width="312" height="204" as="geometry" />
+        </mxCell>
+        <mxCell id="l1" value="Query interface&#xa;MySQL wire, resident FE" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;" vertex="1" parent="lbox">
+          <mxGeometry x="14" y="30" width="284" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="l2" value="MPP query engine&#xa;BE daemons" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;" vertex="1" parent="lbox">
+          <mxGeometry x="14" y="90" width="284" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="l3" value="Columnar storage&#xa;tablets on local disk" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;" vertex="1" parent="lbox">
+          <mxGeometry x="14" y="150" width="284" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="lnote" value="&lt;b&gt;Coupled.&lt;/b&gt;  The daemon that stores the data serves it.  Low query latency and one thing to operate, at the cost of a proprietary on-disk format." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;fontSize=12;align=left;spacingLeft=10;spacingRight=10;" vertex="1" parent="L">
+          <mxGeometry x="14" y="262" width="312" height="112" as="geometry" />
+        </mxCell>
+
+        <!-- CENTER -->
+        <mxCell id="C" value="TRADE-OFF" style="swimlane;html=1;startSize=28;fillColor=#fafafa;strokeColor=#999999;fontSize=14;fontStyle=1;fontColor=#555555;align=center;verticalAlign=middle;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="384" y="140" width="232" height="392" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" value="&amp;#9664;  Query latency" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="C">
+          <mxGeometry x="14" y="38" width="204" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="&amp;#9664;  Ops surface" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=13;align=left;spacingLeft=10;" vertex="1" parent="C">
+          <mxGeometry x="14" y="88" width="204" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" value="Format openness  &amp;#9654;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;align=right;spacingRight=10;" vertex="1" parent="C">
+          <mxGeometry x="14" y="146" width="204" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" value="Storage cost  &amp;#9654;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;align=right;spacingRight=10;" vertex="1" parent="C">
+          <mxGeometry x="14" y="196" width="204" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="c5" value="Multi-engine access  &amp;#9654;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;align=right;spacingRight=10;" vertex="1" parent="C">
+          <mxGeometry x="14" y="246" width="204" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="c6" value="Schema evolution  &amp;#9654;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;align=right;spacingRight=10;" vertex="1" parent="C">
+          <mxGeometry x="14" y="296" width="204" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="cf" value="quantified in Ch. 7 and Ch. 8" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#888888;" vertex="1" parent="C">
+          <mxGeometry x="14" y="346" width="204" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- RIGHT -->
+        <mxCell id="R" value="LAKEHOUSE" style="swimlane;html=1;startSize=28;fillColor=#fbf8fd;strokeColor=#9673a6;fontSize=14;fontStyle=1;fontColor=#6f5386;align=center;verticalAlign=middle;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="640" y="140" width="340" height="392" as="geometry" />
+        </mxCell>
+        <mxCell id="r1" value="any engine: Spark, Trino,&#xa;or the warehouse as reader" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=13;dashed=1;" vertex="1" parent="R">
+          <mxGeometry x="14" y="38" width="312" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="r2" value="&lt;b&gt;Apache Iceberg&lt;/b&gt;  table format" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;" vertex="1" parent="R">
+          <mxGeometry x="14" y="94" width="312" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="r3" value="&lt;b&gt;Apache Parquet&lt;/b&gt;  files" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;" vertex="1" parent="R">
+          <mxGeometry x="14" y="146" width="312" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="r4" value="&lt;b&gt;RustFS&lt;/b&gt;  S3-compatible object store" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;" vertex="1" parent="R">
+          <mxGeometry x="14" y="198" width="312" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="rcat" value="&lt;b&gt;Gravitino&lt;/b&gt; catalog:  the metadata pointer" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="R">
+          <mxGeometry x="14" y="252" width="312" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="rnote" value="&lt;b&gt;Decoupled.&lt;/b&gt;  Any engine reads the same files in place.  Four parts to operate: object store, table format, catalog, and scheduled compaction." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;fontSize=12;align=left;spacingLeft=10;spacingRight=10;" vertex="1" parent="R">
+          <mxGeometry x="14" y="304" width="312" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- write arrows -->
+        <mxCell id="wl" value="write" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d79b00;strokeWidth=2;exitX=0.18;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=12;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="hdr" target="L">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="wr" value="write" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#9673a6;strokeWidth=2;exitX=0.82;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=12;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="hdr" target="R">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

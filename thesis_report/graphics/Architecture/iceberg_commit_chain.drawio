@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio" version="26.0.0">
+  <diagram name="iceberg-commit-chain">
+    <mxGraphModel dx="1000" dy="560" grid="0" gridSize="10" page="1" pageScale="1" pageWidth="1000" pageHeight="560" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="The Iceberg commit as a visibility chain" style="text;html=1;align=center;verticalAlign=middle;fontSize=17;fontStyle=1;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="960" height="26" as="geometry" />
+        </mxCell>
+
+        <mxCell id="CH" value="one micro-batch,  one snapshot" style="swimlane;html=1;startSize=28;fillColor=#fbf8fd;strokeColor=#9673a6;fontSize=14;fontStyle=1;fontColor=#6f5386;align=center;verticalAlign=middle;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="20" y="46" width="520" height="500" as="geometry" />
+        </mxCell>
+        <mxCell id="k1" value="&lt;b&gt;1&lt;/b&gt;   Spark micro-batch closes  (5 s trigger)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;align=left;spacingLeft=14;" vertex="1" parent="CH">
+          <mxGeometry x="16" y="38" width="488" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="k2" value="&lt;b&gt;2&lt;/b&gt;   writer tasks write Parquet &lt;b&gt;data files&lt;/b&gt;&#xa;      to the object store" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;align=left;spacingLeft=14;" vertex="1" parent="CH">
+          <mxGeometry x="16" y="100" width="488" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="k3" value="&lt;b&gt;3&lt;/b&gt;   write a &lt;b&gt;manifest&lt;/b&gt; of the new data files" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;align=left;spacingLeft=14;" vertex="1" parent="CH">
+          <mxGeometry x="16" y="166" width="488" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="k4" value="&lt;b&gt;4&lt;/b&gt;   write the &lt;b&gt;manifest list&lt;/b&gt; of the snapshot" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;align=left;spacingLeft=14;" vertex="1" parent="CH">
+          <mxGeometry x="16" y="226" width="488" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="k5" value="&lt;b&gt;5&lt;/b&gt;   write a new &lt;b&gt;metadata file&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;align=left;spacingLeft=14;" vertex="1" parent="CH">
+          <mxGeometry x="16" y="286" width="488" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="k6" value="&lt;b&gt;6&lt;/b&gt;   &lt;b&gt;swap the catalog pointer&lt;/b&gt; to it:  one atomic,&#xa;      optimistically checked update (Gravitino REST)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;strokeWidth=2;fontSize=13;align=left;spacingLeft=14;" vertex="1" parent="CH">
+          <mxGeometry x="16" y="346" width="488" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="k7" value="&lt;b&gt;7&lt;/b&gt;   the rows are queryable" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=2;fontSize=13;align=left;spacingLeft=14;" vertex="1" parent="CH">
+          <mxGeometry x="16" y="428" width="488" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="ke1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#9673a6;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="k1" target="k2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ke2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#9673a6;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="k2" target="k3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ke3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#9673a6;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="k3" target="k4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ke4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#9673a6;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="k4" target="k5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ke5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#9673a6;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="k5" target="k6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ke6" value="commit" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#b85450;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=12;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="k6" target="k7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- callouts -->
+        <mxCell id="pA" value="Freshness floor" style="swimlane;html=1;startSize=26;fillColor=#fffdf5;strokeColor=#d6b656;fontSize=13;fontStyle=1;fontColor=#8a6d1a;align=left;spacingLeft=10;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="576" y="46" width="404" height="152" as="geometry" />
+        </mxCell>
+        <mxCell id="pAt" value="No row of the batch is readable until the slowest writer task has finished its file &lt;b&gt;and&lt;/b&gt; the whole chain has committed.  Steps 2 to 6 are the minimum work between a row being produced and that row being visible." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontSize=12;align=left;spacingLeft=10;spacingRight=10;" vertex="1" parent="pA">
+          <mxGeometry x="14" y="34" width="376" height="102" as="geometry" />
+        </mxCell>
+
+        <mxCell id="pB" value="The mirror image on the read side" style="swimlane;html=1;startSize=26;fillColor=#f7fbff;strokeColor=#6c8ebf;fontSize=13;fontStyle=1;fontColor=#3a5b86;align=left;spacingLeft=10;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="576" y="216" width="404" height="152" as="geometry" />
+        </mxCell>
+        <mxCell id="pBt" value="A reader walks the chain backwards.  Before the first data byte it pays catalog pointer, metadata file, manifest list and manifests as separate object-store round trips, on every query." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=12;align=left;spacingLeft=10;spacingRight=10;" vertex="1" parent="pB">
+          <mxGeometry x="14" y="34" width="376" height="102" as="geometry" />
+        </mxCell>
+
+        <mxCell id="pC" value="File arithmetic, and maintenance as an external cost" style="swimlane;html=1;startSize=26;fillColor=#fdf6f6;strokeColor=#b85450;fontSize=13;fontStyle=1;fontColor=#8f3f3b;align=left;spacingLeft=10;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="576" y="386" width="404" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="pCt" value="One snapshot per commit and at least one file per writer task per day partition, so a 5 s cadence never approaches the 128 MiB target file size.  Rewriting those files is externalised: &lt;b&gt;rewrite_data_files&lt;/b&gt;, &lt;b&gt;rewrite_manifests&lt;/b&gt; and &lt;b&gt;expire_snapshots&lt;/b&gt; must be scheduled by an operator." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;fontSize=12;align=left;spacingLeft=10;spacingRight=10;" vertex="1" parent="pC">
+          <mxGeometry x="14" y="34" width="376" height="112" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

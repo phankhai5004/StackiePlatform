@@ -9,17 +9,15 @@ raw GPS data to a queryable serving store.
 
 \begin{figure}[ht]
   \centering
-  \includegraphics[width=\linewidth]{graphics/OverallArchitecture/system_design.png}
-  \caption{System design across the four pipeline stages. \textbf{(1)~Source}:
-  GPS events in Apache Doris \texttt{stackie.gps\_raw} are sliced by date and
-  pre-exported to twelve partitioned CSV files. \textbf{(2)~Transport}: the
-  producer streams JSON keyed by vehicle into the Kafka topic
-  \texttt{ufms.telemetry} (12 partitions, RF=3, zstd). \textbf{(3)~Processing}:
-  a Spark Structured Streaming job consumes the topic and writes the events
-  onward. \textbf{(4)~Sink}: the events land in the serving store, the two-tier
-  Apache Doris warehouse via Stream Load or, in the lakehouse variant, an open
-  table format on object storage (\Cref{ch:lakehouse}), and per-run platform
-  metrics are written to \texttt{ufms.platform\_results}.}
+  \includegraphics[width=\linewidth]{graphics/OverallArchitecture/system_design_platform.pdf}
+  \caption{System design across the four pipeline stages. Stages 1 to 3 are held
+  fixed and shared by both architectures; only stage 4, the sink, varies. The two
+  legs are the two-tier Apache Doris warehouse written through
+  \texttt{spark-doris-connector} and the lakehouse variant writing Apache Iceberg
+  over Parquet on RustFS object storage with a Gravitino catalog
+  (\Cref{ch:lakehouse}). Both legs write per-run platform metrics to
+  \texttt{ufms.platform\_results}, and both store rows under the same physical
+  layout so that any measured difference is attributable to the storage layer.}
   \label{fig:arch-overview}
 \end{figure}
 

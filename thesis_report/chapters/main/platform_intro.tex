@@ -14,7 +14,7 @@ complements it on the query side. The guiding question is:
 \begin{quote}
 \textit{For a streaming telemetry workload on a fixed cluster, how do a two-tier
 OLAP-warehouse architecture and an open-table-format lakehouse compare on ingest throughput
-and freshness, query latency, storage footprint, resilience, schema evolution, and
+and freshness, query latency, storage footprint,\resilonly{ resilience,} schema evolution, and
 long-duration maintenance behaviour?}
 \end{quote}
 
@@ -34,9 +34,12 @@ compositions, each built at 1 and 10\,M rows (\Cref{tab:scale-datasets}), all re
 pre-exported partitioned CSV files for deterministic replay. Crossing size and composition
 isolates the two factors, and every dataset-sensitive axis is reported across the grid, where
 each cell loads \emph{identical} rows into both stores so any difference is the store, not the
-data. The two dataset-invariant axes replay a single representative grid feed: resilience
-(recovery is rate$\,\times\,$fault-window bounded) uses the 1M pair, and the 90-minute
-longevity study (a looped feed washes out dataset size) uses the dense-10M feed.
+data. \resilonly{The two dataset-invariant axes replay a single representative grid feed:
+resilience (recovery is rate$\,\times\,$fault-window bounded) uses the 1M pair, and the
+90-minute longevity study (a looped feed washes out dataset size) uses the dense-10M
+feed.}%
+\noresilonly{The one dataset-invariant axis replays a single representative grid feed: the
+90-minute longevity study (a looped feed washes out dataset size) uses the dense-10M feed.}
 
 The bands are defined by per-vehicle reporting rate over June within the HCMC bounding box: a
 \emph{dense} vehicle emits $\geq$4{,}500 rows per active day ($\sim$10\,s cadence), a
@@ -118,5 +121,22 @@ transform is UTC (a one-partition offset at UTC+7), and Doris buckets rows withi
 partition (\texttt{HASH(vehicle)}, 4 buckets) as a requirement of its MPP execution model,
 for which Iceberg has no counterpart that a lakehouse operator would deploy for this
 workload.
+
+\Cref{fig:plat-protocol} summarises the protocol as a whole.
+
+\begin{figure}[H]
+\centering
+\resilonly{\includegraphics[width=\linewidth]{graphics/Architecture/bench_protocol.pdf}}%
+\noresilonly{\includegraphics[width=\linewidth]{graphics/Architecture/bench_protocol_noresil.pdf}}
+\caption{The measurement protocol. The load side fixes the input rate and the timing
+window and varies only the grid dataset; the system under test shares the Kafka topic and
+the PySpark job across both legs and varies only the sink, with the legs run in isolation
+because the nodes cannot host both stacks at once. The right column lists the
+\resilonly{seven}\noresilonly{six}
+measured axes, together with the physical-layout parity that holds across all of them.
+Every run is recorded in \texttt{ufms.platform\_results}, from which the figures of this
+chapter are generated.}
+\label{fig:plat-protocol}
+\end{figure}
 
 \input{chapters/main/platform_results.tex}

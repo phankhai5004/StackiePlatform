@@ -7,8 +7,6 @@ parameters carried by each report, (ii) summarises the Ho Chi Minh City (HCMC)
 bus operating model that produces the data, and (iii) presents a concrete
 analysis of bus routes and bus stops derived from the dataset, interpreting the
 busiest cells of Chapter~\ref{ch:intro} as operational geography.
-All maps in this chapter are reproduced as live, interactive Grafana geomap
-panels backed by the same Doris tables (Section~\ref{sec:domain-grafana}).
 
 \section{The Bus GPS System and Its Parameters}
 \label{sec:domain-params}
@@ -54,8 +52,8 @@ First, the spatial columns are stored as \texttt{x}~$=$~longitude and
 \texttt{y}~$=$~latitude (the reverse of the GIS standard order), so every
 spatial join, H3 indexing call, and GIS export must remap accordingly. Second,
 \texttt{datetime} is an epoch-\emph{seconds} integer rather than a SQL
-timestamp, which fixes the watermark and windowing arithmetic used by the
-streaming engines.
+timestamp, so every consumer of the table has to convert it, and the derived
+event-time column that both serving stores partition on is computed from it.
 
 For the analytics of this thesis the operationally meaningful parameters are the
 position pair $(\texttt{x},\texttt{y})$, the \texttt{speed} (used to separate
@@ -202,17 +200,7 @@ vehicles spend stationary time. All three concentrate on the same central spine,
 running from District~1 (Bến Thành) through Bình Thạnh (Văn Thánh). The busy-cell
 query that the streaming engines compute approximately and in real time therefore
 returns geography a transit operator would recognise, and the following chapters
-measure the accuracy and throughput of producing that surface under load.
-
-\section{Interactive Visualisation (Grafana)}
-\label{sec:domain-grafana}
-
-All four derived tables are materialised in Doris (\texttt{ufms.hot\_cells},
-\texttt{route\_traffic}, \texttt{bus\_stops}, \texttt{bus\_routes}) and surfaced
-through a Grafana dashboard (\texttt{HCMC Bus GPS Domain Analysis}) over a
-MySQL-protocol datasource to the Doris frontend. The dashboard provides a
-heatmap geomap of hot cells, a marker geomap of stop candidates sized by dwell,
-a sortable busiest-routes table, and a route-centroid overlay. Each panel is a
-live query against the tables above, so the static figures of this chapter can be
-reproduced and explored interactively. The dashboard definition is checked in at
-\texttt{cluster/grafana\_bus\_domain\_dashboard.json}.
+measure the accuracy and throughput of producing that surface under load. All four
+derived surfaces are materialised as Doris tables (\texttt{ufms.hot\_cells},
+\texttt{route\_traffic}, \texttt{bus\_stops}, \texttt{bus\_routes}), so the figures
+of this chapter can be regenerated from the same queries that produced them.

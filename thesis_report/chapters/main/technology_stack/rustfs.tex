@@ -1,0 +1,70 @@
+\section{RustFS - Object Storage}
+\label{sec:rustfs-datastorage}
+
+The lakehouse tier needs a storage system that is cheap, horizontally scalable, and
+addressable by any engine that speaks the S3 API. That role is filled here by
+\textbf{RustFS} 1.0.0-beta.1, an S3-compatible distributed object store implemented in
+Rust and deployed as a single static binary on each of the three cluster nodes. It holds
+the Iceberg warehouse at \texttt{s3://stackie/lakehouse/iceberg} and is read and written
+by Spark through the S3A connector. \Cref{fig:rustfs} shows the deployed topology.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/Architecture/rustfs_deployment.pdf}
+\caption{The deployed RustFS object store. Every node runs the identical server binary
+and exposes the same S3 API on port 9000, so any node can serve any request. The twelve
+volumes, four on each of the three nodes, form one distributed erasure set rather than
+three independent stores, which is why the cluster only reaches quorum when all three
+nodes are up.}
+\label{fig:rustfs}
+\end{figure}
+
+\paragraph{Deployment.}
+Each node contributes four local volumes (\texttt{/opt/rustfs1} through
+\texttt{/opt/rustfs4}), and all three nodes are configured with the identical volume
+string
+\begin{center}
+\texttt{RUSTFS\_VOLUMES=http://stackie\{1...3\}:9000/opt/rustfs\{1...4\}}
+\end{center}
+whose brace ranges expand to the twelve volumes of a \emph{single} erasure set. The
+consequence, and the operational fact that matters most for the benchmark, is that the
+store is one logical namespace spanning the cluster and not three independent stores: a
+node that starts alone waits for its peers, because quorum needs the full set. The S3 API
+listens on port 9000 and a web console on port 9001, which is why the Gravitino catalog
+was moved to port 9181 rather than the more conventional 9001
+(\Cref{sec:gravitino-catalog}).
+
+\paragraph{Symmetric, shared-nothing design.}
+RustFS follows the design that MinIO established for this class of store, and remains
+compatible with it at the API and tooling level, so that S3 clients and MinIO's own
+\texttt{mc} client both work against the endpoint unmodified. Every server process is
+functionally identical: there is no master, no coordinator, and no separate metadata
+service. Object placement is computed deterministically from the object name rather than
+looked up in a global index, so any node receiving a request can determine which volumes
+hold the relevant fragments, fetch them from its peers in parallel, and stream a single
+logical response back to the client. This makes every node simultaneously an entry point
+and an aggregator, and it removes the central index that would otherwise be a bottleneck
+and a point of failure.
+
+\paragraph{Erasure coding.}
+Durability comes from erasure coding rather than whole-object replication. A written
+object is split into data fragments and parity fragments that together form an erasure
+set, and those fragments are spread across distinct volumes and nodes so that no single
+drive or node holds enough of an object to be a point of failure. The defining property
+of an erasure code is that the original object can be reconstructed from any sufficient
+subset of its fragments, so the store tolerates the loss of up to the number of parity
+fragments while storing substantially less than the $3\times$ overhead that
+triple replication would cost. That storage overhead is real and is included in the
+lakehouse footprint figures of \Cref{ch:platform}, which are measured from the Iceberg
+snapshot file list rather than from raw disk usage, so that the two stores are compared
+on the bytes they commit rather than on the redundancy scheme underneath them.
+
+\paragraph{Why an object store at all.}
+The object store is what makes the lakehouse leg architecturally different from the
+warehouse leg. Because the bytes live in ordinary Parquet objects under an S3 API rather
+than inside a database process, storage is decoupled from compute: the same files are
+readable in place by Spark, by Trino, or by the warehouse acting as an external reader,
+and capacity grows by adding volumes rather than by adding database nodes. The cost of
+that openness is that every read is a network round trip against a service that knows
+nothing about tables, which is the mechanism behind both the query-latency and the
+freshness results of \Cref{ch:platform}.

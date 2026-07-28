@@ -31,6 +31,21 @@ tier with cheap object storage and schema/partition evolution, at the cost of hi
 latency and the operational surface of managing object storage, table metadata, and
 compaction.
 
+\Cref{fig:lakehouse-arch} places the two designs side by side.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/Architecture/arch_twotier_vs_lakehouse.pdf}
+\caption{The two storage and serving architectures compared in this thesis. Both share
+the ingest and processing stages of \Cref{ch:design} and differ only in the third stage.
+The two-tier design keeps storage and compute inside one system, so the daemon that stores
+the data serves it. The lakehouse splits the same stage into a table format, a file format,
+an object store, and a catalog, which any engine can read in place. The centre column marks
+which side each qualitative dimension of \Cref{tab:arch-tradeoffs} favours; the benchmark
+chapters make those dimensions concrete.}
+\label{fig:lakehouse-arch}
+\end{figure}
+
 The remainder of this chapter opens the two designs mechanically.
 \Cref{sec:doris-internals} describes the warehouse write and read path (the general Doris
 description is in \Cref{ch:tech}); the sections after it describe the lakehouse stack
@@ -91,6 +106,22 @@ column in its catalog, and existing segments are read as if the column were null
 file is rewritten. The operation is an in-process metadata update on an open connection,
 which is why it completes in tens of milliseconds.
 
+\Cref{fig:doris-internals} collects these mechanisms.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/Architecture/doris_write_read_path.pdf}
+\caption{The Doris write and read path around the tablet model. On the write side a
+labelled Stream Load transaction lands in a key-sorted memtable, flushes to an immutable
+rowset, and becomes visible when the commit publishes a new tablet version, so freshness
+is batch time plus a short commit and a replayed batch is deduplicated by its label. The
+tablet is where the two sides meet: the daemon that stores it is the daemon that scans it.
+On the read side a resident daemon pays no cold start and skips data through the short-key
+prefix index, the per-column zone maps, and the columnar encodings. Compaction and the
+density effect of the same key order are described in the text.}
+\label{fig:doris-internals}
+\end{figure}
+
 \paragraph{Key models: the warehouse's copy-on-write versus merge-on-read.}
 The raw benchmark tables use the \texttt{DUPLICATE KEY} model, a pure append: rows are
 key-sorted but never merged, matching the append-only Iceberg leg. For upsert workloads
@@ -102,13 +133,7 @@ in \Cref{ch:platform} deliberately benchmarks the append shape on both stores, s
 side pays a merge; the analogy matters for placing the results, since an upsert workload
 would re-open the same copy-on-write versus merge-on-read trade-off on both sides.
 
-\input{chapters/main/technology_stack/minio.tex}
-
-\paragraph{Deployment note.}
-The object store deployed on the cluster is \textbf{RustFS}, a Rust implementation that
-exposes the same S3 and MinIO-compatible API and the same erasure-coded, shared-nothing
-design described above; the MinIO discussion therefore stands as the reference architecture
-for the object-storage tier used in this thesis.
+\input{chapters/main/technology_stack/rustfs.tex}
 
 \input{chapters/main/technology_stack/parquet.tex}
 
@@ -129,7 +154,22 @@ the batch can be read until the slowest writer task has finished its file and th
 chain has committed. This is the structural freshness floor of the lakehouse that
 \Cref{ch:platform} measures, and its mirror image on the read side: a reader pays
 metadata-file, manifest-list, and manifest round trips against the object store before
-touching a data byte.
+touching a data byte. \Cref{fig:iceberg-commit} lays the chain out step by step, together
+with the file arithmetic and the maintenance obligation that follow from it.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/Architecture/iceberg_commit_chain.pdf}
+\caption{The Iceberg commit chain and its consequences. Steps 2 to 5 write data files,
+a manifest, a manifest list, and a metadata file to the object store, but none of it is
+readable until step 6 swaps the catalog pointer, which is what sets the lakehouse
+freshness floor and mirrors as per-query metadata round trips on the read side. Because
+each micro-batch is one snapshot and each writer task emits at least one file per day
+partition, the file count is set by the commit cadence rather than by the target file
+size, and the remedy is externalised into maintenance procedures an operator must
+schedule.}
+\label{fig:iceberg-commit}
+\end{figure}
 
 \paragraph{Copy-on-write versus merge-on-read, and what this thesis exercises.}
 For row-level changes Iceberg offers two strategies. \emph{Copy-on-write} rewrites any

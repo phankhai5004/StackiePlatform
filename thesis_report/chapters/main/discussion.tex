@@ -26,9 +26,9 @@ only in the storage layer. The key findings are as follows.
         (freshness), resident MPP serving daemons versus per-query Spark planning over
         object storage (query latency and schema change), key-sorted run-collapsing storage
         versus Parquet over fragmented streaming-committed files (footprint), and built-in
-        continuous compaction versus scheduled maintenance (longevity); the ingest tie and
-        the exactly-once fault behaviour are the shared Spark stage and the shared
-        idempotent-commit-plus-checkpoint-replay pattern.
+        continuous compaction versus scheduled maintenance (longevity); the ingest tie\resilonly{ and
+        the exactly-once fault behaviour are}\noresilonly{ is} the shared Spark stage\resilonly{ and the shared
+        idempotent-commit-plus-checkpoint-replay pattern}.
 
   \item \textbf{The serving-layer study agrees at analytical scale.}
         On the TPC-DS (SF=100) serving comparison (\Cref{ch:serving}) the two-tier
@@ -76,7 +76,7 @@ lakehouse, proposed in earlier drafts of this roadmap, has been executed and is 
 \Cref{ch:platform}: symmetric PySpark jobs write the same Kafka stream
 through native connectors into Doris and Iceberg-on-RustFS (Gravitino REST catalog), across
 ingest throughput and freshness, query latency cold and under write, storage footprint at a
-fixed codec, fault recovery, schema evolution, and 90-minute longevity, on the raw event
+fixed codec,\resilonly{ fault recovery,} schema evolution, and 90-minute longevity, on the raw event
 pass-through shape across a size$\,\times\,$cadence 2$\times$2 grid. The extensions that
 remain are these.
 
@@ -156,6 +156,7 @@ cluster~\cite{HenningHasselbring2024Scalability}.
 \subsection{Platform-Benchmark Validity}
 
 \begin{itemize}
+\begin{bdcluster}
   \item \textbf{Replication cluster (bd) is shared and contended}: the full protocol was
         re-run on a second cluster (\Cref{sec:plat-bd}) whose per-node spec matches the
         primary one, but which is a multi-tenant HPCC platform (co-resident Kubernetes and
@@ -182,6 +183,7 @@ cluster~\cite{HenningHasselbring2024Scalability}.
         standard deviations larger than the means and reversed the apparent ordering of the
         throughput and freshness axes, so the screening is load-bearing for the conclusions
         drawn in \Cref{sec:plat-bd}.
+\end{bdcluster}
   \item \textbf{Steady-state duration}: the per-cell measurements hold 300\,s of steady
         state; the longevity study extends this to 90 minutes of continuous commits per
         store and finds no freshness or metadata degradation within that horizon. The
@@ -203,6 +205,7 @@ cluster~\cite{HenningHasselbring2024Scalability}.
   \item \textbf{Storage co-tenancy}: RustFS (the lakehouse object store) and the Doris BEs
         run on the same three nodes, so storage-layer isolation between the architectures is
         imperfect even though only one architecture's services are up during a measurement.
+\begin{resilience}
   \item \textbf{Fault-axis scope}: the resilience results are from the raw stateless sink
         and cover two process faults, a Spark worker kill and a Kafka broker kill, both
         hitting infrastructure the two stores share identically. A third fault, sustained
@@ -211,6 +214,7 @@ cluster~\cite{HenningHasselbring2024Scalability}.
         BEs while Iceberg's object store sits on the untouched third node, so its
         freshness-spike gap reflects storage placement, not architecture, and would likely
         flip if the object store were co-located.
+\end{resilience}
   \item \textbf{Scale, composition, and codec}: the dataset-sensitive axes are measured
         across a size$\,\times\,$cadence 2$\times$2 (dense and sparse compositions at 1\,M
         and 10\,M raw rows); the footprint winner, the throughput tie, the freshness gap,
@@ -219,6 +223,7 @@ cluster~\cite{HenningHasselbring2024Scalability}.
         tails on the 9-vehicle dense-1M feed and its read-under-write penalty growing with
         scale. Footprint comparisons are made at a fixed lz4 codec on both stores; other
         codecs may shift the margins.
+\begin{resilience}
   \item \textbf{Resilience and longevity dataset scope}: these two axes are
         dataset-invariant, so each runs on a single representative grid feed rather than the
         full 2$\times$2. Recovery drains a \emph{rate\,$\times$\,fault-window} backlog and is
@@ -232,6 +237,13 @@ cluster~\cite{HenningHasselbring2024Scalability}.
         out, the same RustFS fragility that aborted the longevity maintenance job
         (\Cref{ch:platform}). The 1M pair is therefore both the size-invariant-sufficient
         and the reliably measurable operating point for this axis on the deployed hardware.
+\end{resilience}
+\begin{noresilience}
+  \item \textbf{Longevity dataset scope}: this axis is dataset-invariant, so it runs on a
+        single representative grid feed rather than the full 2$\times$2. The 90-minute
+        longevity study loops the dense-10M feed for a fixed wall-clock duration, so
+        maintenance debt is set by commit cadence and duration, not dataset shape.
+\end{noresilience}
 \end{itemize}
 
 \section{Conclusion}

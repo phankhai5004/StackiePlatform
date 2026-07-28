@@ -46,36 +46,39 @@ The studies above fix a workload and report comparative numbers for a set of
 engines. A second line of work builds reusable tooling for deploying and
 assessing stream pipelines. NAMB~\cite{Pagliari2020NAMB} generates synthetic
 prototype topologies from a declarative description for rapid cross-platform
-benchmarking on Flink and Storm, but it injects load with busy-wait loops and
-provides no network emulation or fault injection.
+benchmarking on Flink and Storm, but it injects load with busy-wait loops\resilonly{ and
+provides no network emulation or fault injection}.
 ShuffleBench~\cite{Henning2024ShuffleBench} is a cloud-native benchmark for
 large-scale data shuffling across Flink, Kafka Streams, Spark, and Hazelcast,
 but it targets isolated shuffle performance rather than end-to-end pipelines
 under realistic conditions. Van Dongen and Van den Poel~\cite{VanDongen2020}
 systematically evaluate latency and throughput of open-source frameworks, but on
-synthetic workloads without fault or network variation.
+synthetic workloads\resilonly{ without fault or network variation}.
 
 A third group targets reliability and correctness directly.
 DiffStream~\cite{Kallas2020DiffStream} performs differential output testing
 between two stream programs but does not address stateful or windowed operators.
-TRAK~\cite{Wu2019TRAK} injects faults into Apache Kafka through containers to
+\resilonly{TRAK~\cite{Wu2019TRAK} injects faults into Apache Kafka through containers to
 gauge message loss and duplication, but it is confined to the broker and a pair
-of reliability metrics. Gadget~\cite{Asyabi2022Gadget} benchmarks streaming
-state stores (Flink with RocksDB) yet does not cover fault tolerance,
-consistency, or recovery. Most recently,
-streamline~\cite{Ifath2025streamline} unifies deployment, network emulation
+of reliability metrics. }Gadget~\cite{Asyabi2022Gadget} benchmarks streaming
+state stores (Flink with RocksDB) yet does not cover
+\resilonly{fault tolerance, }consistency or recovery. Most recently,
+streamline~\cite{Ifath2025streamline} unifies deployment\resilonly{, network emulation
 (link delay, bandwidth, and loss through Mininet), and fault injection (broker
-disconnection and worker failure) for end-to-end pipelines on a single machine,
+disconnection and worker failure)} for end-to-end pipelines on a single machine,
 and benchmarks Kafka, Spark, Flink, and RabbitMQ. Its single-machine emulation
 trades deployment realism for accessibility.
 
 This thesis occupies a distinct point in this space, summarised in
 \Cref{tab:related-bench}. It runs a real GPS workload on a real three-node
-cluster, compares a two-tier warehouse against a lakehouse serving layer, and,
+cluster\resilonly{, compares a two-tier warehouse against a lakehouse serving layer, and,
 following the experiment designs of streamline~\cite{Ifath2025streamline},
 injects worker and broker faults on that real cluster (the resilience axis of
-\Cref{ch:platform}) rather than under single-machine emulation.
+\Cref{ch:platform}) rather than under single-machine emulation}%
+\noresilonly{ rather than under single-machine emulation, and compares a two-tier
+warehouse against a lakehouse serving layer rather than ranking streaming engines}.
 
+\begin{resilience}
 \begin{table}[ht]
 \centering
 \caption{Positioning of this thesis among stream-processing benchmarks and
@@ -97,6 +100,29 @@ streamline~\cite{Ifath2025streamline} & Synthetic & Yes & Yes & No  & No  & Yes 
 \bottomrule
 \end{tabular}
 \end{table}
+\end{resilience}
+\begin{noresilience}
+\begin{table}[ht]
+\centering
+\caption{Positioning of this thesis among stream-processing benchmarks and
+benchmarking tools. ``Storage'' is a warehouse-versus-lakehouse serving comparison;
+``Real cluster'' is a physical multi-node deployment as opposed to single-machine
+emulation.}
+\label{tab:related-bench}
+\begin{tabular}{lcccc}
+\toprule
+Benchmark & Workload & Storage & Real cluster & Open \\
+\midrule
+Yahoo~\cite{ChintapalliEtAl2016}      & Synthetic & No  & Yes & Yes \\
+Berlin~\cite{KarimovEtAl2018}         & Synthetic & No  & Yes & Yes \\
+NAMB~\cite{Pagliari2020NAMB}          & Synthetic & No  & Yes & Yes \\
+ShuffleBench~\cite{Henning2024ShuffleBench} & Synthetic & No & Yes & Yes \\
+streamline~\cite{Ifath2025streamline} & Synthetic & No  & No  & Yes \\
+\textbf{This thesis}                  & \textbf{Real GPS} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{noresilience}
 
 \subsection{Benchmarking Methodology and Data Platforms}
 

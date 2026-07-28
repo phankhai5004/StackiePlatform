@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio" version="26.0.0">
+  <diagram name="bench-protocol">
+    <mxGraphModel dx="1000" dy="500" grid="0" gridSize="10" page="1" pageScale="1" pageWidth="1000" pageHeight="500" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="Measurement protocol: what is held fixed, what varies, and what is probed" style="text;html=1;align=center;verticalAlign=middle;fontSize=17;fontStyle=1;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="960" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- LOAD -->
+        <mxCell id="C1" value="LOAD" style="swimlane;html=1;startSize=28;fillColor=#fffdf5;strokeColor=#d6b656;fontSize=14;fontStyle=1;fontColor=#8a6d1a;align=center;verticalAlign=middle;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="20" y="46" width="264" height="416" as="geometry" />
+        </mxCell>
+        <mxCell id="p1" value="&lt;b&gt;grid feed replay&lt;/b&gt;&#xa;12 CSV partitions,&#xa;stamps emit_t" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="C1">
+          <mxGeometry x="14" y="38" width="236" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="p2" value="&lt;b&gt;fixed input rate&lt;/b&gt;&#xa;20 K sustained&#xa;100 K ceiling" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="C1">
+          <mxGeometry x="14" y="108" width="236" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="p3a" value="warm-up&#xa;60 s" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;fontSize=11;" vertex="1" parent="C1">
+          <mxGeometry x="14" y="184" width="78" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="p3b" value="steady state, 300 s&#xa;(measured)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="C1">
+          <mxGeometry x="96" y="184" width="154" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="p4" value="n = 3 repetitions per cell&#xa;mean &amp;#177; sd" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="C1">
+          <mxGeometry x="14" y="244" width="236" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="p5" value="&lt;b&gt;datasets, 2 &amp;#215; 2 grid&lt;/b&gt;&#xa;1 M and 10 M rows&#xa;&amp;#215; dense / sparse cadence&#xa;&#xa;identical rows into both stores" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="C1">
+          <mxGeometry x="14" y="304" width="236" height="98" as="geometry" />
+        </mxCell>
+        <mxCell id="pe1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d6b656;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="p1" target="p2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- SUT -->
+        <mxCell id="C2" value="SYSTEM  UNDER  TEST" style="swimlane;html=1;startSize=28;fillColor=#f7fdf6;strokeColor=#82b366;fontSize=14;fontStyle=1;fontColor=#4f7a3a;align=center;verticalAlign=middle;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="310" y="46" width="290" height="416" as="geometry" />
+        </mxCell>
+        <mxCell id="q1" value="&lt;b&gt;Kafka&lt;/b&gt;  ufms.telemetry" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="C2">
+          <mxGeometry x="14" y="38" width="262" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="q2" value="&lt;b&gt;PySpark&lt;/b&gt;  read, parse,&#xa;bbox filter, foreachBatch&#xa;identical on both legs" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="C2">
+          <mxGeometry x="14" y="98" width="262" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="q3" value="&lt;b&gt;Two-tier&lt;/b&gt;&#xa;spark-doris-&#xa;connector&#xa;&amp;#8594; Doris" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="C2">
+          <mxGeometry x="14" y="184" width="124" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="q4" value="&lt;b&gt;Lakehouse&lt;/b&gt;&#xa;Iceberg&#xa;runtime&#xa;&amp;#8594; RustFS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="C2">
+          <mxGeometry x="152" y="184" width="124" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="q5" value="native connectors only,&#xa;so the legs differ&#xa;solely in the sink" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;fontStyle=2;" vertex="1" parent="C2">
+          <mxGeometry x="14" y="284" width="262" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="q6" value="the legs run in isolation: the&#xa;15 GiB nodes cannot host both&#xa;stacks at the same time" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;fontSize=11;dashed=1;fontStyle=2;" vertex="1" parent="C2">
+          <mxGeometry x="14" y="348" width="262" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="qe1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="q1" target="q2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="qe2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d79b00;strokeWidth=2;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="q2" target="q3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="qe3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#9673a6;strokeWidth=2;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="q2" target="q4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="feed" value="replay" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d6b656;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="p1" target="q1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- AXES -->
+        <mxCell id="C3" value="MEASURED  AXES" style="swimlane;html=1;startSize=28;fillColor=#f7fbff;strokeColor=#6c8ebf;fontSize=14;fontStyle=1;fontColor=#3a5b86;align=center;verticalAlign=middle;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="626" y="46" width="354" height="416" as="geometry" />
+        </mxCell>
+        <mxCell id="m1" value="&lt;b&gt;1  throughput&lt;/b&gt;&#xa;sustained committed&#xa;rows per second" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="C3">
+          <mxGeometry x="14" y="38" width="160" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="m2" value="&lt;b&gt;2  freshness&lt;/b&gt;&#xa;emit_t to visible,&#xa;ms precision on&#xa;both sides" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="C3">
+          <mxGeometry x="14" y="130" width="160" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="m3" value="&lt;b&gt;3  query latency&lt;/b&gt;&#xa;cold, and again&#xa;under concurrent&#xa;write" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="C3">
+          <mxGeometry x="14" y="222" width="160" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="m4" value="&lt;b&gt;4  footprint&lt;/b&gt;&#xa;bytes per row at a&#xa;matched codec" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="C3">
+          <mxGeometry x="14" y="314" width="160" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="m5" value="&lt;b&gt;5  resilience&lt;/b&gt;&#xa;worker kill, broker kill&#xa;recovery, stall and&#xa;exactly-once" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="C3">
+          <mxGeometry x="182" y="38" width="160" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="m6" value="&lt;b&gt;6  schema evolution&lt;/b&gt;&#xa;the identical&#xa;ADD COLUMN on both" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="C3">
+          <mxGeometry x="182" y="130" width="160" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="m7" value="&lt;b&gt;7  longevity&lt;/b&gt;&#xa;90 min ingest: file&#xa;and snapshot debt,&#xa;then maintenance" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="C3">
+          <mxGeometry x="182" y="222" width="160" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="m8" value="&lt;b&gt;layout parity&lt;/b&gt;&#xa;same day partitioning&#xa;and sort order in&#xa;both DDLs" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=11;align=left;spacingLeft=8;dashed=1;" vertex="1" parent="C3">
+          <mxGeometry x="182" y="314" width="160" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="probe1" value="probe" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6c8ebf;strokeWidth=2;dashed=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="C2" target="C3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

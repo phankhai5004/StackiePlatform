@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio" version="26.0.0">
+  <diagram name="rustfs-deployment">
+    <mxGraphModel dx="1000" dy="560" grid="0" gridSize="10" page="1" pageScale="1" pageWidth="1000" pageHeight="560" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="RustFS 1.0.0-beta.1:  one erasure set across three nodes" style="text;html=1;align=center;verticalAlign=middle;fontSize=17;fontStyle=1;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="960" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- clients -->
+        <mxCell id="c1" value="&lt;b&gt;Spark&lt;/b&gt;  via S3A" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="106" y="46" width="220" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="&lt;b&gt;Iceberg&lt;/b&gt; runtime  +  &lt;b&gt;Gravitino&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="390" y="46" width="220" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" value="any &lt;b&gt;S3 client&lt;/b&gt;  (aws, mc)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="674" y="46" width="220" height="46" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ep" value="&lt;b&gt;S3 API on port 9000&lt;/b&gt;   .   every node is an entry point and an aggregator,  there is no master and no metadata service" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=2;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="20" y="124" width="960" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="ec1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6c8ebf;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.22;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="c1" target="ep">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ec2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6c8ebf;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="c2" target="ep">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ec3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6c8ebf;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.78;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="c3" target="ep">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- nodes -->
+        <mxCell id="n1" value="stackie1" style="swimlane;html=1;startSize=26;fillColor=#fffdf5;strokeColor=#d6b656;fontSize=13;fontStyle=1;fontColor=#8a6d1a;align=center;verticalAlign=middle;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="20" y="204" width="306" height="152" as="geometry" />
+        </mxCell>
+        <mxCell id="n1s" value="rustfs server  .  :9000 / :9001" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#8a6d1a;" vertex="1" parent="n1">
+          <mxGeometry x="10" y="30" width="286" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="n1d1" value="rustfs1" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=7;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;verticalAlign=middle;" vertex="1" parent="n1">
+          <mxGeometry x="10" y="58" width="66" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="n1d2" value="rustfs2" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=7;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;verticalAlign=middle;" vertex="1" parent="n1">
+          <mxGeometry x="84" y="58" width="66" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="n1d3" value="rustfs3" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=7;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;verticalAlign=middle;" vertex="1" parent="n1">
+          <mxGeometry x="158" y="58" width="66" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="n1d4" value="rustfs4" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=7;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;verticalAlign=middle;" vertex="1" parent="n1">
+          <mxGeometry x="232" y="58" width="66" height="72" as="geometry" />
+        </mxCell>
+
+        <mxCell id="n2" value="stackie2" style="swimlane;html=1;startSize=26;fillColor=#fffdf5;strokeColor=#d6b656;fontSize=13;fontStyle=1;fontColor=#8a6d1a;align=center;verticalAlign=middle;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="347" y="204" width="306" height="152" as="geometry" />
+        </mxCell>
+        <mxCell id="n2s" value="rustfs server  .  :9000 / :9001" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#8a6d1a;" vertex="1" parent="n2">
+          <mxGeometry x="10" y="30" width="286" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="n2d1" value="rustfs1" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=7;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;verticalAlign=middle;" vertex="1" parent="n2">
+          <mxGeometry x="10" y="58" width="66" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="n2d2" value="rustfs2" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=7;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;verticalAlign=middle;" vertex="1" parent="n2">
+          <mxGeometry x="84" y="58" width="66" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="n2d3" value="rustfs3" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=7;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;verticalAlign=middle;" vertex="1" parent="n2">
+          <mxGeometry x="158" y="58" width="66" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="n2d4" value="rustfs4" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=7;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;verticalAlign=middle;" vertex="1" parent="n2">
+          <mxGeometry x="232" y="58" width="66" height="72" as="geometry" />
+        </mxCell>
+
+        <mxCell id="n3" value="stackie3" style="swimlane;html=1;startSize=26;fillColor=#fffdf5;strokeColor=#d6b656;fontSize=13;fontStyle=1;fontColor=#8a6d1a;align=center;verticalAlign=middle;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="674" y="204" width="306" height="152" as="geometry" />
+        </mxCell>
+        <mxCell id="n3s" value="rustfs server  .  :9000 / :9001" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#8a6d1a;" vertex="1" parent="n3">
+          <mxGeometry x="10" y="30" width="286" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="n3d1" value="rustfs1" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=7;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;verticalAlign=middle;" vertex="1" parent="n3">
+          <mxGeometry x="10" y="58" width="66" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="n3d2" value="rustfs2" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=7;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;verticalAlign=middle;" vertex="1" parent="n3">
+          <mxGeometry x="84" y="58" width="66" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="n3d3" value="rustfs3" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=7;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;verticalAlign=middle;" vertex="1" parent="n3">
+          <mxGeometry x="158" y="58" width="66" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="n3d4" value="rustfs4" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=7;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;verticalAlign=middle;" vertex="1" parent="n3">
+          <mxGeometry x="232" y="58" width="66" height="72" as="geometry" />
+        </mxCell>
+
+        <mxCell id="en1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d6b656;strokeWidth=2;exitX=0.16;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=none;" edge="1" parent="1" source="ep" target="n1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="en2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d6b656;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=none;" edge="1" parent="1" source="ep" target="n2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="en3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d6b656;strokeWidth=2;exitX=0.84;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=none;" edge="1" parent="1" source="ep" target="n3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- erasure set band -->
+        <mxCell id="band" value="&lt;b&gt;one distributed erasure set:  3 nodes &amp;#215; 4 volumes = 12&lt;/b&gt;&#xa;RUSTFS_VOLUMES = http://stackie{1...3}:9000/opt/rustfs{1...4}&#xa;data and parity fragments spread across distinct volumes and nodes,  so quorum needs all three nodes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;strokeWidth=2;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="20" y="384" width="960" height="82" as="geometry" />
+        </mxCell>
+
+        <mxCell id="note" value="single logical namespace, not three independent stores  .  buckets: stackie (Iceberg warehouse at s3://stackie/lakehouse/iceberg) and tpcds" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontSize=11;fontStyle=2;fontColor=#555555;" vertex="1" parent="1">
+          <mxGeometry x="20" y="480" width="960" height="44" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

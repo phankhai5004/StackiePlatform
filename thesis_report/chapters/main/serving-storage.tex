@@ -9,8 +9,8 @@ columnar store that a deployment would query for historical and ad-hoc
 analytics over the same telemetry. Because the 3-node 15\,GiB streaming cluster
 (\Cref{sec:cluster}) is far too small to host a meaningful decision-support
 workload, this benchmark was run on a single large machine (80~vCPU,
-256\,GiB~RAM) using the industry-standard \textbf{TPC-DS} schema at
-\textbf{scale factor~100} ($\sim$959\,M fact rows). It is a standalone
+256\,GiB~RAM) using the industry-standard \textbf{TPC-DS} decision-support
+benchmark~\cite{TPCDS} at \textbf{scale factor~100} ($\sim$959\,M fact rows). It is a standalone
 storage-and-query comparison, not part of the streaming pipeline measurements,
 and the absolute numbers are not comparable to the cluster figures above.
 

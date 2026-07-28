@@ -23,31 +23,17 @@ Two notions of time are fundamental in stream processing~\cite{AkidauEtAl2015}:
         \emph{ingestion lag}.
 \end{itemize}
 
-Using event time for windowing is essential for correctness: a GPS ping delayed
-by 30 seconds in the network should count toward the window it belongs to
-chronologically, not the window it arrives in.
+The distinction is what makes freshness measurable in this thesis. The producer
+stamps each record with its own send time, so the interval between that stamp and
+the moment the row becomes queryable in the serving store is an end-to-end
+processing-time measurement that is independent of how old the underlying GPS
+reading was. That interval is the freshness axis of \Cref{ch:platform}.
 
-\subsection{Watermarks}
-
-A \emph{watermark} $W(t)$ is a heuristic lower bound on event timestamps that
-may still arrive~\cite{AkidauEtAl2015}. When the watermark advances past a
-window's close time $t_\mathrm{end}$, the engine declares the window
-\emph{complete} and emits results. The watermark lag $\Delta W$ controls the
-accuracy--latency trade-off: a larger $\Delta W$ tolerates more late events
-but delays results. This thesis uses $\Delta W = 30\,\text{s}$.
-
-\subsection{Sliding Windows}
-
-A \emph{sliding window} with size $W$ and slide $S$ partitions the event-time
-axis into overlapping intervals:
-\[
-  \mathcal{W}_k = [k \cdot S,\; k \cdot S + W), \quad k \in \mathbb{Z}.
-\]
-An event at time $t$ belongs to all windows $k$ such that
-$\lfloor(t{-}W)/S\rfloor < k \leq \lfloor t/S\rfloor$.
-With $W{=}300\,\text{s}$ and $S{=}10\,\text{s}$, each event belongs to
-$W/S = 30$ overlapping windows simultaneously. This is the primary scaling
-challenge for stateful stream operators.
+The pipeline benchmarked here is a stateless pass-through: each input event
+produces exactly one committed row, with no windowing, no watermarks, and no
+engine-side aggregation. This is deliberate, since holding the streaming engine
+stateless is what isolates the storage layer as the only difference between the
+two architectures under test.
 
 \section{Serving Stores: Warehouses and Lakehouses}
 \label{sec:storage-background}

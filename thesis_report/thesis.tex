@@ -13,6 +13,32 @@
 \usepackage{algorithm}
 \usepackage{algpseudocode}
 
+% --- bd replication study toggle -------------------------------------------
+% Wraps the bd (second, shared cluster) material: 11 figures and the final
+% section of Chapter 7, plus 2 items in Threats to Validity.
+% Flip to \includecomment{bdcluster} to restore it. Nothing is deleted.
+\usepackage{comment}
+\excludecomment{bdcluster}
+% ---------------------------------------------------------------------------
+
+% --- resilience axis (Axis 4a) toggle --------------------------------------
+% Covers Ch. 7 the Resilience section and its figure, Ch. 9 the fault-axis
+% Threats items, Ch. 4 the fault-injection positioning and Table 4.1 columns,
+% and the resilience entries in every axis list. Nothing is deleted.
+%   \begin{resilience}  ...  \end{resilience}      block shown only when ON
+%   \begin{noresilience}...\end{noresilience}      replacement shown when OFF
+%   \resilonly{...} / \noresilonly{...}            inline, inside a sentence
+\newif\ifresil
+\resilfalse   % <-- flip to \resiltrue to restore the resilience axis
+\ifresil
+  \includecomment{resilience}\excludecomment{noresilience}
+  \newcommand{\resilonly}[1]{#1}\newcommand{\noresilonly}[1]{}
+\else
+  \excludecomment{resilience}\includecomment{noresilience}
+  \newcommand{\resilonly}[1]{}\newcommand{\noresilonly}[1]{#1}
+\fi
+% ---------------------------------------------------------------------------
+
 \lstset{
   basicstyle=\ttfamily\small,
   breaklines=true,

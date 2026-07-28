@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio" version="26.0.0">
+  <diagram name="doris-write-read-path">
+    <mxGraphModel dx="1000" dy="490" grid="0" gridSize="10" page="1" pageScale="1" pageWidth="1000" pageHeight="490" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="Inside the two-tier warehouse: the Doris write and read path" style="text;html=1;align=center;verticalAlign=middle;fontSize=17;fontStyle=1;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="960" height="26" as="geometry" />
+        </mxCell>
+
+        <!-- WRITE -->
+        <mxCell id="W" value="WRITE  PATH" style="swimlane;html=1;startSize=28;fillColor=#fffaf2;strokeColor=#d79b00;fontSize=14;fontStyle=1;fontColor=#a06800;align=center;verticalAlign=middle;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="20" y="46" width="310" height="418" as="geometry" />
+        </mxCell>
+        <mxCell id="w1" value="&lt;b&gt;Stream Load request&lt;/b&gt;&#xa;carries a client label" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="W">
+          <mxGeometry x="14" y="38" width="282" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="w2" value="&lt;b&gt;FE&lt;/b&gt; coordinates the&#xa;transaction across tablets" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="W">
+          <mxGeometry x="14" y="98" width="282" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="w3" value="&lt;b&gt;memtable&lt;/b&gt;&#xa;key-sorted, in memory" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="W">
+          <mxGeometry x="14" y="156" width="282" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="w4" value="flush to an immutable,&#xa;sorted &lt;b&gt;rowset&lt;/b&gt; of segments&#xa;LSM: no in-place writes" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="W">
+          <mxGeometry x="14" y="214" width="282" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="w5" value="&lt;b&gt;commit&lt;/b&gt;: publish a new&#xa;tablet version, atomically&#xa;the rows are queryable now" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=2;fontSize=12;" vertex="1" parent="W">
+          <mxGeometry x="14" y="286" width="282" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="wn" value="the label makes a retry idempotent,&#xa;so checkpoint replay is exactly-once" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;fontSize=11;dashed=1;fontStyle=2;" vertex="1" parent="W">
+          <mxGeometry x="14" y="358" width="282" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="we1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d79b00;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="w1" target="w2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="we2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d79b00;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="w2" target="w3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="we3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d79b00;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="w3" target="w4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="we4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d79b00;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="w4" target="w5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- TABLET -->
+        <mxCell id="T" value="TABLET  MODEL" style="swimlane;html=1;startSize=28;fillColor=#f7fbff;strokeColor=#6c8ebf;fontSize=14;fontStyle=1;fontColor=#3a5b86;align=center;verticalAlign=middle;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="356" y="46" width="298" height="418" as="geometry" />
+        </mxCell>
+        <mxCell id="t1" value="table" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;fontStyle=1;" vertex="1" parent="T">
+          <mxGeometry x="14" y="38" width="270" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="t2" value="day range partition&#xa;(AUTO PARTITION)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="T">
+          <mxGeometry x="14" y="86" width="270" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="t3" value="HASH(vehicle), 4 buckets" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="T">
+          <mxGeometry x="14" y="146" width="270" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="t4" value="&lt;b&gt;tablet&lt;/b&gt;: unit of replication,&#xa;balancing and compaction" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=2;fontSize=12;" vertex="1" parent="T">
+          <mxGeometry x="14" y="200" width="270" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="t5" value="&lt;b&gt;BE&lt;/b&gt;&#xa;stackie2" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=12;verticalAlign=middle;" vertex="1" parent="T">
+          <mxGeometry x="14" y="266" width="128" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="t6" value="&lt;b&gt;BE&lt;/b&gt;&#xa;stackie3" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=12;verticalAlign=middle;" vertex="1" parent="T">
+          <mxGeometry x="156" y="266" width="128" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="tn" value="co-located: the daemon that stores&#xa;a tablet is the one that scans it" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;fontSize=11;dashed=1;fontStyle=2;" vertex="1" parent="T">
+          <mxGeometry x="14" y="358" width="270" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="te1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6c8ebf;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t1" target="t2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="te2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6c8ebf;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t2" target="t3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="te3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6c8ebf;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t3" target="t4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="te4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6c8ebf;strokeWidth=2;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t4" target="t5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="te5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#6c8ebf;strokeWidth=2;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="t4" target="t6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- SERVE -->
+        <mxCell id="R" value="SERVING  PATH" style="swimlane;html=1;startSize=28;fillColor=#f7fdf6;strokeColor=#82b366;fontSize=14;fontStyle=1;fontColor=#4f7a3a;align=center;verticalAlign=middle;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="680" y="46" width="300" height="418" as="geometry" />
+        </mxCell>
+        <mxCell id="r1" value="MySQL wire protocol to a&#xa;&lt;b&gt;resident daemon&lt;/b&gt;: no cold start" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="R">
+          <mxGeometry x="14" y="38" width="272" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="r2" value="segments sorted by the table key" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;" vertex="1" parent="R">
+          <mxGeometry x="14" y="98" width="272" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="r3" value="short-key prefix index" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=12;" vertex="1" parent="R">
+          <mxGeometry x="14" y="150" width="272" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="r4" value="per-column zone maps" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=12;" vertex="1" parent="R">
+          <mxGeometry x="14" y="194" width="272" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="r5" value="run-length and dictionary encodings" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=12;" vertex="1" parent="R">
+          <mxGeometry x="14" y="238" width="272" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="r6" value="a key-prefix predicate resolves to&#xa;a few &lt;b&gt;index-guided segment reads&lt;/b&gt;,&#xa;not a scan" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=2;fontSize=12;" vertex="1" parent="R">
+          <mxGeometry x="14" y="286" width="272" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="rn" value="light schema change: FE metadata&#xa;only, no data file is rewritten" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;fontSize=11;dashed=1;fontStyle=2;" vertex="1" parent="R">
+          <mxGeometry x="14" y="358" width="272" height="48" as="geometry" />
+        </mxCell>
+        <mxCell id="re1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="r1" target="r2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="re2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=none;" edge="1" parent="1" source="r5" target="r6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- cross links -->
+        <mxCell id="x1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d79b00;strokeWidth=2;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="w4" target="t4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="x2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#82b366;strokeWidth=2;exitX=1;exitY=0.2;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="t6" target="r4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
