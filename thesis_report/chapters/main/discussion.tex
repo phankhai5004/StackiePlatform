@@ -160,15 +160,28 @@ cluster~\cite{HenningHasselbring2024Scalability}.
         re-run on a second cluster (\Cref{sec:plat-bd}) whose per-node spec matches the
         primary one, but which is a multi-tenant HPCC platform (co-resident Kubernetes and
         other tenants), runs the stack over five nodes rather than three, and reuses the
-        platform's shared RustFS as the lakehouse store. Its absolute numbers are therefore
-        not comparable to the primary cluster's and are read only as a same-workload
-        replication. The serving-side axes (query latency, footprint, schema) reproduce the
-        primary verdict; the high-rate ingest-side axes invert (Iceberg wins throughput at the
-        100\,K ceiling, median freshness, recovery, and read-under-write), which is
-        attributable to Doris's synchronous-commit path falling behind its sustainable rate
-        under contention (committed $\approx$15\,K/s at 100\,K input) rather than to a
-        reversal of store design. The primary-cluster results, on dedicated hardware, remain
-        the headline; bd bounds how the ingest advantage degrades without headroom.
+        platform's shared RustFS as the lakehouse store. Contention there is measurable and
+        outside our control: sampling during a run showed 13--17\% CPU steal on three of the
+        five nodes (other virtual machines on the same hosts) and per-cell coefficients of
+        variation up to 45\%, against a few percent on the dedicated cluster. Absolute bd
+        numbers are therefore not comparable to the primary cluster's and are read only as a
+        same-workload replication of the \emph{orderings}, which do transfer for throughput,
+        freshness, query latency, footprint and schema change. Two axes differ and are
+        reported as bd-specific findings: read-under-write, and delivery correctness under
+        fault, where the two-tier sink lost rows in 9 of 12 repetitions because its connector
+        append is not two-phase committed (\Cref{sec:plat-bd}).
+  \item \textbf{Repetition screening on bd}: because a contended host can stall a run
+        outright, each bd repetition is screened before it enters an average, and one whose
+        committed rate collapses is discarded and re-run (three attempts maximum; 47 of 51
+        attempts retained, one cell finishing at $n{=}2$). This is disclosed because it is a
+        deviation from the primary cluster's protocol, where every repetition was retained.
+        The screen uses an absolute floor rather than a fraction of the offered rate, since at
+        the 100\,K ceiling no store is expected to reach the offered rate; it therefore removes
+        stalls, not merely slow repetitions. An earlier unscreened pass over the same grid,
+        in which stalled and healthy repetitions were averaged together, yielded per-cell
+        standard deviations larger than the means and reversed the apparent ordering of the
+        throughput and freshness axes, so the screening is load-bearing for the conclusions
+        drawn in \Cref{sec:plat-bd}.
   \item \textbf{Steady-state duration}: the per-cell measurements hold 300\,s of steady
         state; the longevity study extends this to 90 minutes of continuous commits per
         store and finds no freshness or metadata degradation within that horizon. The

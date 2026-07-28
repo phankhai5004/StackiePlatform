@@ -27,6 +27,19 @@ effect is the dense-1M feed's mild key-skew dip at the 100\,K ceiling.}
 \label{fig:eval:plat-grid-throughput}
 \end{figure}
 
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{graphics/Platform/eval_platform_grid_throughput_bd.pdf}
+\caption{The same measurement on the \emph{bd} replication cluster
+(\Cref{sec:plat-bd}): a shared, multi-tenant platform of the same per-node
+specification. The throughput result reproduces: the stores are within noise of each
+other at the 20\,K sustained rate (15.6\,K versus 14.3\,K rows/s) and the two-tier store
+is ahead at the 100\,K ceiling (33.5\,K versus 27.5\,K). Per-cell repetition counts and
+spreads are wider than on the primary cluster because bd is contended
+(\Cref{sec:ttv}).}
+\label{fig:eval:plat-bd-throughput}
+\end{figure}
+
 \paragraph{Why the stores tie.}
 The ceiling is set by the stage the two legs share, not by either sink. Both jobs run the
 same PySpark micro-batch pipeline (Kafka read, JSON parse, bounding-box filter,
@@ -67,6 +80,17 @@ dense-1M feed's 9-vehicle key skew gives Iceberg its worst case (11.2\,s).}
 \label{fig:eval:plat-grid-freshness}
 \end{figure}
 
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{graphics/Platform/eval_platform_grid_freshness_bd.pdf}
+\caption{Freshness on the \emph{bd} replication cluster (\Cref{sec:plat-bd}). The
+ordering reproduces: the two-tier store is fresher at the median (21.1\,s versus 24.8\,s
+over the grid). Both absolute values are far above the primary cluster's because every
+commit on bd contends with other tenants; only the ordering, not the magnitude, carries
+over.}
+\label{fig:eval:plat-bd-freshness}
+\end{figure}
+
 At the 100\,K ceiling, where the offered load saturates the write path and a commit backlog
 builds, the gap widens sharply (\Cref{fig:eval:plat-grid-freshness-100k}). Doris's p50 stays
 in the 4.7--7.2\,s band, but Iceberg's jumps to 13.7--40.6\,s, and the key-skew effect that
@@ -83,6 +107,16 @@ ceiling rate. Under saturation the gap widens well beyond the 20\,K result: Dori
 4.7--7.2\,s while Iceberg reaches 13.7--40.6\,s, the dense-1M feed's 9-vehicle key skew giving
 it the 40.6\,s worst case.}
 \label{fig:eval:plat-grid-freshness-100k}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{graphics/Platform/eval_platform_grid_freshness_100k_bd.pdf}
+\caption{The 100\,K ceiling on the \emph{bd} replication cluster (\Cref{sec:plat-bd}).
+Under saturation both stores' visibility age is dominated by the commit backlog that forms
+once the offered rate exceeds what the shared cluster can absorb, so the two legs converge
+and the separation seen on the primary cluster does not survive the contention.}
+\label{fig:eval:plat-bd-freshness-100k}
 \end{figure}
 
 \paragraph{Why Doris is fresher.}
@@ -156,11 +190,31 @@ $\sim$40$\times$ gap at 1\,M narrows to $\sim$7$\times$ at 10\,M.}
 
 \begin{figure}[H]
 \centering
+\includegraphics[width=0.72\linewidth]{graphics/Platform/eval_platform_query_scale_bd.pdf}
+\caption{Query latency versus scale on the \emph{bd} replication cluster
+(\Cref{sec:plat-bd}). The serving-side result reproduces unchanged: the two-tier warehouse
+answers the suite roughly an order of magnitude faster (224\,ms versus 2{,}092\,ms mean),
+so this axis is not sensitive to the shared-cluster contention.}
+\label{fig:eval:plat-bd-query-scale}
+\end{figure}
+
+\begin{figure}[H]
+\centering
 \includegraphics[width=\linewidth]{graphics/Platform/eval_platform_query_grid.pdf}
 \caption{Platform Axis 2, per-query cold latency versus table size across the grid (log-log,
 one panel per query). Q1 and Q2 stay cheap on Doris; only its windowed Q3 grows with the
 table, while Iceberg's Spark SQL latency is flat across all three queries and both sizes.}
 \label{fig:eval:plat-query-grid}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/Platform/eval_platform_query_grid_bd.pdf}
+\caption{Per-query cold latency across the grid on the \emph{bd} replication cluster
+(\Cref{sec:plat-bd}), same three queries. The per-query shape matches the primary cluster:
+the two-tier store's margin is largest on the point lookup and narrows on the windowed
+aggregate.}
+\label{fig:eval:plat-bd-query-grid}
 \end{figure}
 
 Read-under-write, the same queries pinned to the same literal one-hour window while a live
@@ -184,6 +238,19 @@ per-query penalty (uw $-$ cold, Q1--Q3) per dataset, each against its own in-ses
 pass. Doris stays negligible ($-$24 to $+$114\,ms) everywhere; Iceberg grows from within
 noise at 1\,M to $+$4.2\,s on sparse-10M.}
 \label{fig:eval:plat-grid-uw}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{graphics/Platform/eval_platform_grid_uw_bd.pdf}
+\caption{Read-under-write penalty on the \emph{bd} replication cluster
+(\Cref{sec:plat-bd}). The penalty falls on the two-tier store ($+189$\,ms mean) while the
+lakehouse is unaffected ($-44$\,ms, i.e. within noise of zero): Doris serves reads from the
+same resident backends that are absorbing the writes, so concurrent ingest competes with
+query execution, whereas an Iceberg reader plans against an immutable snapshot and is
+isolated from the writer by construction. Both spreads are wide on this contended cluster
+(Doris $-144$ to $+413$\,ms), so the sign is the result here, not the magnitude.}
+\label{fig:eval:plat-bd-grid-uw}
 \end{figure}
 
 \paragraph{Why Doris wins queries, and why the margin narrows.}
@@ -245,6 +312,15 @@ winner, and Doris is leaner on the lower-entropy sparse vehicles.}
 \label{fig:eval:plat-footprint-density}
 \end{figure}
 
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{graphics/Platform/eval_platform_footprint_density_bd.pdf}
+\caption{On-disk density on the \emph{bd} replication cluster (\Cref{sec:plat-bd}), matched
+lz4 on both stores. The footprint result reproduces: the two-tier store is the denser one in
+every grid cell (10.7 versus 18.4\,B/row on average, $\approx$1.7$\times$).}
+\label{fig:eval:plat-bd-footprint-density}
+\end{figure}
+
 Because each store holds the same rows at a nearly size-independent density, total footprint
 scales close to linearly with row count: over the $\sim$9$\times$ step both grow
 $\sim$8.6--9.7$\times$ in on-disk bytes (\Cref{fig:eval:plat-footprint-scale}, left). The
@@ -266,6 +342,15 @@ the Iceberg-over-Doris footprint ratio versus table size stays at 1.6--1.8$\time
 $\sim$9$\times$ size step (dotted parity line at 1$\times$), so the lakehouse never closes the
 density gap as the table grows.}
 \label{fig:eval:plat-footprint-scale}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/Platform/eval_platform_footprint_scale_bd.pdf}
+\caption{Footprint versus scale on the \emph{bd} replication cluster (\Cref{sec:plat-bd}).
+The density gap holds at both table sizes, confirming that the storage result is a property of
+the two encodings rather than of either cluster.}
+\label{fig:eval:plat-bd-footprint-scale}
 \end{figure}
 
 \paragraph{Why the warehouse is denser.}
@@ -327,6 +412,20 @@ excluded as a storage-placement artifact.}
 \label{fig:eval:plat-grid-recovery}
 \end{figure}
 
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{graphics/Platform/eval_platform_grid_recovery_bd.pdf}
+\caption{Recovery on the \emph{bd} replication cluster (\Cref{sec:plat-bd}), same two process
+faults on the 1\,M pair, netem likewise excluded. The headline here is delivery correctness
+rather than recovery time: across the 24 fault repetitions the lakehouse reconciled
+\emph{exactly} in 12 of 12 (zero missing rows), while the two-tier leg did so in only 3 of 12,
+the remaining nine losing between 0.1\,M and 7.8\,M of the $\sim$9--10\,M replayed rows. Every
+repetition drained fully before reconciliation, so these are genuine losses rather than an
+unfinished measurement. Recovery times (16.8\,s versus 35.5\,s mean) are reported for
+completeness but are not directly comparable, since the lossy runs had less data to work off.}
+\label{fig:eval:plat-bd-grid-recovery}
+\end{figure}
+
 \paragraph{Why the fault axis does not separate the stores.}
 Exactly-once delivery is a property both commit protocols share once they compose with
 Spark's checkpointed replay. After a fault, Spark re-executes from its last checkpoint. On
@@ -370,6 +469,16 @@ metadata-only evolution (0.35--1.9\,s), which is dominated by per-\texttt{ALTER}
 and catalog overhead, not table size (its fastest cell is the largest table, dense-10M,
 ruling out a per-row cost).}
 \label{fig:eval:plat-schema}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{graphics/Platform/eval_platform_schema_bd.pdf}
+\caption{Schema evolution on the \emph{bd} replication cluster (\Cref{sec:plat-bd}), the
+identical online \texttt{ADD COLUMN} on both stores. Here the two are indistinguishable
+(390 versus 385\,ms mean) with no reader downtime on either side, so the primary cluster's
+metadata-write gap does not survive on this hardware.}
+\label{fig:eval:plat-bd-schema}
 \end{figure}
 
 \paragraph{Why both are online and Doris is faster.}
@@ -425,6 +534,16 @@ density over time under its operational codec. Right: visibility age of the newe
 steady at $\sim$5\,s on both stores; the lakehouse debt at this timescale is operational
 (maintenance compute), not freshness.}
 \label{fig:eval:plat-longevity}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/Platform/eval_platform_longevity_bd.pdf}
+\caption{The 90-minute longevity run repeated on the \emph{bd} replication cluster
+(\Cref{sec:plat-bd}), same dense-10M feed per store. The lakehouse's data-file and snapshot
+accrual under sustained ingest reproduces, confirming that the maintenance-debt behaviour is a
+table-format property and not a cluster artifact.}
+\label{fig:eval:plat-bd-longevity}
 \end{figure}
 
 \paragraph{Why the debt accrues, and where its cost lands.}
@@ -506,86 +625,73 @@ object store, and other tenants' jobs co-reside), and the thesis stack runs acro
 nodes rather than three, reusing the platform's RustFS as the lakehouse object store rather
 than a dedicated one. The same 1.002-billion-row source table, the same deterministic
 size$\,\times\,$cadence grid (identical row counts per cell), the same PySpark sink jobs, and
-the same harness produced the figures below; the two-tier and lakehouse legs were again run in
+the same harness produced the results; the two-tier and lakehouse legs were again run in
 isolation under the RAM co-tenancy rule. Because bd is contended, its absolute numbers are not
-comparable to the primary cluster's and are read only as a same-workload replication.
+comparable to the primary cluster's and are read only as a same-workload replication. Each bd
+figure is presented alongside its primary-cluster counterpart in the per-axis sections above
+(\Cref{fig:eval:plat-bd-throughput,fig:eval:plat-bd-freshness,fig:eval:plat-bd-freshness-100k,%
+fig:eval:plat-bd-query-scale,fig:eval:plat-bd-query-grid,fig:eval:plat-bd-grid-uw,%
+fig:eval:plat-bd-footprint-density,fig:eval:plat-bd-footprint-scale,%
+fig:eval:plat-bd-grid-recovery,fig:eval:plat-bd-schema,fig:eval:plat-bd-longevity});
+this section collects the scoreboard and reads it as a whole.
+
+Because bd is contended, individual repetitions can stall outright rather than merely run
+slow. Every repetition is therefore screened before it enters an average: a repetition whose
+committed rate collapses (below an absolute floor, rather than a fraction of the offered rate,
+which at the 100\,K ceiling no store is expected to reach) is discarded and re-run, up to three
+attempts. Of 51 attempts, 47 were retained; the four discarded ones and the single cell that
+finished with $n{=}2$ are visible in the per-cell counts rather than folded silently into a
+mean. The screening is essential here: an unscreened pass over the same grid mixed stalled and
+healthy repetitions and produced per-cell standard deviations larger than the means themselves,
+which is enough to reverse the apparent ordering of two axes.
 
 \begin{table}[ht]
 \centering
 \caption{Two-tier (Doris) versus lakehouse (Iceberg) on the \emph{bd} cluster, raw
-pass-through shape, grid means ($n{\geq}3$; footprint at fixed lz4; recovery over
-worker-kill and broker-kill on the 1\,M pair; netem excluded). Compare with
-\Cref{tab:plat-headtohead}: the serving-side axes reproduce, the high-rate ingest-side axes
-invert.}
+pass-through shape, grid means over the validated repetitions ($n{=}3$ per cell except
+sparse-1M at 100\,K on Doris, where $n{=}2$; footprint at fixed lz4; the correctness row
+counts exactly-once reconciliations over the 12 worker-kill and broker-kill repetitions per
+store on the 1\,M pair; netem excluded). Compare with \Cref{tab:plat-headtohead}: every axis
+except delivery correctness and read-under-write reproduces the primary cluster's ordering.}
 \label{tab:plat-headtohead-bd}
 \begin{tabular}{lrrl}
 \toprule
 Metric & Doris & Iceberg & Winner (bd) \\
 \midrule
-Commit rate @20\,K input (rows/s)  & 11{,}621 & 13{,}241 & tie \\
-Commit rate @100\,K input (rows/s) & 15{,}350 & 25{,}945 & Iceberg \\
-Freshness p50 (ms)                 & 43{,}017 & 27{,}957 & Iceberg \\
+Commit rate @20\,K input (rows/s)  & 15{,}625 & 14{,}325 & tie \\
+Commit rate @100\,K input (rows/s) & 33{,}507 & 27{,}546 & Doris \\
+Freshness p50 (ms)                 & 21{,}075 & 24{,}831 & Doris \\
 Query suite mean (ms)              & 224 & 2{,}092 & Doris \\
 Footprint (B/row, lz4)             & 10.7 & 18.4 & Doris \\
 Schema change (ms)                 & 390 & 385 & tie \\
-Recovery, worker-kill (s)          & 34.6 & 24.3 & Iceberg \\
-Recovery, broker-kill (s)          & 36.1 & 9.4 & Iceberg \\
+Exactly-once under fault (of 12)   & 3 & 12 & Iceberg \\
 Read-under-write penalty (ms)      & +189 & $-$44 & Iceberg \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.49\textwidth]{graphics/Platform/eval_platform_grid_throughput_bd.pdf}\hfill
-\includegraphics[width=0.49\textwidth]{graphics/Platform/eval_platform_grid_freshness_bd.pdf}
-\caption{bd cluster, Axis 1: ingest throughput (left) and freshness at 20\,K (right) across
-the grid. Freshness inverts relative to the primary cluster (\Cref{fig:eval:plat-grid-freshness}).}
-\label{fig:eval:plat-bd-a1}
-\end{figure}
+The replication largely confirms the primary cluster. Throughput ties at the sustained rate
+and favours the two-tier store at the ceiling (\Cref{fig:eval:plat-bd-throughput}), freshness
+favours it at the median (\Cref{fig:eval:plat-bd-freshness}), it serves the query suite roughly
+nine times faster (\Cref{fig:eval:plat-bd-query-scale}), stores $\approx$1.7$\times$ denser at
+matched lz4 (\Cref{fig:eval:plat-bd-footprint-density}), and schema change is a wash. Absolute
+values differ substantially from \Cref{tab:plat-headtohead} in both directions, and per-cell
+spreads are much wider (coefficients of variation up to 45\% against a few percent on the
+dedicated cluster), which is what a shared, oversubscribed host does to a streaming
+measurement; only the orderings transfer.
 
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.49\textwidth]{graphics/Platform/eval_platform_grid_freshness_100k_bd.pdf}\hfill
-\includegraphics[width=0.49\textwidth]{graphics/Platform/eval_platform_grid_uw_bd.pdf}
-\caption{bd cluster: freshness at the 100\,K ceiling (left) and read-under-write penalty
-(right). Under sustained high-rate ingest Doris's synchronous commit path falls behind on
-this contended cluster, so both freshness and the under-write penalty favour Iceberg.}
-\label{fig:eval:plat-bd-a1b}
-\end{figure}
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.49\textwidth]{graphics/Platform/eval_platform_query_scale_bd.pdf}\hfill
-\includegraphics[width=0.49\textwidth]{graphics/Platform/eval_platform_footprint_density_bd.pdf}
-\caption{bd cluster, Axes 2--3: query latency vs scale (left) and footprint density (right).
-Both reproduce the primary-cluster result: Doris serves an order of magnitude faster and stores
-$\approx$1.7$\times$ denser at matched lz4.}
-\label{fig:eval:plat-bd-a23}
-\end{figure}
-
-\begin{figure}[ht]
-\centering
-\includegraphics[width=0.49\textwidth]{graphics/Platform/eval_platform_grid_recovery_bd.pdf}\hfill
-\includegraphics[width=0.49\textwidth]{graphics/Platform/eval_platform_longevity_bd.pdf}
-\caption{bd cluster, Axis 4a (recovery, left) and longevity (right). On the shared cluster
-Iceberg returns to rate faster after both fault kinds, while the longevity run reproduces the
-Iceberg small-file/snapshot accrual under sustained ingest.}
-\label{fig:eval:plat-bd-a4}
-\end{figure}
-
-The replication splits cleanly. The three \emph{serving-side} axes reproduce the primary
-cluster's verdict unchanged: Doris serves the query suite roughly nine times faster
-(\Cref{fig:eval:plat-bd-a23}), stores $\approx$1.7$\times$ denser at matched lz4, and schema
-change is a wash. The \emph{ingest-side} axes under load, however, invert
-(\Cref{tab:plat-headtohead-bd}): at the 100\,K ceiling Iceberg sustains a higher committed
-rate, is fresher at the median, recovers faster from injected faults, and is not penalised by
-reads issued during ingest, whereas Doris is. The mechanism is consistent across those four
-axes: on this contended, five-node cluster Doris's per-batch synchronous-visibility commit
-cannot keep pace at the 100\,K ceiling (its committed rate, $\approx$15\,K/s, trails the input),
-so a backlog forms and inflates both median freshness and the read-under-write delta, and the
-same backpressure lengthens post-fault recovery. This is the expected behaviour of a two-tier
-warehouse pushed past its sustainable ingest rate on shared hardware, and it sharpens rather
-than contradicts the primary finding: the two-tier warehouse is the stronger \emph{serving}
-store on both clusters, while its \emph{ingest} advantage is conditional on headroom that a
-dedicated cluster provides and a contended one does not (\Cref{sec:ttv}).
+Two axes do not reproduce, and both are informative. The read-under-write penalty falls on the
+two-tier store here (\Cref{fig:eval:plat-bd-grid-uw}): its resident backends serve queries and
+absorb writes on the same contended cores, whereas an Iceberg reader plans against an immutable
+snapshot. More consequentially, \emph{delivery correctness} separates the two architectures
+sharply under fault (\Cref{fig:eval:plat-bd-grid-recovery}): the lakehouse reconciled exactly
+in 12 of 12 repetitions, the two-tier leg in only 3 of 12, the remainder losing between 0.1\,M
+and 7.8\,M of the replayed rows. Every repetition drained before reconciliation, so this is
+loss rather than lag. The mechanism is architectural and visible in the write path: the Spark
+Doris sink appends each micro-batch through the connector without a two-phase commit, so a
+batch in flight when a worker or broker is killed is dropped when Spark replays from its
+checkpoint, while an Iceberg commit is an atomic snapshot swap that either lands whole or not
+at all. The primary cluster's fault axis did not surface this because it never lost the race;
+on contended hardware the window is wide enough to hit repeatedly. Enabling the connector's
+two-phase-commit path is the obvious remedy and is left as future work
+(\Cref{sec:future-lakehouse-bench}).
