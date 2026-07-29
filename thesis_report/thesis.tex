@@ -21,6 +21,43 @@
 \excludecomment{bdcluster}
 % ---------------------------------------------------------------------------
 
+% --- deployment-detail toggle ----------------------------------------------
+% Covers the Ch. 5 deployment subsections that sit under the technology sections:
+% Kafka topic configuration / message format / producer design, the Spark
+% Structured Streaming write path, and the whole Sink Design section. The
+% technology descriptions themselves and the cluster table are unaffected.
+% Nothing is deleted.
+% Also covers the Kafka topic-creation listing in Appendix A.
+%   \begin{deployment} ... \end{deployment}      block shown only when ON
+%   \deploymentonly{...}                         inline, inside a sentence/title
+\newif\ifdeployment
+\deploymentfalse   % <-- flip to \deploymenttrue to restore the subsections
+\ifdeployment
+  \includecomment{deployment}
+  \newcommand{\deploymentonly}[1]{#1}
+\else
+  \excludecomment{deployment}
+  \newcommand{\deploymentonly}[1]{}
+\fi
+% ---------------------------------------------------------------------------
+
+% --- architectural trade-offs section toggle -------------------------------
+% Covers the Ch. 5 Architectural Trade-offs section and its table, plus the three
+% cross-references to that table (Ch. 3 background, the Ch. 5 figure caption, and
+% the Ch. 7 takeaway). Nothing is deleted.
+%   \begin{tradeoffs}  ...  \end{tradeoffs}      block shown only when ON
+%   \tradeoffsonly{...} / \notradeoffsonly{...}  inline, inside a sentence
+\newif\iftradeoffs
+\tradeoffsfalse   % <-- flip to \tradeoffstrue to restore the section
+\iftradeoffs
+  \includecomment{tradeoffs}
+  \newcommand{\tradeoffsonly}[1]{#1}\newcommand{\notradeoffsonly}[1]{}
+\else
+  \excludecomment{tradeoffs}
+  \newcommand{\tradeoffsonly}[1]{}\newcommand{\notradeoffsonly}[1]{#1}
+\fi
+% ---------------------------------------------------------------------------
+
 % --- resilience axis (Axis 4a) toggle --------------------------------------
 % Covers Ch. 7 the Resilience section and its figure, Ch. 9 the fault-axis
 % Threats items, Ch. 4 the fault-injection positioning and Table 4.1 columns,
@@ -94,19 +131,20 @@ versus a Lakehouse on the Ho Chi Minh City Bus GPS Stream}
 \include{chapters/main/domain.tex}          % 2  Bus GPS Domain Analysis
 \include{chapters/main/methodology.tex}     % 3  Background
 \include{chapters/main/sys-design.tex}      % 4  Related Work
-\include{chapters/main/architecture.tex}    % 5  System Design (incl. cluster + tech stack)
-\include{chapters/main/lakehouse.tex}       % 6  Storage Architectures + store internals
-\include{chapters/main/platform_intro.tex}  % 7  Two-tier vs lakehouse under ingest
-\include{chapters/main/serving-storage.tex} % 8  Serving-Layer Storage (TPC-DS)
-\include{chapters/main/discussion.tex}      % 9  Discussion, Threats to Validity, Conclusion
+\include{chapters/main/architecture.tex}    % 5  System Design + Storage Architectures
+\include{chapters/main/platform_intro.tex}  % 6  Two-tier vs lakehouse under ingest
+\include{chapters/main/serving-storage.tex} % 7  Serving-Layer Storage (TPC-DS)
+\include{chapters/main/discussion.tex}      % 8  Discussion, Threats to Validity, Conclusion
 
 \bibliographystyle{plain}
 \bibliography{refs/thesis}
 % \nocite{*}  % disabled: only works actually cited in the thesis appear in References
 
 \appendix%
+% test-suite.tex (Reproducibility Guide) is excluded from this build (kept on disk):
+% it consisted only of repository script invocations, and those named the superseded
+% engine-benchmark and fault/network axes rather than the platform benchmark reported here.
 \include{chapters/back/design-docs.tex}
-\include{chapters/back/test-suite.tex}
 
 \backmatter%
 

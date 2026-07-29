@@ -1,4 +1,4 @@
-\chapter{Doris DDL and Kafka Configuration}
+\chapter{Doris DDL\deploymentonly{ and Kafka Configuration}}
 \label{app:ddl}
 
 \section{Key Table Definitions}
@@ -23,6 +23,7 @@ PROPERTIES ("enable_unique_key_merge_on_write" = "true",
             "light_schema_change" = "true");
 \end{lstlisting}
 
+\begin{deployment}
 \section{Kafka Topic Configuration}
 
 \begin{lstlisting}[caption={Kafka topic creation command.}]
@@ -32,3 +33,4 @@ kafka-topics.sh --bootstrap-server stackie1:9092 \
   --config compression.type=zstd \
   --config min.insync.replicas=1
 \end{lstlisting}
+\end{deployment}

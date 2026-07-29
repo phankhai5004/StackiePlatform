@@ -72,7 +72,7 @@ needs, then point back at `CLUSTER.md`.
 | Python + uv | 3.12.3 + uv 0.11.9 | `apt` + installer | project `.venv` | — |
 
 Versions confirmed on the live cluster (Ubuntu 24.04.4 LTS, kernel 6.8, x86_64;
-each node 16 vCPU / 15 GiB RAM / 500 GB SSD). The Spark/Flink/Iceberg pins also
+each node 8 vCPU / 15 GiB RAM / 500 GB SSD). The Spark/Flink/Iceberg pins also
 appear in `cluster/stage_lakehouse.sh`.
 
 ## Node role matrix

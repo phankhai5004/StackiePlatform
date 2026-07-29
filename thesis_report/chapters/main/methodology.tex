@@ -38,8 +38,9 @@ two architectures under test.
 \section{Serving Stores: Warehouses and Lakehouses}
 \label{sec:storage-background}
 
-Once a streaming engine has computed its windowed results, those results must be landed in
-a store that downstream analytics query. Two architectural patterns dominate. A
+Whatever a streaming engine produces, whether raw pass-through rows or a computed
+aggregate, the result must be landed in a store that downstream analytics query. Two
+architectural patterns dominate. A
 \emph{two-tier} design pairs the streaming layer with a dedicated real-time OLAP
 \emph{warehouse}: a massively-parallel (MPP) columnar database that ingests through a write
 path tuned for its own on-disk format, indexes data on arrival, and serves low-latency
@@ -53,22 +54,23 @@ the same files in place.
 The two designs trade serving latency and operational simplicity, which favour the
 warehouse, against open multi-engine access over cheap, evolving storage, which favours the
 lakehouse. \Cref{ch:lakehouse} describes the concrete lakehouse stack used in this thesis,
-the object store, file format, table format, and catalog, and \Cref{tab:arch-tradeoffs}
-summarises the qualitative differences that the benchmark chapters make concrete.
+the object store, file format, table format, and catalog\tradeoffsonly{, and
+\Cref{tab:arch-tradeoffs} summarises the qualitative differences that the benchmark chapters
+make concrete}.
 
 
-\section{HCMC Bus GPS Data}
+% \section{HCMC Bus GPS Data}
 
-The UFMS dataset covers January--June 2025, comprising 1.002 billion GPS events
-from 3{,}077 vehicles. Key characteristics relevant to the streaming benchmark:
+% The UFMS dataset covers January--June 2025, comprising 1.002 billion GPS events
+% from 3{,}077 vehicles. Key characteristics relevant to the streaming benchmark:
 
-\begin{itemize}
-  \item \textbf{Report rate}: nominally 1 Hz per vehicle; 0.8--1.2 Hz in practice.
-  \item \textbf{Spatial distribution}: $\approx 73\%$ of events originate from
-        the HCMC urban core (Districts 1--12).
-  \item \textbf{Temporal skew}: daily peaks at 07:00--09:00 and 17:00--19:00
-        local time (UTC+7), with $\approx 2\times$ the off-peak rate.
-  \item \textbf{Frequency skew}: the busiest handful of city districts account for
-        a large share of all events, a heavy-tailed spatial distribution that
-        concentrates ingest load on a small number of Kafka partitions.
-\end{itemize}
+% \begin{itemize}
+%   \item \textbf{Report rate}: nominally 1 Hz per vehicle; 0.8--1.2 Hz in practice.
+%   \item \textbf{Spatial distribution}: $\approx 73\%$ of events originate from
+%         the HCMC urban core (Districts 1--12).
+%   \item \textbf{Temporal skew}: daily peaks at 07:00--09:00 and 17:00--19:00
+%         local time (UTC+7), with $\approx 2\times$ the off-peak rate.
+%   \item \textbf{Frequency skew}: the busiest handful of city districts account for
+%         a large share of all events, a heavy-tailed spatial distribution that
+%         concentrates ingest load on a small number of Kafka partitions.
+% \end{itemize}

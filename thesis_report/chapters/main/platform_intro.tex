@@ -44,9 +44,8 @@ feed.}%
 The bands are defined by per-vehicle reporting rate over June within the HCMC bounding box: a
 \emph{dense} vehicle emits $\geq$4{,}500 rows per active day ($\sim$10\,s cadence), a
 \emph{sparse} one $\leq$3{,}200 ($\sim$30\,s), with the ambiguous middle band dropped so the
-two compositions stay clean. Whole vehicles are drawn in a deterministic \texttt{md5(id)}
-order until the target row count is met, so each vehicle's native sampling density is
-preserved (\texttt{bench/build\_shared\_dataset.py}, stage \texttt{raw\_band}); random
+two compositions stay clean. Whole vehicles are drawn in a deterministic order until the
+target row count is met, so each vehicle's native sampling density is preserved; random
 row-sampling would flatten the very property under test. \Cref{tab:scale-datasets} lists the
 four resulting datasets, and the $\sim$9$\times$ size step at fixed composition tests scale
 directly.
@@ -79,9 +78,12 @@ sink. All measurements run on the three-node cluster of \Cref{sec:cluster}
 (\Cref{tab:cluster}), which also hosts the object store (RustFS, stackie1:9000) and the
 Gravitino Iceberg REST catalog (stackie1:9181). The producer replays a grid feed into Kafka
 at a fixed input rate (20\,K sustained and
-100\,K ceiling for the streaming axes; \texttt{PRODUCER\_REALTIME=1}), with a 60\,s warm-up
+100\,K ceiling for the streaming axes), with a 60\,s warm-up
 and a 300\,s steady-state window, $n{=}3$ repetitions per cell, mean\,$\pm$\,sd, following
-established stream-benchmarking discipline~\cite{Ifath2025streamline, KarimovEtAl2018}. Only
+established stream-benchmarking discipline~\cite{Ifath2025streamline, KarimovEtAl2018}. The
+Spark micro-batch trigger, which sets the commit cadence on both legs, is 10\,s for the
+throughput and freshness runs and 5\,s for the read-under-write and longevity runs; it is
+always identical across the two stores within an axis, so it never favours either sink. Only
 the services of the architecture under test run during a measurement (the 15\,GiB nodes
 cannot host Doris, Spark, and Gravitino simultaneously). Iceberg stands in for the open
 table formats: Delta Lake and Apache Hudi were brought up but proved fragile to commit
@@ -93,12 +95,8 @@ events (one committed row per input event), which is the master data that domina
 scale. Every dataset-sensitive axis, the static ones (query latency, storage footprint,
 schema evolution) and the streaming ones (throughput, freshness, read-under-write), is
 reported across the size$\,\times\,$cadence grid, each cell loading or replaying \emph{identical}
-rows into both stores (\texttt{bench/build\_shared\_dataset.py}; grid CSV feeds exported by
-\texttt{bench/export\_grid\_csv.py}, streaming axes driven by
-\texttt{bench/run\_raw\_grid\_stream.sh}), so any difference is the store, not the data.
-Results are stored in
-\texttt{ufms.platform\_results}; the harness is \texttt{bench/run\_platform.sh} and figures
-are produced by \texttt{bench/viz\_platform.py}.
+rows into both stores, so any difference is the store, not the data, and every run is recorded
+in \texttt{ufms.platform\_results}.
 
 \paragraph{Physical-layout parity.} A store comparison is only meaningful if neither side
 gets a free layout advantage, so the raw tables share one physical design. Both stores are

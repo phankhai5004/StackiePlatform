@@ -52,7 +52,7 @@ sorted rowsets (\Cref{sec:doris-internals}), and Iceberg's writer tasks stream P
 files to the object store in parallel, and neither path is the bottleneck at these rates.
 The cost that does differ between the stores, the commit itself (a Stream Load transaction
 publish versus the snapshot commit chain of \Cref{sec:iceberg-internals}), is paid once per
-5\,s batch and overlaps the next batch's read, so it does not subtract from sustained
+10\,s batch on these runs (\Cref{sec:protocol}) and overlaps the next batch's read, so it does not subtract from sustained
 rows/s; it surfaces on the freshness axis instead. The dense-1M dip is consistent with this
 reading: with only 9 vehicles, the range shuffle that Iceberg's table write order mandates
 concentrates each batch on few writer tasks, while Doris's hash-bucketed append is less

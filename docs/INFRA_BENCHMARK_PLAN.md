@@ -41,7 +41,10 @@ Defensible answers to four operational questions:
 - **Burst rate** (rush hour, multi-Hz updates): 15000 events/s.
 - **Event payload**: JSON, ~300 bytes after gzip. Fields per `producer/producer.py`.
 - **Key**: `vehicle` (3000-cardinality) — partition-locality for stateful operators.
-- **Daily volume**: 3000 × 86400 = 259.2 M events. Matches observed ~250–280 M/day in `gps_raw`.
+- **Daily volume**: ~9.2 M events/day (~2350 active vehicles), per `docs/idea6_topk_routes.md`.
+  The earlier "3000 × 86400 = 259.2 M/day" figure assumed a 1 Hz report rate and is wrong:
+  `gps_raw` holds 1.002 B rows for Jan 2 – Jun 25 2025 in total, so 259 M/day is off by ~45×.
+  Vehicles report every ~10 s (dense band) to ~30 s (sparse band) while in service.
 
 ### 2.2 Repeatable slices (from Doris `stackie.gps_raw`)
 

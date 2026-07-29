@@ -48,7 +48,7 @@ data/ results/ result/   # git-ignored (large CSVs, benchmark outputs)
 
 ## Cluster topology (assume already running)
 
-- **Hardware** (measured 2026-05-30): each node 16 vCPU, **15 GiB RAM** (NOT 32 GB as previously documented), 500 GB SSD. Public IPs: stackie1=103.75.183.3, stackie2=103.75.183.9, stackie3=103.245.237.17.
+- **Hardware** (re-verified 2026-07-29 via `lscpu` on all three nodes): each node **8 vCPU** (Intel Xeon Gold 6148 @ 2.40 GHz), **15 GiB RAM** (NOT 32 GB as previously documented), 500 GB SSD. An earlier "16 vCPU" figure was wrong; the thesis' 8 vCPU / 3 × 7 = 21 Spark cores is correct. Public IPs: stackie1=103.75.183.3, stackie2=103.75.183.9, stackie3=103.245.237.17.
 - **Time sync**: chrony — stackie1 is local-stratum-8 server (no upstream reachable; firewall blocks UDP 123 returns), stackie2/3 are clients (offsets ~10–100 µs). Configs in `cluster/chrony/{server,client}.conf`. Only LAN coherence guaranteed; absolute UTC may drift — declare in thesis Threats to Validity.
 - **Kafka** 4.1.2, 3-broker KRaft on `stackie1/2/3:9092`. Topic `ufms.telemetry` (12 partitions, replication 3, zstd). Config: `/opt/kafka/config/server.properties` per node. Cluster UUID `kkqHCIqLSD-9mCQNnPN_Qg`.
 - **Doris** 4.0.5-rc01. FE on `stackie1:9030` (MySQL protocol), `stackie1:8030` (HTTP Stream Load). BE on stackie2+3. Creds `root` / `Stackie@DATN253`. BE `mem_limit` not explicitly set in `be.conf` → defaults to `auto` (~90% of 15 GiB ≈ 13.5 GiB). Idle RSS ~4–5 GiB. Recommended: set `mem_limit = 9G` to leave headroom for Spark/Kafka before D-test sustained bench (requires BE restart).

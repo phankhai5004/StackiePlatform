@@ -10,7 +10,7 @@
           <mxGeometry x="20" y="10" width="960" height="26" as="geometry" />
         </mxCell>
 
-        <mxCell id="hdr" value="&lt;b&gt;Shared by both (Chapter 5):&lt;/b&gt;   Kafka  ufms.telemetry   &amp;#8594;   Spark Structured Streaming,  foreachBatch" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;dashed=1;" vertex="1" parent="1">
+        <mxCell id="hdr" value="&lt;b&gt;Shared by both, earlier in this chapter:&lt;/b&gt;   Kafka  ufms.telemetry   &amp;#8594;   Spark Structured Streaming,  foreachBatch" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;dashed=1;" vertex="1" parent="1">
           <mxGeometry x="20" y="46" width="960" height="50" as="geometry" />
         </mxCell>
 
@@ -56,7 +56,7 @@
         <mxCell id="c6" value="Schema evolution  &amp;#9654;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;align=right;spacingRight=10;" vertex="1" parent="C">
           <mxGeometry x="14" y="296" width="204" height="42" as="geometry" />
         </mxCell>
-        <mxCell id="cf" value="quantified in Ch. 7 and Ch. 8" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#888888;" vertex="1" parent="C">
+        <mxCell id="cf" value="quantified in Ch. 6 and Ch. 7" style="text;html=1;align=center;verticalAlign=middle;fontSize=11;fontStyle=2;fontColor=#888888;" vertex="1" parent="C">
           <mxGeometry x="14" y="346" width="204" height="26" as="geometry" />
         </mxCell>
 

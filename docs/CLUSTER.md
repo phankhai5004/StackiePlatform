@@ -24,7 +24,8 @@ Single source of truth: `cluster/cluster.env`. Edit the three IPs, run
 | stackie2 | `STACKIE2_IP` | Kafka broker 2, Doris BE, Spark worker, Flink TM, chrony client | kafka 9092/9093, BE 9060/9050/8040, spark UI 8091 |
 | stackie3 | `STACKIE3_IP` | Kafka broker 3, Doris BE, Spark worker, Flink TM, chrony client | same as stackie2 |
 
-Measured hardware (per node): 16 vCPU, 15 GiB RAM, 500 GB SSD. Kafka topic
+Measured hardware (per node): 8 vCPU (Intel Xeon Gold 6148 @ 2.40 GHz), 15 GiB RAM,
+500 GB SSD. Kafka topic
 `ufms.telemetry` is 12 partitions / replication 3; `ufms.telemetry.acc` is 1
 partition (deterministic accuracy runs). Flink TM = 4 slots (12 total).
 

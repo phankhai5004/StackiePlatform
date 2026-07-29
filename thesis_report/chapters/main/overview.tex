@@ -4,8 +4,8 @@
 \section{Motivation}
 
 The Ho Chi Minh City (HCMC) public bus network operates more than 3{,}000 vehicles
-across hundreds of routes, each vehicle reporting its GPS position at approximately
-1 Hz via the UFMS (Urban Fleet Management System) telematics platform.
+across hundreds of routes, each vehicle reporting its GPS position every 10 to 30
+seconds while in service via the UFMS (Urban Fleet Management System) telematics platform.
 This generates a continuous stream of roughly 9.2 million GPS events per day that a
 fleet operator must ingest, process, and make queryable in near real-time. This is a
 canonical \emph{streaming data platform} problem: a high-velocity event stream has to be
@@ -97,11 +97,10 @@ processing time) and the warehouse-versus-lakehouse storage background the compa
 rests on.
 \Cref{ch:related} surveys warehouse and lakehouse storage work and streaming-benchmark
 methodology.
-\Cref{ch:design} describes the end-to-end system, the cluster and deployment, the Kafka and
-Spark write path, and the technology stack (Kafka, Spark, Doris).
-\Cref{ch:lakehouse} describes the two storage architectures in depth: the warehouse's
-write and read path, the lakehouse stack (object storage, Parquet, table format, catalog),
-and the commit mechanics that later explain the benchmark outcomes.
+\Cref{ch:design} describes the end-to-end system: the cluster and deployment, the Kafka
+transport and Spark write path shared by both legs, and then the two storage architectures
+in depth, the warehouse's write and read path, the lakehouse stack (object storage, Parquet,
+table format, catalog), and the commit mechanics that later explain the benchmark outcomes.
 \Cref{ch:platform} reports the head-to-head streaming-ingest benchmark of the two storage
 architectures across ingest, freshness, query, footprint,\resilonly{ resilience,} schema evolution,
 and longevity, closing each axis with a mechanism analysis.

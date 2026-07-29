@@ -1,5 +1,14 @@
-\chapter{System Design}
+\chapter{System Design and Storage Architectures}
 \label{ch:design}
+\label{ch:lakehouse}
+
+A streaming data platform is a pipeline of three stages: \emph{ingest} (Apache Kafka),
+\emph{process} (a streaming engine such as Spark Structured Streaming), and \emph{serve}
+(a queryable store that downstream analytics read). This chapter describes the system built
+for this thesis across all three. The first two stages, together with the cluster they run
+on, are shared by every architecture studied here and are fixed once and for all. What
+distinguishes the architectures is the third stage, the storage and serving layer, and the
+second half of the chapter opens the two dominant designs of that stage mechanically.
 
 \section{Overview}
 
@@ -15,7 +24,7 @@ raw GPS data to a queryable serving store.
   legs are the two-tier Apache Doris warehouse written through
   \texttt{spark-doris-connector} and the lakehouse variant writing Apache Iceberg
   over Parquet on RustFS object storage with a Gravitino catalog
-  (\Cref{ch:lakehouse}). Both legs write per-run platform metrics to
+  (\Cref{sec:two-architectures}). Both legs write per-run platform metrics to
   \texttt{ufms.platform\_results}, and both store rows under the same physical
   layout so that any measured difference is attributable to the storage layer.}
   \label{fig:arch-overview}
@@ -24,7 +33,9 @@ raw GPS data to a queryable serving store.
 The pipeline has four stages:
 \begin{enumerate}
   \item \textbf{Source}: Apache Doris \texttt{stackie.gps\_raw} (1.002B rows,
-        Jan--Jun 2025).
+        Jan--Jun 2025); its schema and column conventions are given in
+        \Cref{tab:domain-params}, and the workload drawn from it in
+        \Cref{sec:workload}.
   \item \textbf{Transport}: Apache Kafka topic \texttt{ufms.telemetry}
         (12 partitions, RF=3).
   \item \textbf{Processing}: a Spark Structured Streaming job that reads the
@@ -68,45 +79,22 @@ Catalog                & Gravitino Iceberg REST, stackie1:9181 \\
 \end{tabular}
 \end{table}
 
-\section{Data Source and Slices}
+\input{chapters/main/technology_stack/kafka.tex}
 
-The source table \texttt{stackie.gps\_raw} stores GPS events with the
-following key columns:
-\texttt{vehicle} (VARCHAR), \texttt{event\_date} (DATE),
-\texttt{datetime} (BIGINT, epoch seconds),
-\texttt{x} (DOUBLE, longitude), \texttt{y} (DOUBLE, latitude),
-\texttt{speed} (DOUBLE), \texttt{heading} (INT).
-
-Three reproducible slices are defined for benchmark control:
-
-\begin{table}[ht]
-\centering
-\caption{Benchmark data slices used for experiments.}
-\label{tab:slices}
-\begin{tabular}{llll}
-\toprule
-Slice  & Date range              & Vehicles & Events \\
-\midrule
-small  & 2025-06-20 (1 day)      & 5        & 20{,}200 \\
-medium & 2025-06-16--2025-06-22  & 50       & 1{,}095{,}348 \\
-large  & 2025-06-01--2025-06-30  & all      & $>30\,\text{M}$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The \textbf{medium slice} is the primary benchmark workload. Pre-exported
-as 12 partitioned CSV files (\texttt{data/medium/part-000.csv} through
-\texttt{part-011.csv}), keyed by vehicle modulo 12 to match Kafka partition
-assignment.
-
-\section{Kafka Transport Layer}
-
+\begin{deployment}
 \subsection{Topic Configuration}
 
-The topic \texttt{ufms.telemetry} is configured with:
-12 partitions (matching both the CSV partition count and the target
-engine parallelism of 12), replication factor 3 (all three cluster nodes),
-zstd compression, and \texttt{min.insync.replicas=1}.
+In this thesis Kafka carries the event stream between the producer and the streaming
+engine, deployed in the KRaft consensus mode (no ZooKeeper dependency) with three
+brokers on \texttt{stackie1/2/3:9092}.
+The topic \texttt{ufms.telemetry} is configured with 12 partitions (matching both
+the CSV export partition count and the target engine parallelism of
+12 = 3 nodes $\times$ 4 partitions per node), replication factor 3 (all partitions
+replicated to all three brokers, for fault tolerance), zstd compression
+($\approx 3\times$ over raw JSON, reducing network I/O), and
+\texttt{min.insync.replicas=1}. Measured separately from the GPS benchmark runs,
+the cluster sustains 115{,}000 synthetic messages per second at 300 bytes per
+message with \texttt{acks=1} and zstd compression.
 
 \subsection{Message Format}
 
@@ -119,7 +107,7 @@ preserving per-vehicle event ordering).
 
 \subsection{Producer Design}
 
-The benchmark producer (\texttt{producer/producer.py}) reads from pre-exported
+The benchmark producer reads from pre-exported
 CSV files (not live Doris) for reproducibility and rate accuracy.
 One thread per CSV partition file enables multi-threaded production up to
 the target rate. Rate control uses a global token counter with a target
@@ -127,19 +115,32 @@ timestamp calculation:
 \[
   t_{\text{target}} = t_0 + n_{\text{global}} / \text{rate\_rps},
 \]
-sleeping when ahead of schedule.
+sleeping when ahead of schedule. Producer-side batching uses a 20\,ms linger and a
+128\,KB batch size, which balances producer throughput against latency.
+\end{deployment}
 
-\section{Streaming Write Path}
-\label{sec:write-path}
+\input{chapters/main/technology_stack/spark.tex}
 
-The storage comparison is driven by a single streaming engine, so that the two
+\begin{deployment}
+\subsection{Structured Streaming: the Write Path}
+
+Spark Structured Streaming~\cite{SparkStreaming} provides micro-batch stream
+processing via \texttt{DataStreamReader} and \texttt{foreachBatch}. The Spark
+cluster runs in standalone mode, so the master itself acts as the cluster manager
+rather than YARN or Kubernetes: one master on \texttt{stackie1:7077} and workers
+on all three nodes, providing 3 $\times$ 7 cores = 21 cores and $\approx$31 GB
+total executor memory.
+
+The storage comparison is driven by this single streaming engine, so that the two
 architectures differ only in the sink and not in how events are read or processed.
-A Spark Structured Streaming job consumes \texttt{ufms.telemetry} from the earliest
-offset (\texttt{auto.offset.reset=earliest}) under a per-run consumer group, and its
-\texttt{foreachBatch} callback writes each micro-batch onward through the sink under
-test. The same job binary feeds both stores by switching only the sink connector, so
-the read, parse, and bounding-box-filter stages are shared and any measured
-difference is attributable to the storage layer (\Cref{sec:protocol}).
+The job consumes \texttt{ufms.telemetry} from the earliest offset
+(\texttt{auto.offset.reset=earliest}) under a per-run consumer group, and its
+\texttt{foreachBatch} callback, which runs on the driver, gives a single place to
+hand each micro-batch to the sink connector under test. For the storage comparison
+the job is a stateless pass-through: it reads, parses, filters to the HCMC bounding
+box, and writes. The same job binary therefore feeds both stores by switching only
+the sink connector, so the read, parse, and filter stages are shared and any
+measured difference is attributable to the storage layer (\Cref{sec:protocol}).
 
 \section{Sink Design}
 
@@ -148,79 +149,270 @@ difference is attributable to the storage layer (\Cref{sec:protocol}).
 In the two-tier architecture each micro-batch is written to Doris through the native
 \texttt{spark-doris-connector}, which uses HTTP Stream Load under the hood: rows are
 posted in batches with a short flush interval, and each load is a transaction that
-publishes a new tablet version atomically (\Cref{sec:doris-internals}). The shared
-sink helper (\texttt{stream\_load} in \texttt{common.py}) re-sends \texttt{Basic}
-auth on the FE$\rightarrow$BE 307 redirect. The raw benchmark table is a
+publishes a new tablet version atomically (\Cref{sec:doris-internals}). The raw benchmark table is a
 \texttt{DUPLICATE KEY} pass-through; an aggregated serving variant instead targets a
 \texttt{UNIQUE KEY} table with Merge-on-Write so re-runs overwrite cleanly.
 
 \subsection{Lakehouse Append Sink}
 
 In the lakehouse variant the same micro-batches are appended to an Apache Iceberg
-table on object storage through the Iceberg Spark runtime (\Cref{ch:lakehouse});
-each batch becomes a snapshot commit (\Cref{sec:iceberg-internals}). The
-streaming-ingest head-to-head between the two sinks is the subject of
-\Cref{ch:platform}.
+table on object storage through the Iceberg Spark runtime
+(\Cref{sec:two-architectures}); each batch becomes a snapshot commit
+(\Cref{sec:iceberg-internals}). The streaming-ingest head-to-head between the two
+sinks is the subject of \Cref{ch:platform}.
+\end{deployment}
 
 % ==========================================================================
-\section{Technology Stack}
-\label{ch:tech}
+% The storage and serving stage: the two architectures under comparison.
+% ==========================================================================
 
-\subsection{Apache Kafka 4.1.2}
+\section{The Two Architectures}
+\label{sec:two-architectures}
 
-Apache Kafka~\cite{ApacheKafka} is used as the message transport layer.
-The deployment uses the KRaft consensus mode (no ZooKeeper dependency),
-with three brokers on \texttt{stackie1/2/3:9092}. Key configuration choices:
+\paragraph{Two-tier (streaming engine + OLAP warehouse).}
+In the two-tier design the streaming engine writes directly into a real-time analytical
+(OLAP) warehouse, here Apache Doris (\Cref{sec:cluster}). Storage and compute are co-located
+inside the warehouse: data is ingested through a write path tuned for the warehouse's own
+columnar format, indexed on arrival, and served by the warehouse's massively-parallel (MPP)
+query engine. The result is a tightly coupled system with low query latency and simple
+operations, at the cost of a proprietary on-disk format and storage that cannot be read by
+other engines without going through the warehouse.
 
-\begin{itemize}
-  \item \textbf{12 partitions}: matches both the CSV export partition count and
-        the engine parallelism target (12 = 3 nodes $\times$ 4 partitions/node).
-  \item \textbf{Replication factor 3}: all partitions replicated to all brokers
-        for fault tolerance.
-  \item \textbf{zstd compression}: $\approx 3\times$ compression ratio over
-        raw JSON, reducing network I/O.
-  \item \textbf{Linger 20 ms, batch 128 KB}: batching parameters that balance
-        producer throughput against latency.
-\end{itemize}
+\paragraph{Lakehouse (streaming engine + open table format on object storage).}
+In the lakehouse design the streaming engine writes into an \emph{open table format}
+(Apache Iceberg, Delta Lake, or Apache Hudi) layered over columnar files (Apache Parquet) on
+a horizontally scalable object store (here RustFS, an S3-compatible store), with a catalog
+(Apache Gravitino) tracking table metadata. Storage and compute are decoupled: any engine
+that understands the table format (Spark, Trino, or the warehouse acting as an external
+reader) can query the same files in place. The result is an open, engine-agnostic storage
+tier with cheap object storage and schema/partition evolution, at the cost of higher query
+latency and the operational surface of managing object storage, table metadata, and
+compaction.
 
-The Kafka cluster sustains 115{,}000 synthetic messages per second at
-300 bytes/message with acks=1 and zstd compression (measured separately
-from the GPS benchmark runs).
+\Cref{fig:lakehouse-arch} places the two designs side by side.
 
-\subsection{Apache Doris 4.0.5}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/Architecture/arch_twotier_vs_lakehouse.pdf}
+\caption{The two storage and serving architectures compared in this thesis. Both share
+the ingest and processing stages of \Cref{sec:kafka,sec:spark} and differ only in the third
+stage. The two-tier design keeps storage and compute inside one system, so the daemon that
+stores the data serves it. The lakehouse splits the same stage into a table format, a file
+format, an object store, and a catalog, which any engine can read in place. The centre
+column marks which side each qualitative dimension\tradeoffsonly{ of \Cref{tab:arch-tradeoffs}} favours; the
+benchmark chapters make those dimensions concrete.}
+\label{fig:lakehouse-arch}
+\end{figure}
+
+The sections that follow open the two designs mechanically.
+\Cref{sec:doris-internals} describes the warehouse and its write and read path; the sections
+after it describe the lakehouse stack bottom-up, the object store, the file format, the
+table format, and the catalog, with \Cref{sec:iceberg-internals} isolating the commit
+mechanics that the benchmark of \Cref{ch:platform} keeps returning to.
+
+\section{Apache Doris: the Two-Tier Warehouse}
+\label{sec:doris-internals}
 
 Apache Doris~\cite{ApacheDoris} serves as both the GPS data source
-(\texttt{stackie.gps\_raw}) and the benchmark result sink. Key features:
+(\texttt{stackie.gps\_raw}) and the storage layer of the two-tier architecture. It is a
+columnar OLAP store, which is what enables fast analytical aggregation over the
+billion-row GPS table, and it ingests through an HTTP Stream Load API that accepts JSON
+Lines payloads; the streaming sinks reach that API through the
+\texttt{spark-doris-connector}, which issues one Stream Load transaction per micro-batch
+and per write task at the connector's default batching, so the commit cadence is set by
+the job's micro-batch trigger rather than by a separately tuned flush interval. The frontend runs on
+\texttt{stackie1:9030} (MySQL protocol) and \texttt{stackie1:8030} (HTTP Stream Load), with
+backend nodes on \texttt{stackie2} and \texttt{stackie3}.
 
-\begin{itemize}
-  \item \textbf{Columnar OLAP storage}: enables fast analytical aggregations
-        over the 1B-row GPS table.
-  \item \textbf{HTTP Stream Load}: a high-throughput bulk-insert API that
-        accepts JSON Lines payloads. All engine sinks use Stream Load with
-        1-second batch intervals and batches of 5{,}000 rows to avoid
-        write contention.
-  \item \textbf{UNIQUE KEY with Merge-on-Write (MoW)}: the windowed-aggregate
-        sink tables use UNIQUE KEY with MoW enabled, providing upsert semantics:
-        re-runs overwrite prior results deterministically.
-  \item \textbf{Light schema change}: the \texttt{bench\_results} table uses
-        \texttt{light\_schema\_change=true}, enabling online addition of
-        nullable columns without table rebuild.
-\end{itemize}
+The benchmark results of \Cref{ch:platform} repeatedly trace back to a small set of
+mechanisms inside each store. The rest of this section fixes the warehouse-side mechanisms;
+\Cref{sec:iceberg-internals} does the same for the lakehouse commit.
 
-Frontend runs on \texttt{stackie1:9030} (MySQL protocol) and
-\texttt{stackie1:8030} (HTTP Stream Load); backend nodes on
-\texttt{stackie2} and \texttt{stackie3}.
+\paragraph{Tablet model.}
+A Doris table is split first into partitions (in this thesis one range partition per day,
+created automatically from the event-time column) and each partition into \emph{tablets}
+by hashing a distribution column (here \texttt{HASH(vehicle)} with 4 buckets). The tablet
+is the unit of replication, balancing, and compaction, and every backend daemon owns a set
+of tablets that it serves from local disk. Storage and compute are co-located by
+construction: the daemon that stores a tablet is the daemon that scans it.
 
-\subsection{Spark 3.5 Structured Streaming}
+\paragraph{Write path: memtable, rowsets, and Stream Load transactions.}
+A load lands in an in-memory, key-sorted buffer (a memtable) and is flushed as an
+immutable, sorted \emph{rowset} of columnar segments, an LSM-style design in which writes
+never modify existing files. Each Stream Load request is a transaction identified by a
+client-supplied label: the frontend coordinates the write across the involved tablets and,
+on commit, atomically publishes a new tablet version that makes the rows queryable. Two
+properties of this protocol matter for the benchmark. First, visibility is synchronous and
+per-batch: the moment the streaming connector's micro-batch load commits, its rows are
+queryable, so end-to-end freshness is batch time plus a short commit. Second, the label
+makes retries idempotent: a replayed batch re-presents the same label and the frontend
+refuses the duplicate, which is what lets the sink compose with Spark's checkpoint replay
+into exactly-once delivery.
 
-Spark Structured Streaming~\cite{SparkStreaming} provides micro-batch
-stream processing via \texttt{DataStreamReader} and \texttt{foreachBatch}.
-The Spark cluster runs in standalone mode: one master on
-\texttt{stackie1:7077} and workers on all three nodes, providing
-3 $\times$ 7 cores = 21 cores and $\approx$31 GB total executor memory.
+\paragraph{Background compaction.}
+Frequent small loads produce many small rowsets, the warehouse's version of the
+small-files problem. Doris repays this debt internally and continuously: cumulative
+compaction folds freshly written rowsets together, and base compaction merges the result
+into the tablet's base data, both running in the background on each backend with no
+operator action. The store an operator sees is therefore always near its maintained state,
+and the large key-sorted segments that compaction produces are what the read path and the
+storage footprint below depend on.
 
-The \texttt{foreachBatch} callback runs on the driver, giving a single place to
-hand each micro-batch to the sink connector under test. For the storage comparison
-the job is a stateless pass-through: it reads, filters to the HCMC bounding box, and
-writes, so the engine is held constant while the sink varies
-(\Cref{sec:write-path}).
+\paragraph{Serving path.}
+Queries arrive over the MySQL wire protocol at daemons that are already running, so a
+point query pays no session or planning cold start. Within a tablet, segments are sorted
+by the table key, and three per-segment structures let a scan skip data: a sparse
+prefix (short-key) index over the sort order, per-column zone maps (min/max values), and
+the columnar encodings themselves. A predicate on the key prefix, such as one vehicle's
+time range, resolves to a few index-guided segment reads rather than a scan. The same
+sort order also drives density: runs of identical values in key order collapse under
+run-length and dictionary encodings before the general-purpose codec even runs.
+
+\paragraph{Schema change.}
+An added nullable column is a \emph{light schema change}: the frontend records the new
+column in its catalog, and existing segments are read as if the column were null; no data
+file is rewritten. The operation is an in-process metadata update on an open connection,
+which is why it completes in tens of milliseconds.
+
+\Cref{fig:doris-internals} collects these mechanisms.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/Architecture/doris_write_read_path.pdf}
+\caption{The Doris write and read path around the tablet model. On the write side a
+labelled Stream Load transaction lands in a key-sorted memtable, flushes to an immutable
+rowset, and becomes visible when the commit publishes a new tablet version, so freshness
+is batch time plus a short commit and a replayed batch is deduplicated by its label. The
+tablet is where the two sides meet: the daemon that stores it is the daemon that scans it.
+On the read side a resident daemon pays no cold start and skips data through the short-key
+prefix index, the per-column zone maps, and the columnar encodings. Compaction and the
+density effect of the same key order are described in the text.}
+\label{fig:doris-internals}
+\end{figure}
+
+\paragraph{Key models: the warehouse's copy-on-write versus merge-on-read.}
+The raw benchmark tables use the \texttt{DUPLICATE KEY} model, a pure append: rows are
+key-sorted but never merged, matching the append-only Iceberg leg. For upsert workloads
+Doris offers a \texttt{UNIQUE KEY} model that faces the same design choice as the
+lakehouse formats: its merge-on-write variant resolves duplicate keys at load time
+(costlier writes, reads as fast as the append model), while the older merge-on-read
+variant defers resolution to every scan (cheap writes, costlier reads). The head-to-head
+in \Cref{ch:platform} deliberately benchmarks the append shape on both stores, so neither
+side pays a merge; the analogy matters for placing the results, since an upsert workload
+would re-open the same copy-on-write versus merge-on-read trade-off on both sides.
+
+\input{chapters/main/technology_stack/rustfs.tex}
+
+\input{chapters/main/technology_stack/parquet.tex}
+
+\input{chapters/main/technology_stack/iceberg.tex}
+
+\section{Inside the Lakehouse Commit: Snapshots, Small Files, and Maintenance}
+\label{sec:iceberg-internals}
+
+\paragraph{The commit protocol as a visibility chain.}
+The metadata layers described above make every write an atomic, isolated snapshot, but
+they also fix the minimum work between rows being produced and rows being queryable. A
+streaming micro-batch that appends to the table must write its Parquet data files to the
+object store, write a manifest for the new files, write the manifest list of the new
+snapshot, write a new metadata file, and finally swap the catalog's pointer to that
+metadata file in one atomic, optimistically checked update (here a Gravitino REST call).
+Only the pointer swap makes any of it visible, and the chain is all-or-nothing: no row of
+the batch can be read until the slowest writer task has finished its file and the whole
+chain has committed. This is the structural freshness floor of the lakehouse that
+\Cref{ch:platform} measures, and its mirror image on the read side: a reader pays
+metadata-file, manifest-list, and manifest round trips against the object store before
+touching a data byte. \Cref{fig:iceberg-commit} lays the chain out step by step, together
+with the file arithmetic and the maintenance obligation that follow from it.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/Architecture/iceberg_commit_chain.pdf}
+\caption{The Iceberg commit chain and its consequences. Steps 2 to 5 write data files,
+a manifest, a manifest list, and a metadata file to the object store, but none of it is
+readable until step 6 swaps the catalog pointer, which is what sets the lakehouse
+freshness floor and mirrors as per-query metadata round trips on the read side. Because
+each micro-batch is one snapshot and each writer task emits at least one file per day
+partition, the file count is set by the commit cadence rather than by the target file
+size, and the remedy is externalised into maintenance procedures an operator must
+schedule.}
+\label{fig:iceberg-commit}
+\end{figure}
+
+\paragraph{Copy-on-write versus merge-on-read, and what this thesis exercises.}
+For row-level changes Iceberg offers two strategies. \emph{Copy-on-write} rewrites any
+data file touched by an update or delete, keeping reads simple at the cost of write
+amplification; \emph{merge-on-read} instead writes delete files alongside the data and
+makes every subsequent scan merge them out, shifting the cost from the writer to every
+reader until a compaction folds the deletes in. The streaming path benchmarked in
+\Cref{ch:platform} is an append-only pass-through: each micro-batch only adds data files,
+so no delete files exist and no merge is ever paid, and the measured Iceberg leg runs the
+format at its best-case read configuration. The gaps reported there are therefore not
+merge-on-read artifacts; an upsert workload would add merge or rewrite costs on top of
+them.
+
+\paragraph{Where the small files come from.}
+Streaming commits set the file arithmetic, not the target file size. Every micro-batch is
+one snapshot, and each writer task writes at least one file per day partition it touches,
+so a 5-second commit cadence yields on the order of a dozen files per commit and hundreds
+of snapshots per hour, regardless of the 128\,MiB \texttt{write.target-file-size-bytes}
+setting that no 5-second batch ever approaches. The small-files problem of a streaming
+lakehouse is thus the structural product of committing often, not a tuning failure. The
+writer-side mitigations used in the benchmark DDL bound the metadata consequences, not
+the file count: \texttt{commit.manifest-merge.enabled} merges manifests on each commit so
+planning cost stays bounded, and \texttt{write.metadata.delete-after-commit.enabled} with
+a ten-version cap keeps the chain of metadata files from growing without bound.
+
+\paragraph{Maintenance as an explicit, scheduled cost.}
+What no table property can do is rewrite the data files themselves. Iceberg externalises
+that work as maintenance procedures, \texttt{rewrite\_data\_files} (bin-packing small
+files into large ones), \texttt{rewrite\_manifests}, and \texttt{expire\_snapshots},
+which an operator must schedule on a compute engine, paying real compute and a full
+read-and-rewrite pass of object-store I/O. The warehouse performs the equivalent work
+continuously and internally (\Cref{sec:doris-internals}); the lakehouse converts it into
+a visible, deferrable, and, as the longevity study in \Cref{ch:platform} shows,
+occasionally failing batch job. This asymmetry is the mechanism behind the longevity
+axis.
+
+\paragraph{Table-format alternatives.}
+Apache Iceberg is described above as the representative open table format. The two other
+formats in common use, \textbf{Delta Lake} and \textbf{Apache Hudi}, solve the same problem,
+ACID transactions, snapshot isolation, and schema/partition evolution over Parquet files on
+object storage, with different metadata layouts (Delta's JSON transaction log, Hudi's
+timeline and merge-on-read). All three are candidates for the streaming-ingest comparison
+proposed in \Cref{sec:future-lakehouse-bench}.
+
+\input{chapters/main/technology_stack/gravitino.tex}
+
+\begin{tradeoffs}
+\section{Architectural Trade-offs}
+\label{sec:arch-tradeoffs}
+
+\Cref{tab:arch-tradeoffs} summarises the qualitative differences that the streaming-ingest
+head-to-head in \Cref{ch:platform} and the serving-layer study in \Cref{ch:serving} make
+concrete. The
+two-tier warehouse optimises for serving latency and operational simplicity; the lakehouse
+optimises for openness, storage cost, and schema flexibility. Which is preferable depends on
+whether the workload is dominated by low-latency serving (favouring two-tier) or by open,
+multi-engine access over cheap, evolving storage (favouring the lakehouse).
+
+\begin{table}[ht]
+\centering
+\caption{Qualitative trade-offs between the two-tier warehouse and the lakehouse storage
+architectures for a streaming workload.}
+\label{tab:arch-tradeoffs}
+\begin{tabular}{lll}
+\toprule
+Dimension & Two-tier (Doris) & Lakehouse (Iceberg/Delta/Hudi on RustFS) \\
+\midrule
+Storage--compute & coupled (inside warehouse) & decoupled (object store + any engine) \\
+On-disk format & proprietary columnar & open (Parquet + table format) \\
+Query latency & low (MPP, indexed) & higher (object-store reads) \\
+Storage cost & warehouse nodes & cheap object storage \\
+Schema evolution & light schema change & metadata evolution (snapshot) \\
+Multi-engine access & via the warehouse only & native (Spark, Trino, \ldots) \\
+Operational surface & one system & store + table format + catalog + compaction \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{tradeoffs}
