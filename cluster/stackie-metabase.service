@@ -1,0 +1,32 @@
+[Unit]
+Description=Metabase Analytics (thesis BI over Doris)
+After=network-online.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=hpcc
+Group=hpcc
+WorkingDirectory=/home/hpcc/stackie/metabase
+Environment=MB_DB_TYPE=postgres
+Environment=MB_DB_DBNAME=metabaseappdb
+Environment=MB_DB_PORT=5432
+Environment=MB_DB_HOST=127.0.0.1
+Environment=MB_DB_USER=stackie
+Environment=MB_DB_PASS=Stackie@DATN253
+Environment=MB_JETTY_PORT=4000
+Environment=MB_JETTY_HOST=0.0.0.0
+Environment=MB_PLUGINS_DIR=/home/hpcc/stackie/metabase/plugins
+Environment=JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+Environment=JAVA_OPTS=-Xmx2g
+# Metabase 0.62 is built for Java 21; bd's default JDK is 17, so pin the path.
+ExecStart=/usr/lib/jvm/java-21-openjdk-amd64/bin/java -jar /home/hpcc/stackie/metabase/metabase.jar
+Restart=on-failure
+RestartSec=10
+# journald, NOT append: — an unrotated append log filled stackie3's disk and
+# took down the Postgres app DB (2026-07-28).
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
