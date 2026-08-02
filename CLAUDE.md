@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-Thesis (DATN) on streaming GPS anomaly detection over UFMS bus telemetry. The repo is an exploratory scratchpad — Jupyter notebooks + standalone Python scripts that ingest, decode, stage, and analyze GPS data against a 3-node cluster (`stackie1`/`stackie2`/`stackie3`). The full experiment design lives in `4_angles.md` (4 benchmark angles comparing PySpark Structured Streaming, PyFlink DataStream, and a Python+confluent-kafka baseline).
+Thesis (DATN) on streaming GPS anomaly detection over UFMS bus telemetry. The repo is an exploratory scratchpad — Jupyter notebooks + standalone Python scripts that ingest, decode, stage, and analyze GPS data against a cluster. The live cluster is the 6-node **bd** deployment (`bd-1`…`bd-6`); the old 3-node `stackie1/2/3` machines are retired and kept only as a rollback path. `stackie1/2/3` survive on bd as `/etc/hosts` aliases so hardcoded hostnames keep resolving. The full experiment design lives in `4_angles.md` (4 benchmark angles comparing PySpark Structured Streaming, PyFlink DataStream, and a Python+confluent-kafka baseline).
 
 `README.md` is empty. `docs/4_angles.md` is the authoritative design doc.
 
@@ -26,9 +26,14 @@ bench/              # benchmark harness (run.sh, oracle_build, compute_metrics, 
 cost/               # cost-model analysis + figures
 dashboard/          # live_app.py (Streamlit + pydeck H3HexagonLayer)
 ingest/             # S3/parquet/decode scripts (to_use, upload_to_s3, duckdb_s3, debug_s3, *.ipynb)
-cluster/            # ops + IR: live_demo.sh, check_infection.sh, grafana_*.json, chrony/
+cluster/            # ops + IR: cluster.env (source of truth), provision.sh, bringup.sh,
+                    #   install_gravitino.sh, install_metabase.sh, migrate_doris_db.py,
+                    #   stackie-metabase.service, live_demo.sh, check_infection.sh,
+                    #   grafana_*.json, templates/, chrony/
 thesis_report/      # LaTeX thesis (pdflatex; chapters/main/)
-docs/               # planning docs (4_angles.md, *_PLAN.md, thesis_req.md …)
+docs/               # planning docs + cluster runbooks (BD_CLUSTER.md = live infra,
+                    #   CLUSTER.md + migration/ = the retired stackie cluster,
+                    #   4_angles.md, *_PLAN.md, thesis_req.md …)
 notebooks/          # exploratory notebooks (test_*, vehicle_route_spark)
 archive/            # superseded one-off scripts (simulate_*, sketches_demo, benchmark_compare)
 data/ results/ result/   # git-ignored (large CSVs, benchmark outputs)
@@ -44,17 +49,25 @@ data/ results/ result/   # git-ignored (large CSVs, benchmark outputs)
 
 - Python 3.12, managed with `uv` (`pyproject.toml` + `uv.lock`). Venv at `.venv/`.
 - Install / sync: `uv sync`. Run scripts via `uv run python <file>` or the venv interpreter directly.
-- Jupyter: `bash start-jupyter.sh` — sets `JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64`, `SPARK_HOME=/opt/spark`, `KAFKA_HOME=/opt/kafka`, `DORIS=/opt/doris`, then launches `jupyter lab` on `0.0.0.0` from the project venv. Use this entry point — `PATH` setup matters for Spark/Kafka CLIs in notebook cells.
+- Jupyter: `bash start-jupyter.sh` — sets `JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64`, `SPARK_HOME=/opt/spark`, `KAFKA_HOME=/opt/kafka`, `DORIS=/opt/doris`, then launches `jupyter lab` on `0.0.0.0` from the project venv. Use this entry point — `PATH` setup matters for Spark/Kafka CLIs in notebook cells. **The `/opt/*` paths are stackie-era**; on bd the equivalents are `/home/hpcc/stackie/{spark,kafka,doris}`, so override `SPARK_HOME`/`KAFKA_HOME` when running there.
+- **On bd, `uv sync` hangs** (network stall on the ~300 MB pyspark wheel) and numpy 2.x crashes on the KVM CPU. Build a minimal venv instead: `uv venv --python 3.12 .venv && uv pip install h3 confluent-kafka pymysql requests "numpy<2" "pandas<2.2" pyarrow boto3 && uv pip install -e . --no-deps`. pyspark comes from `SPARK_HOME`, not the venv.
 
 ## Cluster topology (assume already running)
 
-- **Hardware** (re-verified 2026-07-29 via `lscpu` on all three nodes): each node **8 vCPU** (Intel Xeon Gold 6148 @ 2.40 GHz), **15 GiB RAM** (NOT 32 GB as previously documented), 500 GB SSD. An earlier "16 vCPU" figure was wrong; the thesis' 8 vCPU / 3 × 7 = 21 Spark cores is correct. Public IPs: stackie1=103.75.183.3, stackie2=103.75.183.9, stackie3=103.245.237.17.
-- **Time sync**: chrony — stackie1 is local-stratum-8 server (no upstream reachable; firewall blocks UDP 123 returns), stackie2/3 are clients (offsets ~10–100 µs). Configs in `cluster/chrony/{server,client}.conf`. Only LAN coherence guaranteed; absolute UTC may drift — declare in thesis Threats to Validity.
-- **Kafka** 4.1.2, 3-broker KRaft on `stackie1/2/3:9092`. Topic `ufms.telemetry` (12 partitions, replication 3, zstd). Config: `/opt/kafka/config/server.properties` per node. Cluster UUID `kkqHCIqLSD-9mCQNnPN_Qg`.
-- **Doris** 4.0.5-rc01. FE on `stackie1:9030` (MySQL protocol), `stackie1:8030` (HTTP Stream Load). BE on stackie2+3. Creds `root` / `Stackie@DATN253`. BE `mem_limit` not explicitly set in `be.conf` → defaults to `auto` (~90% of 15 GiB ≈ 13.5 GiB). Idle RSS ~4–5 GiB. Recommended: set `mem_limit = 9G` to leave headroom for Spark/Kafka before D-test sustained bench (requires BE restart).
-- **Spark** master on `stackie1:7077` (web UI 8090), workers on all 3 nodes (web UI 8091). Already running.
-- **RustFS (S3-compatible)** at `stackie1:9000`. Bucket `stackie`. Creds `stackie` / `Stackie@DATN253`.
-- **Flink** 1.20.1 at `/opt/flink`. JM on stackie1:8081, TMs on stackie1/2/3 (7 slots each = 21 total). Start: `/opt/flink/bin/start-cluster.sh`. State backend: hashmap (config), RocksDB configurable per-job.
+**`docs/BD_CLUSTER.md` is the authoritative as-built reference** (node/role/port/version matrix, tenancy rules, health checks, gotchas). Summary:
+
+- **Nodes**: bd-1 `10.1.11.5` … bd-6 `10.1.11.10`, all **8 vCPU / 15 GiB RAM / 49 GB disk**, Ubuntu 22.04, LAN-only (reachable over the OpenVPN tunnel). Compat aliases: `stackie1`→bd-2, `stackie2`→bd-3, `stackie3`→bd-4. A reboot wipes `/etc/hosts`; `add-host.service` + an `@reboot` cron re-append the aliases. Prefer IPs in new code.
+- **Shared platform**: bd is a live HPCC k8s data-platform and we are tenants. **bd-1 carries none of our services** (it is the k8s control plane). The platform also runs its own RustFS (9000/9001, every node) and its own `spark-worker.service` on bd-2…6, so CPUs are oversubscribed — benchmark only when it is idle. Our units are `stackie-`-prefixed and our software lives under **`/home/hpcc/stackie/`** (never `/opt`), running as `hpcc`. Check `ls /etc/systemd/system/*.service` + `ss -tlnp` before claiming any unit name or port.
+- **Kafka** 4.1.2, 3-broker KRaft on bd-2/3/4:9092 (unit `kafka`). Topics `ufms.telemetry` (12 partitions, RF 3, zstd) + `ufms.telemetry.acc`. Cluster UUID `kkqHCIqLSD-9mCQNnPN_Qg`.
+- **Doris** 4.0.5. FE on bd-2 (`10.1.11.6:9030` MySQL, `:8030` Stream Load, unit `doris-fe`); **4 BEs** on bd-3/4/5/6 (unit `doris-be`, `mem_limit 7G`). Creds `root` / `Stackie@DATN253`. **BE must be the `noavx2` build** — bd CPUs expose no AVX2 and the stock binary dies with SIGILL and no application log.
+- **Spark** 3.5.8. Master on bd-2 (`spark://stackie1:7077`, UI 8090, unit `stackie-spark-master`); workers on bd-3/4/5/6 (unit `stackie-spark-worker`), 6 cores / 9 GiB each = **24 cores / 36 GiB**.
+- **Gravitino** 1.2.1 Iceberg REST catalog on bd-2:9181 (unit `stackie-gravitino`), backed by MariaDB on bd-2 (db `gravitino_iceberg`). Started only for the lakehouse profile; a `failed` state after a stop is cosmetic (its stop script exits 143).
+- **S3**: the platform's RustFS at `10.1.11.6:9000`, path-style. Our bucket is **`stackie-thesis`** (prefixes `lakehouse/`, `shared/`), creds `rustfsadmin` / `1234abcd`. Other buckets on that endpoint belong to other tenants.
+- **Metabase** v0.62.1 on bd-6:4000 (unit `stackie-metabase`, Java 21), app DB = local PostgreSQL 16 (`postgresql@16-main`, db `metabaseappdb`). Not managed by `bringup.sh` — always on.
+- **Not deployed on bd**: Flink (thesis is Spark-only), Grafana (Metabase replaced it), our own RustFS, chrony (`USE_CHRONY=0`; the platform runs systemd-timesyncd).
+- **Bring-up**: `bash cluster/bringup.sh {start|stop|status} [lambda|lakehouse|all]` from a host with root SSH to all bd nodes. Config is rendered from `cluster/cluster.env` by `cluster/provision.sh`.
+- **No route bd → stackie** (even by public IP). Cross-cluster transfers relay through the workstation; `cluster/migrate_doris_db.py` does that for a whole Doris database.
+- *(retired)* stackie1=103.75.183.3, stackie2=103.75.183.9, stackie3=103.245.237.17 — 8 vCPU Xeon Gold 6148 / 15 GiB / 500 GB, Kafka+Doris+Spark+Flink under `/opt`, chrony (stackie1 = local-stratum-8 server). All thesis benchmark figures were measured there; `docs/CLUSTER.md` + `docs/migration/` document it.
 
 ## Doris schemas (critical conventions)
 
@@ -78,6 +91,8 @@ The **active thesis is top-K busy-cell detection** (heavy-hitter sketches over H
 - Domain-analysis tables (built by `bench/bus_domain_analysis.py`): `hot_cells`, `route_traffic`, `bus_stops`, `bus_routes`.
 - Live-demo tables (written by `engines/spark/live_demo.py`): `live_cells`, `live_metrics`.
 
+`bus_ops` is a **separate database, not part of the thesis pipeline**: 27 tables + 7 views (`raw_gps`, `stop_times`, `fact_stop_event`, `schedules`, the `dim_*`/`star_*`/`v_*` star-schema layer, ~3.07 M rows). Every saved Metabase question reads it. Migrated stackie → bd on 2026-08-02 with `cluster/migrate_doris_db.py`; do not drop it.
+
 Repeatable slices (filter `gps_raw` by `event_date`):
 
 | Slice | Filter | Rows |
@@ -88,7 +103,7 @@ Repeatable slices (filter `gps_raw` by `event_date`):
 
 ## Spark session helper
 
-`utils.py` defines `get_spark(app_name)` and `get_sedona()`. The session is pre-configured for the cluster: Doris catalog `doris` (FE `stackie1:8030`, query 9030, creds embedded), RustFS S3A endpoint `stackie1:9000` with path-style access, and `spark.pyspark.{driver,}python = sys.executable` so all nodes share the same venv path. The `SPARK_JARS_PACKAGES` list (Sedona 1.9.0, spark-doris-connector 26.0.0 for Spark 3.5, mysql-connector-j 9.7.0, hadoop-aws 3.3.4) is **defined but the `.config("spark.jars.packages", …)` line is commented out** — the cluster has the jars pre-installed. Re-enable the line if running against a fresh Spark.
+`utils.py` defines `get_spark(app_name)` and `get_sedona()`. The session is pre-configured for the cluster: Doris catalog `doris` (FE `stackie1:8030`, query 9030, creds embedded), RustFS S3A endpoint `stackie1:9000` with path-style access, and `spark.pyspark.{driver,}python = sys.executable` so all nodes share the same venv path. On bd the S3 credentials are the **platform's** RustFS account, not the shared Doris password — `S3_ACCESS_KEY` defaults to `rustfsadmin` and `S3_SECRET` is read from the environment (`export S3_SECRET=…`), never hardcoded. Our bucket is `stackie-thesis`. The `SPARK_JARS_PACKAGES` list (Sedona 1.9.0, spark-doris-connector 26.0.0 for Spark 3.5, mysql-connector-j 9.7.0, hadoop-aws 3.3.4) is **defined but the `.config("spark.jars.packages", …)` line is commented out** — the cluster has the jars pre-installed. Re-enable the line if running against a fresh Spark.
 
 Always use `findspark.init()` before importing PySpark (already done in `utils.py` / `ingest/debug_s3.py`).
 
@@ -118,7 +133,15 @@ Central config + shared helpers live in `common.py`: `KAFKA_BOOTSTRAP`, `KAFKA_T
 
 `cluster/live_demo.sh {start|stop|status|restart}` orchestrates a wall-clock demo: a looping `PRODUCER_REALTIME=1` producer over `data/medium` plus `engines/spark/live_demo.py` (processing-time micro-batch, default trigger 5 s). Each batch aggregates by H3 cell → `stream_load` into `live_cells` (ts, cell_id, lat, lon, cnt, n_vehicles, avg_speed) and one summary row into `live_metrics` (events, active_vehicles, ingest_lag_ms, top_cell). Tune with `RATE=`/`TRIGGER=`. Logs in `result/live/`.
 
-## Grafana
+## Metabase (the BI layer on bd)
+
+`http://10.1.11.10:4000` (bd-6, VPN-only), unit `stackie-metabase`, **v0.62.1 pinned** — a newer jar migrates the app DB schema and breaks rollback. Runs on Java 21 (`/usr/lib/jvm/java-21-openjdk-amd64`, pinned by absolute path since bd's default is 17). App DB = local PostgreSQL 16 from PGDG, `metabaseappdb` / role `stackie`. Install root `/home/hpcc/stackie/metabase`. Admin login `stackie@email.com`. Managed with `cluster/install_metabase.sh {install|restore <dump>|repoint|start|stop|status}`.
+
+Content: 127 questions / 17 dashboards / 6 collections, all reading the Doris DB `bus_ops` via the **mysql** driver at `10.1.11.6:9030`. Two other data sources fail health checks on purpose and always have — `Spark-test` (a dead minikube IP) and `postgres` (a Supabase instance whose credential is rejected); no card uses either.
+
+`metabase_database.details` is plaintext JSON (no `MB_ENCRYPTION_SECRET_KEY` is set), so repointing a data source is a plain SQL `UPDATE`. A restart takes ~90 s: Metabase's notification worker throws on shutdown and the JVM waits for systemd's SIGKILL — that is normal, not a broken unit.
+
+## Grafana (stackie only — not deployed on bd)
 
 Server on `stackie1:3000` (start: `systemctl start grafana-server`). **Admin user is `stackie` (configured `admin_user` in `/etc/grafana/grafana.ini`), NOT `admin`** — reset with `grafana-cli --homepath /usr/share/grafana --config /etc/grafana/grafana.ini admin reset-admin-password '<pw>'`, then log in as `stackie`. Doris is added as a **MySQL** datasource (uid `afovk56y8d62oe`, url `stackie1:9030`, db `ufms`, user `root`). Dashboard JSON checked in under `cluster/`: `grafana_bus_domain_dashboard.json` (uid `bus-domain-hcmc`, static domain maps) and `grafana_realtime_dashboard.json` (uid `bus-realtime`, 5 s auto-refresh off `live_cells`/`live_metrics`). Geomap panels use `markers` (sized circles), not `heatmap` — heatmap renders too faint at this zoom.
 
@@ -128,7 +151,9 @@ Server on `stackie1:3000` (start: `systemctl start grafana-server`). **Admin use
 
 ## Cluster ops & security
 
-`cluster/check_infection.sh` — IoC scanner for the 2026-06-09 Kinsing cryptominer incident (kdevtmpfsi/kinsing procs, deleted-binary exes, malicious cron, C2 connections, hardening regressions). Run it periodically; the incident entered via SSH brute-force and iptables hardening + `netfilter-persistent` is in place. Doris requires **swap OFF** (left disabled on stackie2/3). The shared credential `Stackie@DATN253` is reused across Doris/RustFS/Grafana — rotating it is an outstanding hardening item.
+`cluster/check_infection.sh` — IoC scanner for the 2026-06-09 Kinsing cryptominer incident (kdevtmpfsi/kinsing procs, deleted-binary exes, malicious cron, C2 connections, hardening regressions). Run it periodically; the incident entered via SSH brute-force and iptables hardening + `netfilter-persistent` is in place. Doris requires **swap OFF** on the BE nodes. The shared credential `Stackie@DATN253` is reused across Doris/Gravitino/Metabase — rotating it means editing code, since the literal is duplicated in `src/stackie/common.py`, `utils.py` and ~40 scripts. Outstanding hardening item.
+
+**Disk exhaustion is the recurring failure mode — check free space first when a service misbehaves.** It has already killed two databases, both through an unrotated log. On stackie3, `metabase.log` reached 1.2 GB (`StandardOutput=append:`, no rotation), filled the disk, and crash-stopped Metabase's PostgreSQL with `PANIC: … No space left on device`; recovery then failed on the same error and Metabase served a dead app DB for five days, since `/api/health` answers either way. On stackie1 the disk hit 100% and Doris FE hung **indefinitely** in `waitForReady` — BDB JE refuses to open with under 1 GB free and logs that refusal every 10 s, eating what remains. bd nodes have only 12–24 GB free, so the risk is live. Recovery: free rotated logs only, never data (`rm /var/log/syslog.1`, `journalctl --vacuum-size=200M`, `truncate -s 0` a live-but-huge log, delete old `*.log.2026*`), then restart the wedged service.
 
 ## Other scripts
 
@@ -149,7 +174,7 @@ Server on `stackie1:3000` (start: `systemctl start grafana-server`). **Admin use
 
 ## Conventions specific to this repo
 
-- Credentials and node hostnames (`stackie1`, etc.) are checked in across `utils.py`, `ingest/upload_to_s3.py`, `ingest/duckdb_s3.py`, `ingest/debug_s3.py`. This is a private thesis cluster — don't refactor them into env vars unless asked.
+- Credentials and node hostnames (`stackie1`, etc.) are checked in across `utils.py`, `ingest/upload_to_s3.py`, `ingest/duckdb_s3.py`, `ingest/debug_s3.py`. This is a private thesis cluster — don't refactor them into env vars unless asked. The hardcoded `stackie1/2/3` names still resolve on bd through the `/etc/hosts` aliases; that is the whole reason the aliases exist. The one exception already refactored is the S3 secret (`S3_SECRET` env), because it belongs to the shared platform, not to us.
 - When writing new code that reads telemetry, always use `x`/`y`/`datetime` column names (not `lon`/`lat`/`ts`) to match `gps_raw` and keep joins working.
 - Thesis benchmark outputs go to `results/<angle>/<engine>/<run_id>.csv` per `4_angles.md`; the current `result/` directory holds preliminary artifacts (e.g. `summary_spark.csv`).
 - The Doris MySQL port is 9030; HTTP Stream Load is 8030. Bulk inserts use Stream Load with ~1 s batch flush, never per-row inserts.

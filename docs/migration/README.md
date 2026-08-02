@@ -1,5 +1,10 @@
 # Infrastructure migration guide — install from bare metal
 
+> **The live cluster is now the 6-node bd deployment — see `docs/BD_CLUSTER.md`**
+> for what actually runs there. These files describe installing the stackie
+> 3-node layout; bd differs (no Flink, no Grafana, platform-provided RustFS,
+> `stackie-`-prefixed units under `/home/hpcc/stackie`, and a noavx2 Doris build).
+
 This directory tells a (human or Claude) agent how to reinstall the 3-node
 `stackie1/2/3` streaming/lakehouse cluster on **fresh Ubuntu machines**, from
 bare OS to healthy services.

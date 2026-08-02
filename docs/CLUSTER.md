@@ -1,5 +1,11 @@
 # Cluster runbook: replicate the Stackie cluster
 
+> **The live cluster is now the 6-node bd deployment — see `docs/BD_CLUSTER.md`.**
+> This file remains the record of the stackie1/2/3 cluster the thesis benchmark
+> figures were measured on. Its tooling (`cluster/provision.sh`, `bringup.sh`)
+> still applies, since `cluster/cluster.env` now holds the bd IPs and roles, but
+> the topology below (3 nodes, Flink, Grafana, own RustFS) does not describe bd.
+
 This describes how to stand up the 3-node `stackie1/2/3` cluster (Kafka, Doris,
 Spark, Flink, RustFS, Grafana, chrony) on a new set of machines, from a single
 config file.
