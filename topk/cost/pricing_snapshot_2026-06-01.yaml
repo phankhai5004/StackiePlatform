@@ -1,0 +1,71 @@
+# Pricing Snapshot — 2026-06-01
+# Retrieved and verified: 2026-06-01
+# Used by: cost/compute_costs.py
+# Note: aws_spot and gcp_ondemand drifted >10% from thesis plan §10 estimates.
+#       Rates below are updated actuals; plan §10 has been updated accordingly.
+
+retrieval_date: "2026-06-01"
+
+instances:
+  aws_r5_4xlarge:
+    vcpu: 16
+    ram_gb: 128
+    region: us-east-1
+    on_demand_usd_hr: 1.008
+    spot_usd_hr: 0.339
+    # on-demand source: https://instances.vantage.sh/aws/ec2/r5.4xlarge (retrieved 2026-06-01)
+    # spot source: https://instances.vantage.sh/aws/ec2/r5.4xlarge (retrieved 2026-06-01)
+    # spot pricing is current-market; eviction risk not modelled
+
+  gcp_n2_highmem_16:
+    vcpu: 16
+    ram_gb: 128
+    region: us-central1
+    on_demand_usd_hr: 1.0481
+    # source: https://www.economize.cloud/resources/gcp/pricing/compute-engine/n2-highmem-16/ (retrieved 2026-06-01)
+    # note: plan §10 had $0.945/hr (outdated); actual is $1.0481/hr (+10.9% drift)
+
+egress:
+  aws_standard_usd_per_gb: 0.09
+  # source: https://aws.amazon.com/ec2/pricing/on-demand/ (Data Transfer section)
+  gcp_standard_usd_per_gb: 0.12
+  # source: https://cloud.google.com/vpc/network-pricing
+
+storage:
+  aws_s3_standard_usd_per_gb_month: 0.023
+  aws_ebs_gp3_usd_per_gb_month: 0.08
+  # source: https://aws.amazon.com/s3/pricing/ ; https://aws.amazon.com/ebs/pricing/
+
+msk_kafka:
+  kafka_m5_large_usd_hr_per_broker: 0.21
+  # source: https://aws.amazon.com/msk/pricing/
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Per-resource rates derived from r5.4xlarge baseline
+# Formula: cpu_rate = instance_rate / vcpu, mem_rate = instance_rate / ram_gb
+# Interpretation: paying for 100% of all resources = 2× instance price (sum of
+#   both components). Use as decomposition for stacked-bar breakdown, not
+#   absolute billing. See thesis §4.1 cost model note.
+# ──────────────────────────────────────────────────────────────────────────────
+
+profiles:
+  aws_ondemand:
+    cpu_usd_per_vcpu_hr: 0.0630    # 1.008 / 16
+    mem_usd_per_gb_hr: 0.00788     # 1.008 / 128
+    egress_usd_per_gb: 0.09
+    instance_usd_hr: 1.008
+    note: "r5.4xlarge on-demand us-east-1; 0% drift from plan"
+
+  aws_spot:
+    cpu_usd_per_vcpu_hr: 0.02119   # 0.339 / 16  (updated from plan 0.0188; +13% drift)
+    mem_usd_per_gb_hr: 0.00265     # 0.339 / 128 (updated from plan 0.00234; +13% drift)
+    egress_usd_per_gb: 0.09
+    instance_usd_hr: 0.339
+    note: "r5.4xlarge spot us-east-1 current-market; +13% drift vs plan estimate"
+
+  gcp_ondemand:
+    cpu_usd_per_vcpu_hr: 0.06551   # 1.0481 / 16 (updated from plan 0.0591; +11% drift)
+    mem_usd_per_gb_hr: 0.00819     # 1.0481 / 128 (updated from plan 0.00738; +11% drift)
+    egress_usd_per_gb: 0.12
+    instance_usd_hr: 1.0481
+    note: "n2-highmem-16 on-demand us-central1; +10.9% drift vs plan estimate"
