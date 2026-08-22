@@ -10,9 +10,6 @@ distinguishes the architectures is the third stage, the storage and serving laye
 mechanisms inside each of the two stores are opened in \Cref{ch:internals}, after the
 measurements those mechanisms explain.
 
-\section{Overview}
-\label{sec:arch-overview}
-
 The benchmark system implements a complete streaming pipeline from
 raw GPS data to a queryable serving store.
 \Cref{fig:arch-overview} shows the high-level architecture: stages 1 to 3 are shared by both
@@ -69,16 +66,16 @@ the CSV export partition count and the target engine parallelism of
 12 = 3 nodes $\times$ 4 partitions per node), replication factor 3 (all partitions
 replicated to all three brokers, for fault tolerance), compression enabled
 ($\approx 3\times$ over raw JSON, reducing network I/O), and
-\texttt{min.insync.replicas=1}. Measured separately from the GPS benchmark runs,
+min.insync.replicas=1. Measured separately from the GPS benchmark runs,
 the cluster sustains 115{,}000 synthetic messages per second at 300 bytes per
-message with \texttt{acks=1} and compression enabled.
+message with acks=1 and compression enabled.
 
 \subsection{Message Format}
 
 Each message is a JSON object with fields:
-\texttt{vehicle}, \texttt{event\_t} (epoch seconds), \texttt{emit\_t}
-(producer wall-clock time, for latency measurement), \texttt{x}, \texttt{y},
-\texttt{speed}, \texttt{heading}, and boolean telemetry flags.
+vehicle, event\_t (epoch seconds), emit\_t
+(producer wall-clock time, for latency measurement), x, y,
+speed, heading, and boolean telemetry flags.
 Key: vehicle ID string (ensures same vehicle always lands on same partition,
 preserving per-vehicle event ordering).
 
@@ -100,7 +97,7 @@ sleeping when ahead of schedule. Producer-side batching uses a 20\,ms linger and
 \subsection{Structured Streaming: the Write Path}
 
 Spark Structured Streaming~\cite{SparkStreaming} provides micro-batch stream
-processing via \texttt{DataStreamReader} and \texttt{foreachBatch}. The Spark
+processing via DataStreamReader and foreachBatch. The Spark
 cluster runs in standalone mode, so the master itself acts as the cluster manager
 rather than YARN or Kubernetes: one master on the coordinator and workers
 on all three nodes, providing 3 $\times$ 7 cores = 21 cores and $\approx$31 GB
@@ -109,8 +106,8 @@ total executor memory.
 The storage comparison is driven by this single streaming engine, so that the two
 architectures differ only in the sink and not in how events are read or processed.
 The job consumes the topic from the earliest offset
-(\texttt{auto.offset.reset=earliest}) under a per-run consumer group, and its
-\texttt{foreachBatch} callback, which runs on the driver, gives a single place to
+(auto.offset.reset=earliest) under a per-run consumer group, and its
+foreachBatch callback, which runs on the driver, gives a single place to
 hand each micro-batch to the sink connector under test. For the storage comparison
 the job is a stateless pass-through: it reads, parses, filters to the HCMC bounding
 box, and writes. The same job binary therefore feeds both stores by switching only
@@ -125,8 +122,8 @@ In the two-tier architecture each micro-batch is written to Doris through its na
 connector, which uses HTTP Stream Load under the hood: rows are
 posted in batches with a short flush interval, and each load is a transaction that
 publishes a new tablet version atomically (\Cref{sec:doris-internals}). The raw benchmark table is a
-\texttt{DUPLICATE KEY} pass-through; an aggregated serving variant instead targets a
-\texttt{UNIQUE KEY} table with Merge-on-Write so re-runs overwrite cleanly.
+DUPLICATE KEY pass-through; an aggregated serving variant instead targets a
+UNIQUE KEY table with Merge-on-Write so re-runs overwrite cleanly.
 
 \subsection{Lakehouse Append Sink}
 

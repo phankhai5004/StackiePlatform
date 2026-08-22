@@ -1,8 +1,6 @@
 \chapter{Related Work}
 \label{ch:related}
 
-\section{Streaming Engine Benchmarks}
-
 Chintapalli~et~al.~\cite{ChintapalliEtAl2016} (Yahoo Streaming Benchmark)
 compared Apache Storm, Flink, and Spark Streaming on a synthetic ad-click
 aggregation workload, finding Flink and Storm to have lower latency than
@@ -10,7 +8,7 @@ Spark at equivalent throughput.
 
 Karimov~et~al.~\cite{KarimovEtAl2018} (Berlin Benchmark) evaluated Flink,
 Spark Structured Streaming, and Beam on a retail order processing workload
-on 16 AWS \texttt{m4.4xlarge} instances, providing systematic latency
+on 16 AWS m4.4xlarge instances, providing systematic latency
 percentile analysis under varying input rates.
 
 Lopez~et~al.~\cite{LopezEtAl2016} compared open-source systems on a DEBS
@@ -25,7 +23,7 @@ on a real GPS workload rather than a synthetic one. The two storage designs are 
 evaluated on their own terms; the trade-off between them, open and inexpensive storage against
 higher query latency, is what this thesis quantifies for a streaming workload.
 
-\subsection{Benchmarking Tools and Frameworks}
+\section{Benchmarking Tools and Frameworks}
 
 The studies above fix a workload and report comparative numbers for a set of
 engines. A second line of work builds reusable tooling for deploying and
@@ -108,7 +106,7 @@ streamline~\cite{Ifath2025streamline} & Synthetic & No  & No  & Yes \\
 \end{table}
 \end{noresilience}
 
-\subsection{Benchmarking Methodology and Data Platforms}
+\section{Benchmarking Methodology and Data Platforms}
 
 A separate line of work studies how to benchmark stream processing
 correctly. Karimov et al.~\cite{KarimovEtAl2018} separate the system under

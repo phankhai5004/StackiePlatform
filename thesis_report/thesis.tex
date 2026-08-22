@@ -7,9 +7,9 @@
 \usepackage{amssymb}
 \usepackage{amsthm}
 \theoremstyle{definition}   % upright body, not the italic theorem style
-% [section] to match the thesis's section-scoped numbering (see \counterwithin below),
-% so definitions read 3.1.1, 3.1.2, ... alongside tables 2.1.1 and figures 2.2.1.
-\newtheorem{definition}{Definition}[section]
+% [chapter] to match the chapter-scoped float numbering (see \counterwithin below), so
+% definitions read 2.1, 2.2, ... alongside Table 2.1 and Figure 6.10.
+\newtheorem{definition}{Definition}[chapter]
 \usepackage[nameinlink]{cleveref}
 \usepackage{booktabs}
 \usepackage{multirow}
@@ -141,8 +141,6 @@
 \mainmatter%
 
 \counterwithin{equation}{section}
-\counterwithin{table}{section}
-\counterwithin{figure}{section}
 
 % Platform-storage-focused thesis (refocused 2026-07-19). Engine benchmark (eval.tex)
 % and sketch-algorithm implementation (explanation_main.tex) are excluded from this

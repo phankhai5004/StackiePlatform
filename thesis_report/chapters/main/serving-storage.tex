@@ -8,8 +8,8 @@ chapter reports a separate, earlier study of the analytical serving
 layer: the columnar store that a deployment would query for historical and
 ad-hoc analytics over the same telemetry. Because the 3-node 15\,GiB streaming
 cluster (\Cref{sec:plat-env}) is far too small to host a meaningful
-decision-support workload, this benchmark was run in June 2026 on a single large
-machine (80 cores, 256\,GiB~RAM) using the industry-standard \textbf{TPC-DS}
+decision-support workload, this benchmark was run on a single large machine
+(\Cref{sec:olap:env}) using the industry-standard \textbf{TPC-DS}
 decision-support benchmark~\cite{TPCDS} at \textbf{scale factor~100}
 ($\sim$959\,M rows across 24 tables, $\sim$954\,M of them in the seven fact
 tables). It is a standalone storage-and-query comparison on different hardware,
@@ -67,8 +67,8 @@ Operating system   & Fedora Linux 41 \\
 \section{Benchmark Plan}
 \label{sec:olap:method}
 
-This study is the query-side instance of the thesis's central comparison
-(\Cref{ch:lakehouse}): it puts the open-table-format serving path and the
+This study is the query-side instance of the thesis's central comparison: it
+puts the open-table-format serving path and the
 two-tier warehouse head to head on identical decision-support queries. Two
 engines are compared. Both are loaded from the same source Parquet snapshot
 ($\sim$32\,GiB) and both are built under one compression codec, lz4, fixed
@@ -101,7 +101,7 @@ The question this study answers is narrow and practical: at analytical scale, do
 choice of serving-layer store change what a decision-support workload costs, and by how
 much? The thesis's own query set (\Cref{sec:plat-query}) is three fleet-operations access
 patterns over one wide telemetry table. That is what the platform actually serves, but the
-source-of-truth table \texttt{gps\_raw} (\Cref{sec:domain-params}) is a single flat
+source-of-truth table gps\_raw (\Cref{sec:domain-params}) is a single flat
 relation whose queries scan, filter by time, and aggregate and never join, so it cannot
 rank two stores as query engines. TPC-DS is the standard instrument for that job: 24 tables
 in a snowflake, 99 queries that join up to a dozen relations, nest correlated subqueries
@@ -152,18 +152,18 @@ dimensions rather than a single star, and the query set was drawn from a
 taxonomy of reporting, ad-hoc, iterative, and data-mining
 questions~\cite{NambiarPoess2006}. The data is synthetic, and this study loads
 the pre-generated SF=100 Parquet snapshot published with the
-\texttt{TPCDS\_PySpark} toolkit~\cite{CanaliTPCDSPySpark} rather than
+TPCDS\_PySpark toolkit~\cite{CanaliTPCDSPySpark} rather than
 regenerating it, which removes generator-version drift as a source of variation
 against any other study using the same snapshot.
 
 A scale factor of 100 means roughly 100\,GB of raw generated flat files. The
 scaling rule is not uniform across the schema: the seven fact tables grow
 linearly with the scale factor, while the dimensions grow sub-linearly or not at
-all, so \texttt{date\_dim} holds the same 73{,}049 rows at every scale and
-\texttt{customer} grows only twentyfold between SF=1 and SF=100.
+all, so date\_dim holds the same 73{,}049 rows at every scale and
+customer grows only twentyfold between SF=1 and SF=100.
 \Cref{tab:olap:schema} lists all 24 tables with their generator row counts at
 SF=100. The seven fact tables carry $99.4$\% of the rows, and a single one of
-them, \texttt{inventory}, carries more than the other six combined.
+them, inventory, carries more than the other six combined.
 
 \begin{table}[ht]
 \centering
@@ -174,23 +174,23 @@ them, \texttt{inventory}, carries more than the other six combined.
 \toprule
 \textbf{Fact table} & \textbf{Rows} & \textbf{Dimension table} & \textbf{Rows} \\
 \midrule
-\texttt{inventory}       & 399{,}330{,}000 & \texttt{customer}               & 2{,}000{,}000 \\
-\texttt{store\_sales}    & 287{,}997{,}024 & \texttt{customer\_demographics} & 1{,}920{,}800 \\
-\texttt{catalog\_sales}  & 143{,}997{,}065 & \texttt{customer\_address}      & 1{,}000{,}000 \\
-\texttt{web\_sales}      &  72{,}001{,}237 & \texttt{item}                   &   204{,}000 \\
-\texttt{store\_returns}  &  28{,}795{,}080 & \texttt{time\_dim}              &    86{,}400 \\
-\texttt{catalog\_returns}&  14{,}404{,}374 & \texttt{date\_dim}              &    73{,}049 \\
-\texttt{web\_returns}    &   7{,}197{,}670 & \texttt{catalog\_page}          &    20{,}400 \\
-                         &                 & \texttt{household\_demographics}&     7{,}200 \\
-                         &                 & \texttt{web\_page}              &     2{,}040 \\
-                         &                 & \texttt{promotion}              &     1{,}000 \\
-                         &                 & \texttt{store}                  &       402 \\
-                         &                 & \texttt{reason}                 &        55 \\
-                         &                 & \texttt{call\_center}           &        30 \\
-                         &                 & \texttt{web\_site}              &        24 \\
-                         &                 & \texttt{income\_band}           &        20 \\
-                         &                 & \texttt{ship\_mode}             &        20 \\
-                         &                 & \texttt{warehouse}              &        15 \\
+inventory       & 399{,}330{,}000 & customer               & 2{,}000{,}000 \\
+store\_sales    & 287{,}997{,}024 & customer\_demographics & 1{,}920{,}800 \\
+catalog\_sales  & 143{,}997{,}065 & customer\_address      & 1{,}000{,}000 \\
+web\_sales      &  72{,}001{,}237 & item                   &   204{,}000 \\
+store\_returns  &  28{,}795{,}080 & time\_dim              &    86{,}400 \\
+catalog\_returns&  14{,}404{,}374 & date\_dim              &    73{,}049 \\
+web\_returns    &   7{,}197{,}670 & catalog\_page          &    20{,}400 \\
+                         &                 & household\_demographics&     7{,}200 \\
+                         &                 & web\_page              &     2{,}040 \\
+                         &                 & promotion              &     1{,}000 \\
+                         &                 & store                  &       402 \\
+                         &                 & reason                 &        55 \\
+                         &                 & call\_center           &        30 \\
+                         &                 & web\_site              &        24 \\
+                         &                 & income\_band           &        20 \\
+                         &                 & ship\_mode             &        20 \\
+                         &                 & warehouse              &        15 \\
 \midrule
 \textbf{7 fact tables}   & \textbf{953{,}722{,}450} & \textbf{17 dimensions}  & \textbf{5{,}315{,}455} \\
 \midrule
@@ -201,22 +201,22 @@ them, \texttt{inventory}, carries more than the other six combined.
 
 The column definitions of the seven fact tables are identical across the three
 engines up to dialect: every
-fact table is a list of surrogate-key foreign keys (\texttt{\_sk} columns) into
-the dimensions plus a block of \texttt{DECIMAL(7,2)} measures, which is what
+fact table is a list of surrogate-key foreign keys (\_sk columns) into
+the dimensions plus a block of DECIMAL(7,2) measures, which is what
 makes the workload join-heavy rather than scan-heavy.
 
 \Cref{fig:olap:erd-store} draws that structure for the store channel: fact tables are
 blue and dimensions grey, each box lists key columns only, and every edge is a
 fact-to-dimension reference with the crow's foot at the many side (dimension-to-dimension
-references appear as \texttt{FK} rows but are not drawn).
-\texttt{store\_sales} and \texttt{store\_returns} reach almost the same ten
+references appear as FK rows but are not drawn).
+The store\_sales and store\_returns tables reach almost the same ten
 dimensions, so a query that compares sales against returns joins each fact to
 the same conformed dimension rows rather than to a private copy. Sharing
 dimensions across channels is what makes the schema a snowflake instead of three
-independent stars, and it concentrates the join load: \texttt{date\_dim} is
+independent stars, and it concentrates the join load: date\_dim is
 referenced by 14 of the other 23 tables, and across the whole schema the 24
 tables carry 104 foreign-key columns forming 79 distinct table-to-table
-relationships. \texttt{inventory} is the exception, a periodic-snapshot fact
+relationships. The inventory table is the exception, a periodic-snapshot fact
 tied to only three dimensions and to no channel at all, drawn dashed in the
 figure. The catalog and web channels have the same shape with wider fact tables
 (17 foreign keys each, since those channels record a billing party and a
@@ -230,7 +230,7 @@ shipping party separately).
 \end{figure}
 
 The query suite is the standard set of 99 TPC-DS queries, run with the query text shipped
-with \texttt{TPCDS\_PySpark}~\cite{CanaliTPCDSPySpark} so that all engines execute the same
+with TPCDS\_PySpark~\cite{CanaliTPCDSPySpark} so that all engines execute the same
 valid ANSI-flavoured SQL.
 
 \section{Result}
@@ -347,8 +347,7 @@ Footprint (GiB)                        & 26.8 & 32.2  & Doris ($17\%$) \\
 For this analytical workload Doris is the better serving-layer choice, but the
 margin is not the same on every metric. It wins decisively on query time
 ($\sim$40$\times$) and on worst-case query memory ($\sim$10$\times$), while on
-disk the gap is $17\%$, an order of magnitude smaller and resting on the one
-figure this chapter cannot fully vouch for. The separation is in execution, not
+disk the gap is $17\%$, an order of magnitude smaller. The separation is in execution, not
 in storage efficiency. This independently corroborates the decision to use Doris
 as the streaming sink (\Cref{sec:plat-env}): the same store that ingests the
 stream also serves historical analytics efficiently, avoiding a second

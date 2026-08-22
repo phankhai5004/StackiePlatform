@@ -77,51 +77,36 @@ results table, from which this chapter's figures are generated.
 
 \begin{protocol}
 
-The same Kafka stream is written to both stores by symmetric PySpark
-jobs through each store's native Spark connector, never through a hand-rolled Stream Load
-path, so the two legs differ only in the sink. All measurements run on the three-node cluster of
-\Cref{sec:plat-env}, whose coordinator node also hosts the RustFS object store and the
-Gravitino Iceberg REST catalog. The producer replays a grid feed into Kafka
-at a fixed input rate (20\,K sustained and
-100\,K ceiling for the streaming measurements), with a 60\,s warm-up
-and a 300\,s steady-state window, $n{=}3$ repetitions per cell, mean\,$\pm$\,sd, following
-established stream-benchmarking discipline~\cite{Ifath2025streamline, KarimovEtAl2018}. The
-Spark micro-batch trigger, which sets the commit cadence on both legs, is 10\,s for the
-throughput and freshness runs and 5\,s for the read-under-write and longevity runs; it is
-always identical across the two stores within a measurement, so it never favours either sink. Only
-the services of the architecture under test run during a measurement (the 15\,GiB nodes
-cannot host Doris, Spark, and Gravitino simultaneously). Iceberg stands in for the open
-table formats: Delta Lake and Apache Hudi were brought up but proved fragile to commit
-reliably against the RustFS endpoint, and a one-format lakehouse leg keeps the comparison
-clean (\Cref{sec:future-lakehouse-bench}).
-
-The benchmark measures the raw shape, a pass-through of the original telemetry
-events (one committed row per input event), which is the master data that dominates disk at
-scale. Every dataset-sensitive metric, the static ones (query latency, storage footprint,
-schema evolution) and the streaming ones (throughput, freshness, read-under-write), is
-reported across the size$\,\times\,$cadence grid, each cell loading or replaying identical
-rows into both stores, so any difference is the store, not the data, and every run is
-recorded in the results table.
+That discipline, a warm-up followed by a fixed steady-state window and repeated runs, follows
+established stream-benchmarking practice~\cite{Ifath2025streamline, KarimovEtAl2018}. Only the
+services of the architecture under test run during a measurement, since the 15\,GiB nodes
+cannot host Doris, Spark, and Gravitino simultaneously. Iceberg stands in for the open table
+formats: Delta Lake and Apache Hudi were brought up but proved fragile to commit reliably
+against the RustFS endpoint, and a one-format lakehouse leg keeps the comparison clean
+(\Cref{sec:future-lakehouse-bench}). Every dataset-sensitive metric, the static ones (query
+latency, storage footprint, schema evolution) and the streaming ones (throughput, freshness,
+read-under-write), is reported across the size$\,\times\,$cadence grid, each cell loading or
+replaying identical rows into both stores, so any difference is the store, not the data.
 
 \paragraph{Physical-layout parity.} A store comparison is only meaningful if neither side
 gets a free layout advantage, so the raw tables share one physical design. Both stores are
-day-partitioned on a derived event-time column (Doris \texttt{event\_dt DATETIME} with
-\texttt{AUTO PARTITION BY RANGE(date\_trunc(.,'day'))}; Iceberg \texttt{event\_ts TIMESTAMP}
-with \texttt{PARTITIONED BY (days(event\_ts))}), and both store rows sorted by
-\texttt{(vehicle, event\_t)}: Doris implicitly through its \texttt{DUPLICATE KEY}, Iceberg
-explicitly through a table write order (\texttt{WRITE ORDERED BY vehicle, event\_t}). The
+day-partitioned on a derived event-time column (Doris event\_dt DATETIME with
+AUTO PARTITION BY RANGE over a day-truncated event time; Iceberg event\_ts TIMESTAMP
+with PARTITIONED BY (days(event\_ts))), and both store rows sorted by
+(vehicle, event\_t): Doris implicitly through its DUPLICATE KEY, Iceberg
+explicitly through a table write order (WRITE ORDERED BY vehicle, event\_t). The
 derived partition column is one extra stored column on both sides and is counted in the
-bytes-per-row figures. Measurement parity follows the same rule: \texttt{emit\_t} is stored
-at millisecond precision in both stores (Doris \texttt{DATETIME(3)}) and the freshness probe
+bytes-per-row figures. Measurement parity follows the same rule: emit\_t is stored
+at millisecond precision in both stores (Doris DATETIME(3)) and the freshness probe
 reads both at milliseconds; the schema-evolution step applies the identical
-\texttt{ADD COLUMN <c> INT} to both; key columns carry \texttt{NOT NULL} in both DDLs; and
+ADD COLUMN <c> INT to both; key columns carry NOT NULL in both DDLs; and
 the raw query set filters the partition column with a literal cutoff so both optimizers can
 prune partitions at plan time, and the under-write comparison pins cold and concurrent-write
 passes to the identical literal time window so the delta measures write interference rather
 than result-set growth. Two residual asymmetries are disclosed rather than patched:
-Doris resolves day boundaries in the session time zone while Iceberg's \texttt{days()}
+Doris resolves day boundaries in the session time zone while Iceberg's days()
 transform is UTC (a one-partition offset at UTC+7), and Doris buckets rows within a
-partition (\texttt{HASH(vehicle)}, 4 buckets) as a requirement of its MPP execution model,
+partition (HASH(vehicle), 4 buckets) as a requirement of its MPP execution model,
 for which Iceberg has no counterpart that a lakehouse operator would deploy for this
 workload.
 
@@ -145,11 +130,8 @@ physical-layout parity that holds across them.
 This chapter benchmarks
 the two architectures head to head under streaming ingest, where the write path,
 not the read path, is under test; the serving-layer TPC-DS study of \Cref{ch:serving}
-covered the query side, and this chapter is its write-side counterpart. The guiding question is: For a streaming telemetry workload on a fixed cluster, how do a two-tier
-OLAP-warehouse architecture and an open-table-format lakehouse compare on ingest throughput
-and freshness, query latency, storage footprint,\resilonly{ resilience,} schema evolution, and
-long-duration maintenance behaviour?
-% \end{quote}
+covered the query side, and this chapter is its write-side counterpart. It puts the anchor
+question of \Cref{sec:problem} to the write path, metric by metric.
 
 Each metric answers a different operational question, and none decides the architecture
 alone. Two ask whether a store survives the feed at all. Ingest
@@ -206,8 +188,8 @@ in one cell and reverses in another would not be a verdict at all.
 The workload is a real production dataset of 1.002 billion GPS events from 3{,}077 Ho Chi
 Minh City (HCMC) buses collected over January--June 2025 by the UFMS telematics system,
 stored in Doris as a single wide table. Each event carries (JSON, $\sim$300 bytes) a
-\texttt{vehicle} id, an epoch-second timestamp, \texttt{speed}, \texttt{heading},
-longitude/latitude, and a set of booleans; the producer stamps a wall-clock \texttt{emit\_t}
+vehicle id, an epoch-second timestamp, speed, heading,
+longitude/latitude, and a set of booleans; the producer stamps a wall-clock emit\_t
 at send time for freshness measurement.
 
 The benchmark workload is a size$\,\times\,$cadence 2$\times$2 grid of whole-vehicle band

@@ -1,6 +1,5 @@
 \chapter{Storage Engine Internals}
 \label{ch:internals}
-\label{ch:lakehouse}
 
 The two preceding chapters measured the storage and serving stage from the outside. The
 serving-layer comparison of \Cref{ch:serving} timed decision-support queries against the
@@ -31,7 +30,7 @@ hold the data.
 
 \paragraph{Tablet model.} A Doris table is split first into partitions (in this thesis one range partition per day,
 created automatically from the event-time column) and each partition into tablets
-by hashing a distribution column (here \texttt{HASH(vehicle)} with 4 buckets). The tablet
+by hashing a distribution column (here HASH(vehicle) with 4 buckets). The tablet
 is the unit of replication, balancing, and compaction, and every backend daemon owns a set
 of tablets that it serves from local disk. Storage and compute are co-located by
 construction: the daemon that stores a tablet is the daemon that scans it.
@@ -79,9 +78,9 @@ which is why it completes in tens of milliseconds.
 \label{fig:doris-internals}
 \end{figure}
 
-\paragraph{Key models: the warehouse's copy-on-write versus merge-on-read.} The raw benchmark tables use the \texttt{DUPLICATE KEY} model, a pure append: rows are
+\paragraph{Key models: the warehouse's copy-on-write versus merge-on-read.} The raw benchmark tables use the DUPLICATE KEY model, a pure append: rows are
 key-sorted but never merged, matching the append-only Iceberg leg. For upsert workloads
-Doris offers a \texttt{UNIQUE KEY} model that faces the same design choice as the
+Doris offers a UNIQUE KEY model that faces the same design choice as the
 lakehouse formats: its merge-on-write variant resolves duplicate keys at load time
 (costlier writes, reads as fast as the append model), while the older merge-on-read
 variant defers resolution to every scan (cheap writes, costlier reads). The head-to-head
@@ -143,17 +142,17 @@ them.
 \paragraph{Where the small files come from.} Streaming commits set the file arithmetic, not the target file size. Every micro-batch is
 one snapshot, and each writer task writes at least one file per day partition it touches,
 so a 5-second commit cadence yields on the order of a dozen files per commit and hundreds
-of snapshots per hour, regardless of the 128\,MiB \texttt{write.target-file-size-bytes}
+of snapshots per hour, regardless of the 128\,MiB write.target-file-size-bytes
 setting that no 5-second batch ever approaches. The small-files problem of a streaming
 lakehouse is thus the structural product of committing often, not a tuning failure. The
 writer-side mitigations used in the benchmark DDL bound the metadata consequences, not
-the file count: \texttt{commit.manifest-merge.enabled} merges manifests on each commit so
-planning cost stays bounded, and \texttt{write.metadata.delete-after-commit.enabled} with
+the file count: commit.manifest-merge.enabled merges manifests on each commit so
+planning cost stays bounded, and write.metadata.delete-after-commit.enabled with
 a ten-version cap keeps the chain of metadata files from growing without bound.
 
 \paragraph{Maintenance as an explicit, scheduled cost.} What no table property can do is rewrite the data files themselves. Iceberg externalises
-that work as maintenance procedures, \texttt{rewrite\_data\_files} (bin-packing small
-files into large ones), \texttt{rewrite\_manifests}, and \texttt{expire\_snapshots},
+that work as maintenance procedures, rewrite\_data\_files (bin-packing small
+files into large ones), rewrite\_manifests, and expire\_snapshots,
 which an operator must schedule on a compute engine, paying real compute and a full
 read-and-rewrite pass of object-store I/O. The warehouse performs the equivalent work
 continuously and internally (\Cref{sec:doris-internals}); the lakehouse converts it into

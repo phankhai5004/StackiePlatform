@@ -31,7 +31,7 @@ number here is a number an operator waits on, not an average over templates most
 deployments would never issue.
 
 It enforces physical-layout parity. Both stores are day-partitioned on the same
-derived event-time column, both keep rows sorted by \texttt{(vehicle, event\_t)}, and the
+derived event-time column, both keep rows sorted by (vehicle, event\_t), and the
 footprint comparison fixes one explicit codec, lz4, on both sides, so the store is the only
 variable.
 
@@ -77,7 +77,7 @@ differentiator at any point on the grid.
 
 \paragraph{Why the stores tie.} The ceiling is set by the stage the two legs share, not by either sink. Both jobs run the
 same PySpark micro-batch pipeline (Kafka read, JSON parse, bounding-box filter,
-\texttt{foreachBatch} hand-off), and at the 100\,K offered rate that shared stage saturates
+foreachBatch hand-off), and at the 100\,K offered rate that shared stage saturates
 in the 25--29\,K rows/s band before either commit path does. The sinks then absorb whatever
 the stage delivers: Doris appends each batch into an in-memory write buffer that flushes to
 sorted rowsets (\Cref{sec:doris-internals}), and Iceberg's writer tasks stream Parquet
@@ -165,13 +165,13 @@ visibility is not gated on a global chain, so the effect stays within a few seco
 \subsection{Query Latency}
 \label{sec:plat-query}
 
-The serving query set is three queries over the raw telemetry table (\texttt{vehicle},
-\texttt{event\_t} epoch-seconds, \texttt{speed}, \texttt{x}, \texttt{y}), run with
+The serving query set is three queries over the raw telemetry table (vehicle,
+event\_t epoch-seconds, speed, x, y), run with
 identical SQL on both stores. They are the three fleet-operations access patterns derived
 in \Cref{sec:domain-queries}, not a synthetic suite. Q1 is the point lookup, one fixed
 vehicle's last hour of track and the serving hot path. Q2 is the range scan, the same
 hour across all vehicles, ordered by time. Q3 is the windowed aggregate, a per-vehicle
-harsh-acceleration count in which a \texttt{LAG} window over each vehicle's ordered track (a
+harsh-acceleration count in which a LAG window over each vehicle's ordered track (a
 full partition and sort, not a hash aggregate) gives consecutive-sample speed deltas that are
 then counted per vehicle:
 
@@ -188,7 +188,7 @@ Q3  SELECT vehicle, COUNT(*) FROM (
       WHERE dv > 20 GROUP BY vehicle ORDER BY COUNT(*) DESC LIMIT 100
 \end{lstlisting}
 
-The one-hour cutoff \texttt{c} is \texttt{MAX(event\_t) - 3600}, resolved once to a literal
+The one-hour cutoff c is MAX(event\_t) - 3600, resolved once to a literal
 (a scalar subquery cannot prune partitions at plan time) so both optimizers apply static
 day-partition pruning to Q1 and Q2; Q3 scans the whole table. Cold latencies are measured
 with Doris's SQL result cache disabled, so every repetition recomputes (Spark has no
@@ -208,7 +208,7 @@ table size bites and where it does not. Doris serves the point lookup (Q1) and r
 hundred milliseconds at both sizes (Q1 38--65\,ms; Q2 60--70\,ms at 1\,M, growing to
 259--282\,ms at 10\,M); the windowed Q3 is the only heavy query and the one place table size
 matters for Doris, rising from 0.34--0.36\,s at 1\,M to 2.1--2.6\,s at 10\,M as the per-vehicle
-\texttt{LAG} sort grows. Iceberg's Spark SQL suite instead stays flat at $\sim$5--7.5\,s (Q3
+LAG sort grows. Iceberg's Spark SQL suite instead stays flat at $\sim$5--7.5\,s (Q3
 alone 10--17\,s), its latency dominated by fixed planning and object-store round trips rather
 than scan volume, which is why Doris wins at every size but by a margin that narrows with
 scale (mean gap $\sim$40$\times$ at 1\,M, $\sim$7$\times$ at 10\,M).
@@ -276,9 +276,9 @@ probe artifact this measurement eliminates).
 
 \paragraph{Why Doris wins queries, and why the margin narrows.} The two stores answer the same SQL through structurally different serving paths. A Doris
 query arrives over the MySQL wire at resident MPP daemons and runs against key-sorted
-segments with a prefix index on \texttt{(vehicle, event\_t)} and per-column zone maps
+segments with a prefix index on (vehicle, event\_t) and per-column zone maps
 (\Cref{sec:doris-internals}), so Q1 resolves to an index-guided read of a few segments
-(38--65\,ms), and only Q3, whose per-vehicle \texttt{LAG} demands a full partition and
+(38--65\,ms), and only Q3, whose per-vehicle LAG demands a full partition and
 sort, grows with the table; that one scaling query is the entire reason the suite gap
 narrows from 41$\times$ at 1\,M to 7$\times$ at 10\,M. An Iceberg query pays a fixed
 pipeline before the first data byte: a Spark SQL session, query planning, a catalog round
@@ -296,8 +296,8 @@ partition count and peaks on sparse-10M ($+$4.2\,s), the table with the most par
 \label{sec:plat-footprint}
 
 Footprint is compared at one explicitly fixed codec on both stores, lz4 (Doris tables
-created with \texttt{"compression"="LZ4"}, Iceberg with
-\texttt{write.parquet.compression-codec=lz4}), so the numbers measure the storage
+created with the compression property set to LZ4, Iceberg with
+write.parquet.compression-codec=lz4), so the numbers measure the storage
 engines rather than two different compressors. On the raw telemetry Doris is the denser
 store in every cell of the size$\,\times\,$cadence 2$\times$2 (9.4--11.3 versus
 16.7--20.5\,B/row, 1.6--1.8$\times$; \Cref{fig:eval:plat-footprint-density}). Table size
@@ -370,8 +370,8 @@ Parquet overtakes at scale; it is stable across an order of magnitude of growth.
 \end{bdcluster}
 
 \paragraph{Why the warehouse is denser.} Both stores compress the same rows with the same codec, so the difference is what each
-storage engine feeds the compressor. Doris's \texttt{DUPLICATE KEY} storage physically
-orders every segment by \texttt{(vehicle, event\_t)} (\Cref{sec:doris-internals}); on
+storage engine feeds the compressor. Doris's DUPLICATE KEY storage physically
+orders every segment by (vehicle, event\_t) (\Cref{sec:doris-internals}); on
 idle-heavy telemetry, where a third to a half of consecutive rows repeat the previous
 position outright, that ordering turns entire column stretches
 into runs of identical values, which its run-collapsing columnar encodings reduce to near
@@ -399,7 +399,7 @@ count exact, so committed-versus-expected reconciles loss and duplication). Reco
 backlog of rate\,$\times$\,fault-window and so is invariant to table size; it
 therefore runs on the 1M pair (dense-1M and sparse-1M), which isolates the composition
 contrast, and an earlier windowed-aggregate run whose Iceberg leg could not recover is
-superseded by the stateless raw sink measured here. A third fault, sustained \texttt{netem}
+superseded by the stateless raw sink measured here. A third fault, sustained netem
 link degradation, was measured but is excluded from the store-to-store comparison: the injected
 delay falls on the two nodes hosting the Doris BEs while Iceberg's object store sits on the
 untouched third node, so any gap it shows reflects storage placement rather than architecture.
@@ -452,13 +452,13 @@ more skewed backlog that drains more slowly on both legs.
 \label{sec:plat-schema}
 
 Adding a nullable column is online on both stores, the identical statement applied to
-both (\texttt{ADD COLUMN <c> INT}, no default) across the size$\,\times\,$cadence 2$\times$2
+both (ADD COLUMN <c> INT, no default) across the size$\,\times\,$cadence 2$\times$2
 (\Cref{fig:eval:plat-schema}). Doris's light schema change applies in 15--32\,ms and
 Iceberg's metadata-only evolution in 0.35--1.9\,s; neither tracks table size, because the
 change touches only catalog metadata rather than the data files (Iceberg's spread is
-per-\texttt{ALTER} Spark SQL and Gravitino-catalog cold-start overhead, not row count).
+per-ALTER Spark SQL and Gravitino-catalog cold-start overhead, not row count).
 The clearest evidence is that Iceberg's fastest cell is dense-10M (0.35\,s), the
-largest table of the four: each cell is an independent \texttt{spark-submit} that pays
+largest table of the four: each cell is an independent spark-submit that pays
 its own fresh Spark session start and Gravitino REST round-trip, so at $n{=}1$ the
 0.35--1.9\,s range is session and catalog warm-up jitter, and the minimum landing on the
 biggest table, where any genuine per-row cost would instead predict the slowest, confirms the
@@ -490,8 +490,8 @@ metadata write. Doris's light schema change is executed by the already-running f
 over an open MySQL connection, an in-process catalog update (\Cref{sec:doris-internals}),
 so it completes in tens of milliseconds. Iceberg's evolution is itself only one new
 metadata file and a catalog pointer swap (\Cref{sec:iceberg-internals}), but the measured
-path to issue it pays a fresh \texttt{spark-submit} JVM, a Spark SQL session start, and a
-Gravitino REST round trip per \texttt{ALTER}; the 0.35--1.9\,s spread is that tooling cold
+path to issue it pays a fresh spark-submit JVM, a Spark SQL session start, and a
+Gravitino REST round trip per ALTER; the 0.35--1.9\,s spread is that tooling cold
 start, not the format, as the largest table landing the fastest cell shows. A long-lived
 engine session would shrink Iceberg's number substantially, but a resident serving daemon
 is exactly what the two-tier design ships by default and the lakehouse must add.
@@ -513,8 +513,8 @@ internal compaction runs continuously (visibility age steady at $\sim$5\,s, no o
 action, density $\sim$9.4\,B/row, no snapshots to expire).
 
 The debt is nonetheless real and must be repaid by an operator, and on this larger table that
-repayment is itself costly: the standard maintenance pass (\texttt{rewrite\_data\_files},
-\texttt{rewrite\_manifests}, \texttt{expire\_snapshots}) did not complete, aborting on
+repayment is itself costly: the standard maintenance pass (rewrite\_data\_files,
+rewrite\_manifests, expire\_snapshots) did not complete, aborting on
 repeated RustFS read timeouts while rewriting the accumulated data files, so its repayment
 magnitude is not reported for this run. The finding is if anything sharper than a fixed
 compute cost: at a dense-10M data volume the lakehouse's accumulated debt can exceed a single

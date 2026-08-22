@@ -5,28 +5,27 @@ This chapter establishes both halves of the setup the rest of the thesis rests o
 \Cref{sec:domain-params} to \Cref{sec:domain-queries} characterise the workload that is
 benchmarked: the telemetry schema read as the storage problem it poses, and the queries fleet
 operations ask the serving layer for. \Cref{sec:prelim-defs} then fixes the vocabulary the
-comparison argues in, and \Cref{sec:stream-fundamentals} and \Cref{sec:storage-background} give
-the two pieces of background it uses: how time is reckoned in a stream, and what separates the
-two serving-store designs under test.
+comparison argues in: how time is reckoned in a stream, how the storage layers are assembled,
+what a commit costs, and what each measured metric means.
 
 \section{The Bus GPS System and Its Parameters}
 \label{sec:domain-params}
 
 Each vehicle in the HCMC fleet carries an on-board UFMS (Urban Fleet Management
 System) unit that emits a telemetry report at a fixed period $T$, measured across the
-fleet at roughly $10$--$30$\,s while a vehicle is in service. A report is a UFMS protobuf \texttt{WayPoint}/\texttt{BusWayPoint}
+fleet at roughly $10$--$30$\,s while a vehicle is in service. A report is a UFMS protobuf WayPoint/BusWayPoint
 message; after decoding and staging into the source-of-truth table
-\texttt{gps\_raw} ($\approx 1$ billion rows, Jan--Jun 2025) each record exposes
+gps\_raw ($\approx 1$ billion rows, Jan--Jun 2025) each record exposes
 the parameters in Table~\ref{tab:domain-params}. Four of them identify the record:
-\texttt{vehicle} is the fleet key, \texttt{driver} the assigned driver code, \texttt{datetime}
-the event time in epoch seconds, and \texttt{event\_date} the derived day that serves as the
-partition and slice key. Five carry position and motion: \texttt{x} and \texttt{y} hold
-longitude and latitude, \texttt{z} altitude, \texttt{speed} the instantaneous reading in km/h,
-and \texttt{heading} the bearing in degrees from $0$ to $360$. Six are discrete states of the
-vehicle: \texttt{ignition} for the engine, \texttt{aircon} for the air conditioning,
-\texttt{door\_up} and \texttt{door\_down} for the front and rear doors as passengers board and
-alight, \texttt{sos} for the emergency button, and \texttt{working} for the in-service flag.
-The remaining two, \texttt{analog1} and \texttt{analog2}, are auxiliary sensor channels.
+vehicle is the fleet key, driver the assigned driver code, datetime
+the event time in epoch seconds, and event\_date the derived day that serves as the
+partition and slice key. Five carry position and motion: x and y hold
+longitude and latitude, z altitude, speed the instantaneous reading in km/h,
+and heading the bearing in degrees from $0$ to $360$. Six are discrete states of the
+vehicle: ignition for the engine, aircon for the air conditioning,
+door\_up and door\_down for the front and rear doors as passengers board and
+alight, sos for the emergency button, and working for the in-service flag.
+The remaining two, analog1 and analog2, are auxiliary sensor channels.
 
 \begin{table}[H]
 \centering
@@ -37,37 +36,37 @@ The remaining two, \texttt{analog1} and \texttt{analog2}, are auxiliary sensor c
 \toprule
 \textbf{Parameter} & \textbf{Type} \\
 \midrule
-\texttt{vehicle}        & VARCHAR \\
-\texttt{event\_date}    & DATE    \\
-\texttt{datetime}       & BIGINT  \\
-\texttt{driver}         & VARCHAR \\
-\texttt{x}              & DOUBLE  \\
-\texttt{y}              & DOUBLE  \\
-\texttt{z}              & DOUBLE  \\
-\texttt{speed}          & DOUBLE  \\
-\texttt{heading}        & DOUBLE  \\
-\texttt{ignition}       & BOOL    \\
-\texttt{aircon}         & BOOL    \\
-\texttt{door\_up}       & BOOL    \\
-\texttt{door\_down}     & BOOL    \\
-\texttt{sos}            & BOOL    \\
-\texttt{working}        & BOOL    \\
-\texttt{analog1,2}      & DOUBLE  \\
+vehicle        & VARCHAR \\
+event\_date    & DATE    \\
+datetime       & BIGINT  \\
+driver         & VARCHAR \\
+x              & DOUBLE  \\
+y              & DOUBLE  \\
+z              & DOUBLE  \\
+speed          & DOUBLE  \\
+heading        & DOUBLE  \\
+ignition       & BOOL    \\
+aircon         & BOOL    \\
+door\_up       & BOOL    \\
+door\_down     & BOOL    \\
+sos            & BOOL    \\
+working        & BOOL    \\
+analog1,2      & DOUBLE  \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Two conventions recur throughout. The spatial columns are stored as \texttt{x}~$=$~longitude and
-\texttt{y}~$=$~latitude, the reverse of the GIS standard order, so every spatial join, H3
-indexing call, and GIS export must remap accordingly; and \texttt{datetime} is an
+Two conventions recur throughout. The spatial columns are stored as x~$=$~longitude and
+y~$=$~latitude, the reverse of the GIS standard order, so every spatial join, H3
+indexing call, and GIS export must remap accordingly; and datetime is an
 epoch-seconds integer rather than a SQL timestamp, from which the event-time column both
 serving stores partition on is derived.
 
 Read as a storage problem rather than as a data dictionary, the schema already fixes the
-physical layout the benchmark must give both stores alike. \texttt{vehicle} identifies a member
-of a fleet of a few thousand and \texttt{datetime} advances monotonically within each vehicle's
+physical layout the benchmark must give both stores alike. The vehicle column identifies a member
+of a fleet of a few thousand and datetime advances monotonically within each vehicle's
 own track; every access pattern in \Cref{sec:domain-queries} filters on one, the other, or both,
-so \texttt{(vehicle, event\_t)} is the sort order and \texttt{event\_date} the partition key
+so (vehicle, event\_t) is the sort order and event\_date the partition key
 under which the two stores are compared\protocolonly{ (the layout parity of
 \Cref{sec:protocol})}. The
 remaining columns are the bulk the storage engine has to encode, and how much of that bulk is
@@ -75,10 +74,10 @@ literally repeated from one row to the next is a property of the domain, not of 
 
 \Cref{tab:domain-cardinality} measures that bulk on one representative day, 2025-06-20; the
 distinct counts there are approximate and no column carries nulls. Only the coordinate pair is
-genuinely high-cardinality, and it is the payload the fleet exists to report. \texttt{datetime}
-lands one distinct value per second of the day, which is what confirms it holds epoch seconds
-rather than milliseconds; \texttt{vehicle} counts the fleet active that day, and \texttt{driver}
-slightly fewer, since a driver can work more than one bus. \texttt{heading} and \texttt{speed}
+genuinely high-cardinality, and it is the payload the fleet exists to report. The datetime
+column lands one distinct value per second of the day, which is what confirms it holds epoch
+seconds rather than milliseconds; vehicle counts the fleet active that day, and driver
+slightly fewer, since a driver can work more than one bus. The heading and speed columns
 are quantised to whole degrees and whole km/h. The five booleans change only at driver actions,
 and four further columns are constant across all $9.22$ million rows of the day, carried but
 unused. A columnar store therefore spends almost all of its bytes on two columns and the keys,
@@ -93,16 +92,16 @@ which is why value repetition dominates the footprint comparison of \Cref{sec:pl
 \toprule
 \textbf{Column} & \textbf{Distinct values} \\
 \midrule
-\texttt{y} (latitude)   & 1{,}235{,}727 \\
-\texttt{x} (longitude)  & 809{,}374     \\
-\texttt{datetime}       & 86{,}446      \\
-\texttt{vehicle}        & 2{,}373       \\
-\texttt{driver}         & 1{,}862       \\
-\texttt{heading}        & 363           \\
-\texttt{speed}          & 119           \\
-\texttt{ignition}, \texttt{aircon}, \texttt{door\_up}, \texttt{door\_down}, \texttt{working}
+y (latitude)   & 1{,}235{,}727 \\
+x (longitude)  & 809{,}374     \\
+datetime       & 86{,}446      \\
+vehicle        & 2{,}373       \\
+driver         & 1{,}862       \\
+heading        & 363           \\
+speed          & 119           \\
+ignition, aircon, door\_up, door\_down, working
   & 2 each \\
-\texttt{z}, \texttt{sos}, \texttt{analog1}, \texttt{analog2} & 1 each \\
+z, sos, analog1, analog2 & 1 each \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -115,14 +114,14 @@ access patterns cover the day-to-day work of a bus operator, and they are the th
 the storage comparison runs against both stores (\Cref{sec:plat-query}). The first is
 one vehicle, recent history: a dispatcher handling a complaint, a breakdown, or a
 schedule deviation pulls a single bus's track over the last hour, filtering on an equality on
-\texttt{vehicle} plus a short time range, which is exactly the leading edge of the sort order,
+vehicle plus a short time range, which is exactly the leading edge of the sort order,
 so this is the query the serving store should answer from an index rather than a scan. The
 second, the whole fleet over one time window, is the opposite shape: the control-room
 view wants every vehicle over the last hour ordered by time, touching one or two day partitions
 but all keys inside them, so it measures how well the store prunes on the partition column and
 how cheaply it streams an ordered range. The third asks about per-vehicle behaviour over
 the full history: driver scoring and safety reporting want to know, over each vehicle's ordered
-track, how often the speed jumps between consecutive samples, which in SQL is a \texttt{LAG}
+track, how often the speed jumps between consecutive samples, which in SQL is a LAG
 window partitioned by vehicle, a full partition and sort rather than a hash aggregate, and it is
 the only one of the three whose cost grows with the table.
 
@@ -134,8 +133,8 @@ Two further operational facts shape the benchmark. Freshness matters at the scal
 control-room refresh rather than a report deadline, since a dispatcher acting on a position tens
 of seconds stale is acting on a bus that has moved a block. And schema change is recurring rather
 than a one-off migration: the fleet's telematics units are not homogeneous, the payload arrives
-as two message types (\texttt{WayPoint} and \texttt{BusWayPoint}), and the
-\texttt{analog1}/\texttt{analog2} channels exist precisely so that a retrofitted sensor can be
+as two message types (WayPoint and BusWayPoint), and the
+analog1/analog2 channels exist precisely so that a retrofitted sensor can be
 carried without a new message. Adding a column to a live telemetry table is therefore something
 an operator does while ingest continues, which is why the comparison measures it online
 (\Cref{sec:plat-schema}).
@@ -257,6 +256,10 @@ higher query latency and the operational surface of managing an object store, ta
 and compaction explicitly, rather than receiving them inside one system.
 \end{definition}
 
+The choice between them trades serving latency and operational simplicity, which favour the
+warehouse, against open multi-engine access over cheap storage, which favours the lakehouse;
+\Cref{ch:serving} and \Cref{ch:platform} measure which way it falls here.
+
 \subsection{Table and Commit Mechanics}
 
 \begin{definition}[Snapshot]
@@ -296,7 +299,7 @@ query suite of \Cref{sec:plat-query} resolves its time cutoff to a constant befo
 The order in which rows are physically laid out inside a partition. It
 governs both how quickly a lookup on the leading columns can be served and how well the data
 compresses, since sorting brings equal values into contiguous runs that a columnar encoder can
-collapse. Both stores here are given the same sort order, \texttt{(vehicle, event\_t)}, so
+collapse. Both stores here are given the same sort order, (vehicle, event\_t), so
 neither wins by physical design; \Cref{sec:plat-footprint} measures what that order is worth
 on this workload, where idle vehicles repeat the previous position often enough for those runs
 to dominate the encoding.
@@ -343,7 +346,7 @@ offered.
 \label{def:freshness}
 The visibility age of the newest committed row: the interval between the
 moment a record is sent and the moment a reader can see it in the serving store. It is
-measured end to end from the producer's own \texttt{emit\_t} send stamp, so it captures the
+measured end to end from the producer's own emit\_t send stamp, so it captures the
 whole path and not one stage of it, and it is reported as a distribution (median and upper
 percentiles) rather than a single number.
 \end{definition}
@@ -354,44 +357,3 @@ On-disk bytes per stored row, compared only at an explicitly fixed
 compression codec on both stores, so that the number measures the storage engines rather than
 two different compressors (\Cref{sec:plat-footprint}).
 \end{definition}
-
-\begin{definition}[Scale factor]
-\label{def:scale-factor}
-The size parameter of a standard benchmark dataset, written SF. For TPC-DS,
-SF is roughly the raw dataset size in gigabytes, so SF=100 generates about 959 million rows
-across 24 tables (\Cref{ch:serving}).
-\end{definition}
-
-\section{Stream Processing Fundamentals}
-\label{sec:stream-fundamentals}
-
-The distinction between event time (\Cref{def:event-time}) and processing time
-(\Cref{def:processing-time}) is what makes freshness measurable in this thesis. The producer
-stamps each record with its own send time, so the interval between that stamp and the moment
-the row becomes queryable in the serving store is an end-to-end processing-time measurement
-that is independent of how old the underlying GPS reading was. That interval is the freshness
-metric of \Cref{ch:platform}.
-
-The pipeline benchmarked here is a stateless pass-through: each input event
-produces exactly one committed row, with no windowing, no watermarks, and no
-engine-side aggregation. This is deliberate, since holding the streaming engine
-stateless is what isolates the storage layer as the only difference between the
-two architectures under test.
-
-\section{Serving Stores: Warehouses and Lakehouses}
-\label{sec:storage-background}
-
-Whatever a streaming engine produces, whether raw pass-through rows or a computed aggregate,
-the result must be landed in a store that downstream analytics query. The two dominant
-patterns are the ones defined above: the two-tier architecture (\Cref{def:two-tier}), whose
-warehouse (\Cref{def:warehouse}) owns the storage layers internally, and the lakehouse
-(\Cref{def:lakehouse}), which composes them from an object store, a file format, a table
-format, and a catalog.
-
-The two designs trade serving latency and operational simplicity, which favour the
-warehouse, against open multi-engine access over cheap, evolving storage, which favours the
-lakehouse. \Cref{ch:lakehouse} describes the concrete lakehouse stack used in this thesis,
-the object store, file format, table format, and catalog\tradeoffsonly{, and
-\Cref{tab:arch-tradeoffs} summarises the qualitative differences that the benchmark chapters
-make concrete}.
-
