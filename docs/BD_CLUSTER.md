@@ -68,6 +68,7 @@ should prefer IPs.
 | MariaDB | bd-2 | `mariadb` | 3306 | 10.6.23, db `gravitino_iceberg` |
 | PostgreSQL | bd-6 | `postgresql@16-main` | 5432 | 16.14 (PGDG), db `metabaseappdb` |
 | Metabase | bd-6 | `stackie-metabase` | 4000 | v0.62.1 on Java 21, `/home/hpcc/stackie/metabase` |
+| Live-demo dashboard | bd-6 | none (script) | 8501 | Streamlit + pydeck, `cluster/live_demo.sh streamlit` |
 
 Everything ours lives under **`/home/hpcc/stackie/`**, never `/opt`, and runs as
 `hpcc`. Unit names are **`stackie-`-prefixed** wherever the platform has a unit of
@@ -91,6 +92,7 @@ system default.
 | MariaDB | - | yes | - | - | - | - |
 | PostgreSQL | - | - | - | - | - | yes |
 | Metabase | - | - | - | - | - | yes |
+| Live demo | - | pipeline | - | - | - | dashboard |
 
 ### Live state at survey time
 
@@ -176,7 +178,7 @@ bd-6 and run continuously, independent of the profiles. Manage them directly, or
 | Database | Contents |
 |----------|----------|
 | `stackie` | `gps_raw` — 1,002,322,490 rows, 11.46 GB, Jan–Jun 2025 UFMS telemetry |
-| `ufms` | 12 thesis result tables; `platform_results` holds 164 benchmark rows |
+| `ufms` | thesis result tables; `platform_results` holds 164 benchmark rows, `live_cells`/`live_metrics` are the live demo's sinks (added 2026-08-04, 3-day dynamic partitions) |
 | `bus_ops` | 27 tables + 7 views, 0.03 GB — backs every saved Metabase question |
 
 Object store: platform RustFS at `10.1.11.6:9000`, bucket **`stackie-thesis`**,
@@ -187,6 +189,25 @@ belong to other tenants.
 There is **no route from bd back to stackie**, even by public IP. Cross-cluster
 transfers relay through the workstation, which reaches both;
 `cluster/migrate_doris_db.py` is that path for a Doris database.
+
+## Live top-K demo
+
+The real-time busiest-H3-cell demo (Kafka → Spark → Doris → Streamlit) is split
+across two nodes and is **not** managed by `bringup.sh`:
+
+```bash
+# pipeline, on bd-2 (it holds the data/ symlink to /home/hpcc/stackie/data)
+su hpcc -c 'cd /home/hpcc/stackie/DATN && RATE=3000 TRIGGER=5 bash cluster/live_demo.sh start'
+su hpcc -c 'cd /home/hpcc/stackie/DATN && bash cluster/live_demo.sh status'
+
+# dashboard, on bd-6
+su hpcc -c 'cd /home/hpcc/stackie/DATN && bash cluster/live_demo.sh streamlit'   # :8501
+```
+
+Run both as `hpcc`, not root — root-owned files under `/home/hpcc/stackie/DATN`
+are how the checkpoint-permission failure starts. The Spark job is capped at 8
+executor cores because the platform's own Spark workers share these nodes.
+`CLAUDE.md` carries the tuning knobs and the failure modes.
 
 ## Credentials
 

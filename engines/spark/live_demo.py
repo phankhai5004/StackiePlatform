@@ -52,7 +52,7 @@ def build_spark(app_name: str):
     )
 
 
-def run(topic: str, trigger_s: int) -> None:
+def run(topic: str, trigger_s: int, checkpoint_dir: str) -> None:
     spark = build_spark("live_demo_kafka_doris")
     spark.sparkContext.setLogLevel("WARN")
     # `stackie` is editable-installed in the shared venv on every worker (uv sync).
@@ -130,7 +130,11 @@ def run(topic: str, trigger_s: int) -> None:
             "cnt": int(r["cnt"]), "n_vehicles": int(r["n_vehicles"]),
             "avg_speed": round(float(r["avg_speed"] or 0), 2),
         } for r in agg]
-        cdf = spark.createDataFrame(cell_rows, live_cells_schema).withColumn("ts", F.to_timestamp("ts"))
+        # coalesce(1): a batch is a few hundred cells, but createDataFrame spreads it
+        # over defaultParallelism (24 on bd) and the connector then opens one Stream
+        # Load per partition at ~1 s each -> 20 s+ per batch against a 5 s trigger.
+        cdf = (spark.createDataFrame(cell_rows, live_cells_schema)
+               .withColumn("ts", F.to_timestamp("ts")).coalesce(1))
         write_doris_df(cdf, "live_cells")
 
         total = sum(r["cnt"] for r in cell_rows)
@@ -145,7 +149,7 @@ def run(topic: str, trigger_s: int) -> None:
             "avg_speed": avg_speed, "ingest_lag_ms": lag_ms,
             "top_cell": top["cell_id"], "top_lat": round(float(top["lat"]), 6),
             "top_lon": round(float(top["lon"]), 6), "top_cnt": int(top["cnt"]),
-        }], live_metrics_schema).withColumn("ts", F.to_timestamp("ts"))
+        }], live_metrics_schema).withColumn("ts", F.to_timestamp("ts")).coalesce(1)
         write_doris_df(mdf, "live_metrics")
         print(f"[live] epoch={epoch_id} ts={ts} events={total} cells={len(cell_rows)} "
               f"vehicles={veh} lag_ms={lag_ms} top={top['cell_id']}({top['cnt']})")
@@ -154,7 +158,7 @@ def run(topic: str, trigger_s: int) -> None:
         parsed.writeStream
         .foreachBatch(process_batch)
         .trigger(processingTime=f"{trigger_s} seconds")
-        .option("checkpointLocation", "/tmp/checkpoints/live_demo")
+        .option("checkpointLocation", checkpoint_dir)
         .start()
     )
     print(f"[live] streaming, trigger={trigger_s}s  (Ctrl-C to stop)")
@@ -165,8 +169,11 @@ def main():
     ap = argparse.ArgumentParser(description="Live Kafka->Spark->Doris demo")
     ap.add_argument("--topic", default=KAFKA_TOPIC)
     ap.add_argument("--trigger-s", type=int, default=5)
+    # /tmp/checkpoints is shared: on bd it is owned by root from the platform
+    # benchmark runs, so a demo started as hpcc cannot mkdir under it.
+    ap.add_argument("--checkpoint-dir", default="/tmp/checkpoints/live_demo")
     args = ap.parse_args()
-    run(args.topic, args.trigger_s)
+    run(args.topic, args.trigger_s, args.checkpoint_dir)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,11 @@
 \usepackage[section]{placeins} % keep floats inside the section they are declared in
 \usepackage{amsmath}
 \usepackage{amssymb}
+\usepackage{amsthm}
+\theoremstyle{definition}   % upright body, not the italic theorem style
+% [section] to match the thesis's section-scoped numbering (see \counterwithin below),
+% so definitions read 3.1.1, 3.1.2, ... alongside tables 2.1.1 and figures 2.2.1.
+\newtheorem{definition}{Definition}[section]
 \usepackage[nameinlink]{cleveref}
 \usepackage{booktabs}
 \usepackage{multirow}
@@ -15,7 +20,7 @@
 
 % --- bd replication study toggle -------------------------------------------
 % Wraps the bd (second, shared cluster) material: 11 figures and the final
-% section of Chapter 7, plus 2 items in Threats to Validity.
+% section of Chapter 6.
 % Flip to \includecomment{bdcluster} to restore it. Nothing is deleted.
 \usepackage{comment}
 \excludecomment{bdcluster}
@@ -27,7 +32,6 @@
 % Structured Streaming write path, and the whole Sink Design section. The
 % technology descriptions themselves and the cluster table are unaffected.
 % Nothing is deleted.
-% Also covers the Kafka topic-creation listing in Appendix A.
 %   \begin{deployment} ... \end{deployment}      block shown only when ON
 %   \deploymentonly{...}                         inline, inside a sentence/title
 \newif\ifdeployment
@@ -58,10 +62,27 @@
 \fi
 % ---------------------------------------------------------------------------
 
-% --- resilience axis (Axis 4a) toggle --------------------------------------
-% Covers Ch. 7 the Resilience section and its figure, Ch. 9 the fault-axis
-% Threats items, Ch. 4 the fault-injection positioning and Table 4.1 columns,
-% and the resilience entries in every axis list. Nothing is deleted.
+% --- method/protocol section toggle ----------------------------------------
+% Covers the Ch. 6 Method and Protocol section: the protocol prose, the
+% physical-layout parity paragraph, and the protocol figure, plus the six
+% cross-references into it. Nothing is deleted.
+%   \begin{protocol} ... \end{protocol}   block shown only when ON
+%   \protocolonly{...}                    inline, inside a sentence
+\newif\ifprotocol
+\protocolfalse    % <-- flip to \protocoltrue to restore the section
+\ifprotocol
+  \includecomment{protocol}
+  \newcommand{\protocolonly}[1]{#1}
+\else
+  \excludecomment{protocol}
+  \newcommand{\protocolonly}[1]{}
+\fi
+% ---------------------------------------------------------------------------
+
+% --- resilience toggle --------------------------------------------------
+% Covers Ch. 6 the Resilience section and its figure, Ch. 3 the fault-injection
+% positioning and Table 3.1.1 columns, and the resilience entries in every axis
+% list. Nothing is deleted.
 %   \begin{resilience}  ...  \end{resilience}      block shown only when ON
 %   \begin{noresilience}...\end{noresilience}      replacement shown when OFF
 %   \resilonly{...} / \noresilonly{...}            inline, inside a sentence
@@ -89,8 +110,7 @@
 
 % Configurations
 \reporttype{Specialized Project}
-\title{Benchmarking Streaming Data Platforms: a Two-Tier OLAP-Warehouse Architecture
-versus a Lakehouse on the Ho Chi Minh City Bus GPS Stream}
+\title{Study stream data reception and analysis solutions applicable to Bus GPS}
 \defcouncil{Council H}
 \supervisor{
   Assoc.~Prof. Thoại Nam
@@ -99,7 +119,8 @@ versus a Lakehouse on the Ho Chi Minh City Bus GPS Stream}
 }
 \reviewer{Assoc.~Prof.~Dr.~H}
 \stuname{
-  Phan Quốc Khải (2252339)
+  Phan Quốc Khải (2252339) \\
+  Phan Hồng Quân (2252685)
 }
 
 \begin{document}
@@ -126,25 +147,30 @@ versus a Lakehouse on the Ho Chi Minh City Bus GPS Stream}
 % Platform-storage-focused thesis (refocused 2026-07-19). Engine benchmark (eval.tex)
 % and sketch-algorithm implementation (explanation_main.tex) are excluded from this
 % build (kept on disk); eval.tex's cluster table moved into architecture.tex and its
-% threats-to-validity into discussion.tex.
-\include{chapters/main/overview.tex}        % 1  Introduction
-\include{chapters/main/domain.tex}          % 2  Bus GPS Domain Analysis
-\include{chapters/main/methodology.tex}     % 3  Background
-\include{chapters/main/sys-design.tex}      % 4  Related Work
-\include{chapters/main/architecture.tex}    % 5  System Design + Storage Architectures
-\include{chapters/main/platform_intro.tex}  % 6  Two-tier vs lakehouse under ingest
-\include{chapters/main/serving-storage.tex} % 7  Serving-Layer Storage (TPC-DS)
-\include{chapters/main/discussion.tex}      % 8  Discussion, Threats to Validity, Conclusion
+% threats-to-validity into discussion.tex. domain.tex is likewise excluded (kept on disk):
+% its content was merged, condensed, into methodology.tex (Preliminaries) on 2026-08-09.
+% Ch. 4 was split on 2026-08-16 so that the benchmark chapters precede the storage
+% technology material: architecture.tex keeps the system design (overview + cluster),
+% and its two store-internals sections (Doris, Iceberg commit) plus the toggled-off
+% architectural-trade-offs section moved into storage-internals.tex, now Ch. 7.
+\include{chapters/main/overview.tex}          % 1  Introduction
+\include{chapters/main/methodology.tex}       % 2  Preliminaries (domain analysis + background)
+\include{chapters/main/sys-design.tex}        % 3  Related Work
+\include{chapters/main/architecture.tex}      % 4  System Design
+\include{chapters/main/serving-storage.tex}   % 5  Serving-Layer Storage (TPC-DS)
+\include{chapters/main/platform_intro.tex}    % 6  Two-tier vs lakehouse under ingest
+\include{chapters/main/storage-internals.tex} % 7  Storage Engine Internals
+\include{chapters/main/discussion.tex}        % 8  Limitations, Conclusion
 
 \bibliographystyle{plain}
 \bibliography{refs/thesis}
 % \nocite{*}  % disabled: only works actually cited in the thesis appear in References
 
-\appendix%
-% test-suite.tex (Reproducibility Guide) is excluded from this build (kept on disk):
-% it consisted only of repository script invocations, and those named the superseded
-% engine-benchmark and fault/network axes rather than the platform benchmark reported here.
-\include{chapters/back/design-docs.tex}
+% Appendices removed from this build (both files kept on disk):
+%   test-suite.tex  (Reproducibility Guide) consisted only of repository script
+%     invocations, and those named the superseded engine-benchmark and fault/network axes.
+%   design-docs.tex (TPC-DS fact-table DDL + catalog/web ERDs) was reference material the
+%     main text now states inline.
 
 \backmatter%
 

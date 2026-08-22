@@ -98,9 +98,9 @@ uv run python engines/producer/producer.py --csv-dir data/medium --rate-rps 3000
 spark-submit --master spark://stackie1:7077 engines/spark/topk.py \
     --algo ss --epsilon 0.005 --k 10 --run-id demo
 
-# Real-time demo (Kafka → Spark → Doris → Streamlit/Grafana)
-./cluster/live_demo.sh start
-./cluster/live_demo.sh streamlit        # http://stackie1:8501
+# Real-time demo (Kafka → Spark → Doris → Streamlit)
+./cluster/live_demo.sh start            # on bd-2
+./cluster/live_demo.sh streamlit        # on bd-6 -> http://10.1.11.10:8501
 
 # Build the thesis PDF
 cd thesis_report && pdflatex thesis && bibtex thesis && pdflatex thesis && pdflatex thesis

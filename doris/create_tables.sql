@@ -255,3 +255,63 @@ CREATE TABLE IF NOT EXISTS ufms.tpcds_results (
 ) UNIQUE KEY (run_id, engine, sf, query_id, rep)
   DISTRIBUTED BY HASH(run_id) BUCKETS 4
   PROPERTIES ("replication_num" = "2");
+
+-- ── Live demo sink tables (engines/spark/live_demo.py -> dashboard/live_app.py) ──
+-- Processing-time job: every micro-batch is one live window, so `ts` is wall-clock
+-- at the driver, not an event-time window end. Columns must stay in lockstep with
+-- the StructTypes in engines/spark/live_demo.py: the spark-doris-connector V2 write
+-- requires the DataFrame to carry every column of the table, so no extra columns
+-- here (not even a sink_t DEFAULT CURRENT_TIMESTAMP).
+--
+-- The demo producer loops forever, so both tables are dynamically partitioned by
+-- day and keep 3 days. Disk exhaustion is the recurring failure mode on this
+-- cluster; an unbounded live table is exactly how it starts.
+
+CREATE TABLE IF NOT EXISTS ufms.live_cells (
+    ts          DATETIME     NOT NULL,   -- driver wall-clock at batch emit
+    cell_id     VARCHAR(24)  NOT NULL,   -- h3 cell string at resolution 8
+    lat         DOUBLE,                  -- centroid of the batch's points in the cell
+    lon         DOUBLE,
+    cnt         BIGINT,                  -- events in this cell this batch
+    n_vehicles  INT,
+    avg_speed   DOUBLE
+) UNIQUE KEY (ts, cell_id)
+  PARTITION BY RANGE (ts) ()
+  DISTRIBUTED BY HASH(cell_id) BUCKETS 8
+  PROPERTIES (
+      "replication_num" = "2",
+      "dynamic_partition.enable" = "true",
+      "dynamic_partition.time_unit" = "DAY",
+      "dynamic_partition.start" = "-3",
+      "dynamic_partition.end" = "2",
+      "dynamic_partition.prefix" = "p",
+      "dynamic_partition.buckets" = "8",
+      "dynamic_partition.replication_num" = "2"
+  );
+
+-- One summary row per micro-batch (throughput, active vehicles, ingest lag, top cell).
+-- ingest_lag_ms stays nullable: live_demo.py writes NULL when the batch carried no
+-- producer emit_t to measure against.
+CREATE TABLE IF NOT EXISTS ufms.live_metrics (
+    ts               DATETIME    NOT NULL,
+    events           BIGINT,
+    active_vehicles  INT,
+    avg_speed        DOUBLE,
+    ingest_lag_ms    DOUBLE,             -- now - max(producer emit_t), nullable
+    top_cell         VARCHAR(24),
+    top_lat          DOUBLE,
+    top_lon          DOUBLE,
+    top_cnt          BIGINT
+) UNIQUE KEY (ts)
+  PARTITION BY RANGE (ts) ()
+  DISTRIBUTED BY HASH(ts) BUCKETS 2
+  PROPERTIES (
+      "replication_num" = "2",
+      "dynamic_partition.enable" = "true",
+      "dynamic_partition.time_unit" = "DAY",
+      "dynamic_partition.start" = "-3",
+      "dynamic_partition.end" = "2",
+      "dynamic_partition.prefix" = "p",
+      "dynamic_partition.buckets" = "2",
+      "dynamic_partition.replication_num" = "2"
+  );

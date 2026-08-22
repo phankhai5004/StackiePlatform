@@ -760,7 +760,7 @@ def fig_longevity():
         ax3.plot(t, age, "-", color=c, label=lab)
     ax1.set_ylabel("Count"); ax1.set_title("Fragment accumulation")
     ax2.set_ylabel("On-disk bytes/row")
-    ax2.set_title("Storage density over time (zstd, this run)")
+    ax2.set_title("Storage density over time (operational default)")
     ax3.set_ylabel("Visibility age of newest data (s)")
     ax3.set_title("Freshness drift")
     for ax in (ax1, ax2, ax3):
@@ -772,7 +772,7 @@ def fig_longevity():
         try:
             fb = pd.read_csv(Path(d[-1]) / "fp_before.csv").iloc[0]
             fa = pd.read_csv(Path(d[-1]) / "fp_after.csv").iloc[0]
-            ax2.set_title(f"Storage density over time (zstd, this run)\n"
+            ax2.set_title(f"Storage density over time (operational default)\n"
                           f"(Iceberg maintenance: "
                           f"{fb['bytes_per_row']:.1f} -> {fa['bytes_per_row']:.1f} B/row)",
                           fontsize=9)

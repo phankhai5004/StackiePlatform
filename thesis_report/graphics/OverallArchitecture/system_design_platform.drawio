@@ -14,7 +14,7 @@
         <mxCell id="s1" value="1 . SOURCE" style="swimlane;html=1;startSize=28;fillColor=#f7fbff;strokeColor=#6c8ebf;fontSize=14;fontStyle=1;fontColor=#3a5b86;align=center;verticalAlign=middle;container=1;pointerEvents=0;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="20" y="48" width="228" height="396" as="geometry" />
         </mxCell>
-        <mxCell id="s1a" value="&lt;b&gt;Apache Doris&lt;/b&gt;&#xa;stackie.gps_raw&#xa;1.002 B rows" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;verticalAlign=middle;" vertex="1" parent="s1">
+        <mxCell id="s1a" value="&lt;b&gt;Apache Doris&lt;/b&gt;&#xa;source telemetry table&#xa;1.002 B rows" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;verticalAlign=middle;" vertex="1" parent="s1">
           <mxGeometry x="14" y="40" width="200" height="86" as="geometry" />
         </mxCell>
         <mxCell id="s1b" value="&lt;b&gt;band slicing&lt;/b&gt;&#xa;dense ~10 s cadence&#xa;sparse ~30 s cadence&#xa;whole vehicles" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="s1">
@@ -31,10 +31,10 @@
         <mxCell id="s2a" value="&lt;b&gt;producer&lt;/b&gt;&#xa;rate-controlled&#xa;stamps emit_t" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="s2">
           <mxGeometry x="14" y="40" width="182" height="86" as="geometry" />
         </mxCell>
-        <mxCell id="s2b" value="&lt;b&gt;Apache Kafka&lt;/b&gt;&#xa;ufms.telemetry" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="s2">
+        <mxCell id="s2b" value="&lt;b&gt;Apache Kafka&lt;/b&gt;&#xa;one topic" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="s2">
           <mxGeometry x="14" y="164" width="182" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="s2c" value="12 partitions&#xa;RF 3,  zstd&#xa;key = vehicle" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontSize=13;dashed=1;" vertex="1" parent="s2">
+        <mxCell id="s2c" value="12 partitions&#xa;RF 3&#xa;key = vehicle" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d6b656;fontSize=13;dashed=1;" vertex="1" parent="s2">
           <mxGeometry x="14" y="272" width="182" height="94" as="geometry" />
         </mxCell>
 

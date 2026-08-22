@@ -1,250 +1,44 @@
-\chapter{Discussion and Conclusion}
+\chapter{Conclusion}
 \label{ch:conclusion}
 
-\section{Summary of Findings}
-
-This thesis benchmarks two serving architectures for a streaming data platform, a two-tier
-OLAP warehouse (Doris) and an open-table-format lakehouse (Iceberg on RustFS), head to head
-on real HCMC bus GPS telemetry, with the streaming engine held fixed so the two legs differ
-only in the storage layer. The key findings are as follows.
-
-\begin{itemize}
-  \item \textbf{The two-tier warehouse wins the storage head-to-head on the raw master
-        data.} The streaming-ingest head-to-head (\Cref{ch:platform}) shows the two
-        architectures tie on ingest rate (both saturate at $\sim$25--29\,K committed
-        rows/s at the 100\,K input ceiling). On the raw master data the warehouse wins
-        every other axis, robustly across a $\sim$9$\times$ size step and both reporting
-        cadences: fresher at the median (p50 3.4--4.8\,s versus 8.2--11.2\,s at the 20\,K
-        sustained rate, widening sharply under saturation), queries 7--41$\times$ faster,
-        online schema change one to two orders of magnitude quicker (15--32\,ms versus
-        0.35--1.9\,s), and 1.6--1.8$\times$ denser at a fixed lz4 codec (9.4--11.3 versus
-        16.7--20.5\,B/row), with the data's composition, not its size, setting the
-        density margin.
-
-  \item \textbf{Each result traces to a store mechanism.} The wins are not incidental: they
-        follow from synchronous Stream Load commit versus the Iceberg snapshot commit chain
-        (freshness), resident MPP serving daemons versus per-query Spark planning over
-        object storage (query latency and schema change), key-sorted run-collapsing storage
-        versus Parquet over fragmented streaming-committed files (footprint), and built-in
-        continuous compaction versus scheduled maintenance (longevity); the ingest tie\resilonly{ and
-        the exactly-once fault behaviour are}\noresilonly{ is} the shared Spark stage\resilonly{ and the shared
-        idempotent-commit-plus-checkpoint-replay pattern}.
-
-  \item \textbf{The serving-layer study agrees at analytical scale.}
-        On the TPC-DS (SF=100) serving comparison (\Cref{ch:serving}) the two-tier
-        warehouse is $\sim$39$\times$ faster than the Iceberg-on-object-storage lakehouse
-        and $\sim$16$\times$ faster than a columnar MPP alternative, at a comparable on-disk
-        footprint, driven by the same fixed per-query Spark planning and object-store
-        overhead that flattens the lakehouse's streaming query latency.
-
-  \item \textbf{The lakehouse cost is operational, not degradation.} Over sustained ingest
-        the lakehouse accrues file and snapshot debt linearly with no freshness or metadata
-        degradation within a 90-minute horizon, but its standard maintenance pass on that
-        debt aborted on object-store read timeouts, so the cost lands on scheduled (and here
-        unfinished) maintenance rather than measured degradation.
-\end{itemize}
-
-\section{Recommendation}
-\label{sec:recommendation}
-
-On the measured workload the \textbf{two-tier warehouse} is the better serving architecture
-when low query latency and operational simplicity dominate: it ingests through a tuned
-Stream Load path and serves one to two orders of magnitude faster than the lakehouse query
-path, from a single system. The streaming head-to-head (\Cref{sec:plat-verdict}) sharpens
-this: the two stores ingest the stream at the same rate, but the warehouse is fresher at
-the median and serves the raw master data 7--41$\times$ faster at both measured table
-sizes, the margin narrowing with scale only because its one windowed query grows while the
-lakehouse's fixed per-query overhead does not. Storage density, often assumed to favour
-Parquet-on-object-storage, in fact favours the warehouse on the raw master data at a fixed
-lz4 codec: its key-sorted storage is 1.6--1.8$\times$ denser across the
-size$\,\times\,$cadence grid, with the data's composition setting the margin. The
-\textbf{lakehouse} is preferable when
-storage openness, cheap object storage, multi-engine access, and schema/partition evolution
-matter more than serving latency, since the data lives in Parquet files that Spark, Trino,
-or the warehouse itself can read in place. The two architectures remain complements: a
-common pattern is to land the stream in the warehouse for hot, low-latency serving while
-also writing to the lakehouse for open, cheap, long-term analytics, a hybrid whose
-per-store ingest cost is now quantified in \Cref{ch:platform}.
-
 \section{Limitations and Future Work}
-
-\subsection{Streaming-Ingest Benchmark: Executed Scope and Remaining Extensions}
+\label{sec:limitations}
 \label{sec:future-lakehouse-bench}
 
-The head-to-head \emph{streaming-ingest} comparison between the two-tier warehouse and the
-lakehouse, proposed in earlier drafts of this roadmap, has been executed and is reported in
-\Cref{ch:platform}: symmetric PySpark jobs write the same Kafka stream
-through native connectors into Doris and Iceberg-on-RustFS (Gravitino REST catalog), across
-ingest throughput and freshness, query latency cold and under write, storage footprint at a
-fixed codec,\resilonly{ fault recovery,} schema evolution, and 90-minute longevity, on the raw event
-pass-through shape across a size$\,\times\,$cadence 2$\times$2 grid. The extensions that
-remain are these.
+The results measure two particular systems on one workload and two sets of hardware. Six
+limits bound them, each with the extension that would lift it.
 
-\begin{itemize}
-  \item \textbf{Delta Lake and Apache Hudi legs.} Both formats were brought up and
-        dropped: committing them reliably against the RustFS S3 endpoint proved fragile
-        (Hudi initialises its timeline but writes no data files), and a one-format
-        lakehouse leg keeps the comparison clean. A three-format comparison, or a re-test
-        against an S3 implementation the formats support better, remains open.
-  \item \textbf{Multi-day maintenance horizons.} The 90-minute longevity study
-        (\Cref{ch:platform}) measured the lakehouse's linear file/snapshot accumulation
-        with no freshness drift at that timescale, but its standard maintenance pass
-        aborted on repeated object-store read timeouts, leaving the repayment cost
-        unbounded rather than measured; horizons of days, where expired-snapshot garbage
-        collection, partition growth, and repeated maintenance cycles interact, remain
-        open.
-  \item \textbf{Saturation-point location.} The raw-shape sustainable rate lies between the
-        20\,K\,events/s grid point (sustained) and 100\,K (saturated at
-        $\sim$25--29\,K\,rows/s committed); a finer rate sweep would pin the knee.
-  \item \textbf{Aggregated serving shape.} The reported campaign standardised on the raw
-        pass-through shape under the layout-parity DDLs; the earlier aggregated (windowed
-        per-cell) campaign predates that parity re-run and is archived rather than
-        reported. Re-running the aggregated shape under parity remains open.
-\end{itemize}
+Three of them bound the scope of the comparison. Iceberg stands alone for the lakehouse:
+Delta Lake and Apache Hudi were brought up and neither committed reliably against the RustFS
+S3 endpoint (Hudi initialises its timeline but writes no data files), so reporting them would
+have measured the endpoint rather than the format. The mechanisms the results rest on, no
+visibility before a snapshot commits and linear small-file growth from frequent commits, are
+shared by all three designs, so the direction should transfer; the constants should not, since
+Delta's JSON log and Hudi's merge-on-read timeline price a commit differently, and a
+three-format re-test on a better-supported S3 implementation would settle it. Spark is likewise
+the only streaming engine, and the ingest tie comes from that shared stage saturating before
+either sink, which is a Spark result: another engine could move the bottleneck onto the sinks,
+where the stores would separate. Only the raw pass-through shape is reported, because the
+aggregated shape predates the layout-parity DDLs and is archived rather than reported.
 
-\subsection{Larger Scale}
+Two more bound the resolution of the measurement. The saturation knee is not located: the rate
+grid has only two points, 20\,K sustained and a 100\,K ceiling at which both stores commit
+$\sim$25--29\,K rows/s, and a finer sweep would pin the sustainable rate between them.
+Maintenance is bounded at 90 minutes, over which debt accrues linearly with no freshness drift,
+but the maintenance pass aborted on object-store read timeouts, so the repayment cost is
+identified and not measured. That is the weakest quantitative claim in \Cref{ch:platform}, and
+horizons of days remain open.
 
-The 3-node cluster constrains throughput analysis. A cloud deployment on 8--16 nodes would
-enable throughput curves beyond the 1 Gbps LAN ceiling and comparison against published
-results at production scale. A complementary direction is to report \emph{scalability}
-directly, the resource demand needed to sustain an increasing load, which is a
-hardware-relative metric and more portable than absolute throughput on a fixed
-cluster~\cite{HenningHasselbring2024Scalability}.
+The last is a matter of control. The serving study of \Cref{ch:serving} ran on one host with
+single-node engines and only three executions per query, a thinner protocol than the streaming
+grid's. Its query-time and memory ranking survives both, those margins being orders of
+magnitude, but its footprint is a single measurement at one scale rather than a swept one; the
+comparison that varies scale is the fixed-lz4 grid of \Cref{ch:platform}.
 
-\section{Threats to Validity}
-\label{sec:ttv}
-
-\subsection{Internal Validity}
-
-\begin{itemize}
-  \item \textbf{Cluster isolation}: the cluster is private to the author; no other
-        workloads run during benchmark windows, so resource contention is fully
-        controlled, and only the services of the architecture under test are up during a
-        measurement.
-  \item \textbf{LAN-only NTP}: the cluster cannot reach external NTP servers (a firewall
-        blocks UDP 123 returns); \texttt{chrony} is configured with \texttt{stackie1} as a
-        local-stratum-8 source and \texttt{stackie2/3} as clients. Measured inter-node
-        offsets are $\sim$10--100\,$\mu$s, well under the millisecond granularity of the
-        freshness metric, so internal coherence is sufficient even though absolute UTC may
-        drift; emit-to-visible deltas are valid, but absolute wall-clock times in logs
-        should not be compared across sessions.
-\end{itemize}
-
-\subsection{External Validity}
-
-\begin{itemize}
-  \item \textbf{Cluster size}: 3 nodes with 8 vCPU and 15\,GiB RAM each (24 cores, 45\,GiB
-        total) is smaller than published benchmarks such as~\cite{KarimovEtAl2018} (16 AWS
-        \texttt{m4.4xlarge}). Conclusions apply within the 1\,Gbps LAN ceiling
-        ($\approx$125\,MB/s) and should not be extrapolated to petabyte-scale deployments.
-  \item \textbf{Absolute versus relative performance}: absolute throughput and latency are
-        bounded by the cluster by design and are reported as relative comparisons between
-        the two stores, not as portable constants. A hardware-relative scalability
-        characterisation (resource demand versus load, after Henning and
-        Hasselbring~\cite{HenningHasselbring2024Scalability}) is left to future work.
-  \item \textbf{OLAP benchmark hardware} (\Cref{sec:olap-bench}):
-        \label{sec:olap-bench-ttv}
-        the TPC-DS storage-engine comparison was run on a single 80-vCPU / 256-GiB host,
-        not the 3-node streaming cluster, because SF=100 decision-support queries do not fit
-        the 15\,GiB nodes. Its absolute latencies and footprints are therefore not
-        comparable to the streaming figures and are reported only to rank the engines
-        relative to each other under identical conditions. Each engine--codec configuration
-        was built from the same source Parquet; per-query repetition counts vary by engine,
-        so single-query outliers are reported as medians.
-\end{itemize}
-
-\subsection{Platform-Benchmark Validity}
-
-\begin{itemize}
-\begin{bdcluster}
-  \item \textbf{Replication cluster (bd) is shared and contended}: the full protocol was
-        re-run on a second cluster (\Cref{sec:plat-bd}) whose per-node spec matches the
-        primary one, but which is a multi-tenant HPCC platform (co-resident Kubernetes and
-        other tenants), runs the stack over five nodes rather than three, and reuses the
-        platform's shared RustFS as the lakehouse store. Contention there is measurable and
-        outside our control: sampling during a run showed 13--17\% CPU steal on three of the
-        five nodes (other virtual machines on the same hosts) and per-cell coefficients of
-        variation up to 45\%, against a few percent on the dedicated cluster. Absolute bd
-        numbers are therefore not comparable to the primary cluster's and are read only as a
-        same-workload replication of the \emph{orderings}, which do transfer for throughput,
-        freshness, query latency, footprint and schema change. Two axes differ and are
-        reported as bd-specific findings: read-under-write, and delivery correctness under
-        fault, where the two-tier sink lost rows in 9 of 12 repetitions because its connector
-        append is not two-phase committed (\Cref{sec:plat-bd}).
-  \item \textbf{Repetition screening on bd}: because a contended host can stall a run
-        outright, each bd repetition is screened before it enters an average, and one whose
-        committed rate collapses is discarded and re-run (three attempts maximum; 47 of 51
-        attempts retained, one cell finishing at $n{=}2$). This is disclosed because it is a
-        deviation from the primary cluster's protocol, where every repetition was retained.
-        The screen uses an absolute floor rather than a fraction of the offered rate, since at
-        the 100\,K ceiling no store is expected to reach the offered rate; it therefore removes
-        stalls, not merely slow repetitions. An earlier unscreened pass over the same grid,
-        in which stalled and healthy repetitions were averaged together, yielded per-cell
-        standard deviations larger than the means and reversed the apparent ordering of the
-        throughput and freshness axes, so the screening is load-bearing for the conclusions
-        drawn in \Cref{sec:plat-bd}.
-\end{bdcluster}
-  \item \textbf{Steady-state duration}: the per-cell measurements hold 300\,s of steady
-        state; the longevity study extends this to 90 minutes of continuous commits per
-        store and finds no freshness or metadata degradation within that horizon. The
-        standard maintenance pass on the accumulated lakehouse debt did not complete (it
-        aborted on repeated object-store read timeouts), so the repayment cost is unbounded
-        by this study rather than measured. Multi-day horizons, where expired-snapshot
-        garbage and partition growth also come into play, remain unmeasured.
-  \item \textbf{Rate grid}: the streaming axes use two input rates, 20\,K (sustained) and
-        100\,K (ceiling). The raw-shape saturation point lies between them (both stores
-        saturate at $\sim$25--29\,K committed rows/s across the grid) and was not located
-        more precisely; the reported ceiling is the committed rate at 100\,K input.
-  \item \textbf{Layout parity and provenance}: all raw-shape numbers come from the
-        layout-parity re-run (day partitioning and a \texttt{(vehicle, event\_t)} sort
-        order on both stores; the parity DDL and its two residual asymmetries are detailed
-        in \Cref{sec:protocol}). Earlier raw measurements, taken while Doris was key-sorted
-        but Iceberg was an unpartitioned unsorted heap and Doris freshness was quantized to
-        whole seconds, are retained in an archived snapshot but are not reported. The parity
-        re-run covers the Spark legs only.
-  \item \textbf{Storage co-tenancy}: RustFS (the lakehouse object store) and the Doris BEs
-        run on the same three nodes, so storage-layer isolation between the architectures is
-        imperfect even though only one architecture's services are up during a measurement.
-\begin{resilience}
-  \item \textbf{Fault-axis scope}: the resilience results are from the raw stateless sink
-        and cover two process faults, a Spark worker kill and a Kafka broker kill, both
-        hitting infrastructure the two stores share identically. A third fault, sustained
-        \texttt{netem} link degradation, was run but \emph{excluded} from the store-to-store
-        comparison as unfair: the injected delay lands on the two nodes hosting the Doris
-        BEs while Iceberg's object store sits on the untouched third node, so its
-        freshness-spike gap reflects storage placement, not architecture, and would likely
-        flip if the object store were co-located.
-\end{resilience}
-  \item \textbf{Scale, composition, and codec}: the dataset-sensitive axes are measured
-        across a size$\,\times\,$cadence 2$\times$2 (dense and sparse compositions at 1\,M
-        and 10\,M raw rows); the footprint winner, the throughput tie, the freshness gap,
-        and the query verdict are stable across the $\sim$9$\times$ size step and the
-        cadence change, with the only composition effect being Iceberg's key-skew-sensitive
-        tails on the 9-vehicle dense-1M feed and its read-under-write penalty growing with
-        scale. Footprint comparisons are made at a fixed lz4 codec on both stores; other
-        codecs may shift the margins.
-\begin{resilience}
-  \item \textbf{Resilience and longevity dataset scope}: these two axes are
-        dataset-invariant, so each runs on a single representative grid feed rather than the
-        full 2$\times$2. Recovery drains a \emph{rate\,$\times$\,fault-window} backlog and is
-        size-invariant by construction, so resilience runs on the 1M pair; the 90-minute
-        longevity study loops the dense-10M feed for a fixed wall-clock duration, so
-        maintenance debt is set by commit cadence and duration, not dataset shape.
-        An attempted 10M resilience run confirmed the 1M choice empirically as well as by
-        construction: at ten million rows the lakehouse write and catalog path under
-        repeated fault injection exceeded the object-store tier's reliability on this
-        cluster, with the Iceberg REST catalog's metadata loads and S3 operations timing
-        out, the same RustFS fragility that aborted the longevity maintenance job
-        (\Cref{ch:platform}). The 1M pair is therefore both the size-invariant-sufficient
-        and the reliably measurable operating point for this axis on the deployed hardware.
-\end{resilience}
-\begin{noresilience}
-  \item \textbf{Longevity dataset scope}: this axis is dataset-invariant, so it runs on a
-        single representative grid feed rather than the full 2$\times$2. The 90-minute
-        longevity study loops the dense-10M feed for a fixed wall-clock duration, so
-        maintenance debt is set by commit cadence and duration, not dataset shape.
-\end{noresilience}
-\end{itemize}
+Scale bounds all of it. Three nodes behind a 1\,Gbps LAN cap the throughput analysis; 8 to
+16 cloud nodes would give curves past that ceiling and comparability with published results.
+The more portable direction is to report scalability directly, the resource demand
+needed to sustain a rising load, which is hardware-relative rather than absolute~\cite{HenningHasselbring2024Scalability}.
 
 \section{Conclusion}
 
@@ -259,12 +53,12 @@ streaming-platform storage architecture rather than a single headline number.
 The real-data workload (1.002 billion GPS events, replayed as a size$\,\times\,$cadence
 grid of whole-vehicle slices), the two-architecture comparison measured on both the query
 side (TPC-DS, \Cref{ch:serving}) and the streaming-ingest side (\Cref{ch:platform}), the
-per-axis mechanistic analysis, and the open-source artifact release (producer, sink jobs,
+per-metric mechanistic analysis, and the open-source artifact release (producer, sink jobs,
 and benchmark harness) distinguish this work from synthetic benchmark studies and make the
 results directly applicable to the HCMC bus telematics context. The head-to-head
 streaming-ingest benchmark
 showed that on the raw master data, the workload that grows with the fleet, the two-tier
-warehouse outperforms the lakehouse on every axis measured: the two stores tie on ingest
+warehouse outperforms the lakehouse on every metric measured: the two stores tie on ingest
 rate, and the warehouse is fresher at the median, serves queries 7--41$\times$ faster,
 changes schema online one to two orders of magnitude quicker, and is the 1.6--1.8$\times$
 denser store at a fixed codec, robustly across a $\sim$9$\times$ size step, with the
@@ -276,4 +70,4 @@ unfinished, maintenance rather than measured degradation. The lakehouse's archit
 advantages, open Parquet files on cheap object storage readable in place by any engine,
 remain real but are not performance advantages on this cluster and workload, which is why
 the two architectures are best deployed as complements
-(\Cref{sec:future-lakehouse-bench} lists the remaining extensions).
+(\Cref{sec:limitations} states what the comparison does not settle).

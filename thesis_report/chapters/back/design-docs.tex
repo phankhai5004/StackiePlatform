@@ -1,4 +1,4 @@
-\chapter{Doris DDL\deploymentonly{ and Kafka Configuration}}
+\chapter{Table Definitions\deploymentonly{ and Kafka Configuration}}
 \label{app:ddl}
 
 \section{Key Table Definitions}
@@ -34,3 +34,167 @@ kafka-topics.sh --bootstrap-server stackie1:9092 \
   --config min.insync.replicas=1
 \end{lstlisting}
 \end{deployment}
+
+\section{TPC-DS Fact-Table Schema}
+\label{app:tpcds-ddl}
+
+Column definitions of the seven TPC-DS fact tables used in \Cref{ch:serving},
+with row counts given in \Cref{tab:olap:schema}. The types are the ones defined
+by the benchmark specification and are the same on all three engines; only the
+storage clauses differ by dialect. Every fact table is a block of \texttt{\_sk}
+surrogate foreign keys into the dimensions followed by \texttt{DECIMAL(7,2)}
+measures.
+
+\begin{lstlisting}[language=SQL,caption={TPC-DS fact-table columns (engine-neutral).}]
+CREATE TABLE inventory (
+  inv_date_sk BIGINT NOT NULL, inv_item_sk BIGINT NOT NULL,
+  inv_warehouse_sk BIGINT NOT NULL, inv_quantity_on_hand INT);
+
+CREATE TABLE store_sales (
+  ss_sold_date_sk BIGINT, ss_sold_time_sk BIGINT,
+  ss_item_sk BIGINT NOT NULL, ss_customer_sk BIGINT,
+  ss_cdemo_sk BIGINT, ss_hdemo_sk BIGINT, ss_addr_sk BIGINT,
+  ss_store_sk BIGINT, ss_promo_sk BIGINT,
+  ss_ticket_number BIGINT NOT NULL, ss_quantity INT,
+  ss_wholesale_cost DECIMAL(7,2), ss_list_price DECIMAL(7,2),
+  ss_sales_price DECIMAL(7,2), ss_ext_discount_amt DECIMAL(7,2),
+  ss_ext_sales_price DECIMAL(7,2), ss_ext_wholesale_cost DECIMAL(7,2),
+  ss_ext_list_price DECIMAL(7,2), ss_ext_tax DECIMAL(7,2),
+  ss_coupon_amt DECIMAL(7,2), ss_net_paid DECIMAL(7,2),
+  ss_net_paid_inc_tax DECIMAL(7,2), ss_net_profit DECIMAL(7,2));
+
+CREATE TABLE store_returns (
+  sr_returned_date_sk BIGINT, sr_return_time_sk BIGINT,
+  sr_item_sk BIGINT NOT NULL, sr_customer_sk BIGINT,
+  sr_cdemo_sk BIGINT, sr_hdemo_sk BIGINT, sr_addr_sk BIGINT,
+  sr_store_sk BIGINT, sr_reason_sk BIGINT,
+  sr_ticket_number BIGINT NOT NULL, sr_return_quantity INT,
+  sr_return_amt DECIMAL(7,2), sr_return_tax DECIMAL(7,2),
+  sr_return_amt_inc_tax DECIMAL(7,2), sr_fee DECIMAL(7,2),
+  sr_return_ship_cost DECIMAL(7,2), sr_refunded_cash DECIMAL(7,2),
+  sr_reversed_charge DECIMAL(7,2), sr_store_credit DECIMAL(7,2),
+  sr_net_loss DECIMAL(7,2));
+
+CREATE TABLE catalog_sales (
+  cs_sold_date_sk BIGINT, cs_sold_time_sk BIGINT, cs_ship_date_sk BIGINT,
+  cs_bill_customer_sk BIGINT, cs_bill_cdemo_sk BIGINT,
+  cs_bill_hdemo_sk BIGINT, cs_bill_addr_sk BIGINT,
+  cs_ship_customer_sk BIGINT, cs_ship_cdemo_sk BIGINT,
+  cs_ship_hdemo_sk BIGINT, cs_ship_addr_sk BIGINT,
+  cs_call_center_sk BIGINT, cs_catalog_page_sk BIGINT,
+  cs_ship_mode_sk BIGINT, cs_warehouse_sk BIGINT,
+  cs_item_sk BIGINT NOT NULL, cs_promo_sk BIGINT,
+  cs_order_number BIGINT NOT NULL, cs_quantity INT,
+  cs_wholesale_cost DECIMAL(7,2), cs_list_price DECIMAL(7,2),
+  cs_sales_price DECIMAL(7,2), cs_ext_discount_amt DECIMAL(7,2),
+  cs_ext_sales_price DECIMAL(7,2), cs_ext_wholesale_cost DECIMAL(7,2),
+  cs_ext_list_price DECIMAL(7,2), cs_ext_tax DECIMAL(7,2),
+  cs_coupon_amt DECIMAL(7,2), cs_ext_ship_cost DECIMAL(7,2),
+  cs_net_paid DECIMAL(7,2), cs_net_paid_inc_tax DECIMAL(7,2),
+  cs_net_paid_inc_ship DECIMAL(7,2), cs_net_paid_inc_ship_tax DECIMAL(7,2),
+  cs_net_profit DECIMAL(7,2));
+
+CREATE TABLE catalog_returns (
+  cr_returned_date_sk BIGINT, cr_returned_time_sk BIGINT,
+  cr_item_sk BIGINT NOT NULL, cr_refunded_customer_sk BIGINT,
+  cr_refunded_cdemo_sk BIGINT, cr_refunded_hdemo_sk BIGINT,
+  cr_refunded_addr_sk BIGINT, cr_returning_customer_sk BIGINT,
+  cr_returning_cdemo_sk BIGINT, cr_returning_hdemo_sk BIGINT,
+  cr_returning_addr_sk BIGINT, cr_call_center_sk BIGINT,
+  cr_catalog_page_sk BIGINT, cr_ship_mode_sk BIGINT, cr_warehouse_sk BIGINT,
+  cr_reason_sk BIGINT, cr_order_number BIGINT NOT NULL,
+  cr_return_quantity INT, cr_return_amount DECIMAL(7,2),
+  cr_return_tax DECIMAL(7,2), cr_return_amt_inc_tax DECIMAL(7,2),
+  cr_fee DECIMAL(7,2), cr_return_ship_cost DECIMAL(7,2),
+  cr_refunded_cash DECIMAL(7,2), cr_reversed_charge DECIMAL(7,2),
+  cr_store_credit DECIMAL(7,2), cr_net_loss DECIMAL(7,2));
+
+CREATE TABLE web_sales (
+  ws_sold_date_sk BIGINT, ws_sold_time_sk BIGINT,
+  ws_ship_date_sk BIGINT, ws_item_sk BIGINT NOT NULL,
+  ws_bill_customer_sk BIGINT, ws_bill_cdemo_sk BIGINT,
+  ws_bill_hdemo_sk BIGINT, ws_bill_addr_sk BIGINT,
+  ws_ship_customer_sk BIGINT, ws_ship_cdemo_sk BIGINT,
+  ws_ship_hdemo_sk BIGINT, ws_ship_addr_sk BIGINT,
+  ws_web_page_sk BIGINT, ws_web_site_sk BIGINT,
+  ws_ship_mode_sk BIGINT, ws_warehouse_sk BIGINT,
+  ws_promo_sk BIGINT, ws_order_number BIGINT NOT NULL,
+  ws_quantity INT, ws_wholesale_cost DECIMAL(7,2),
+  ws_list_price DECIMAL(7,2), ws_sales_price DECIMAL(7,2),
+  ws_ext_discount_amt DECIMAL(7,2), ws_ext_sales_price DECIMAL(7,2),
+  ws_ext_wholesale_cost DECIMAL(7,2), ws_ext_list_price DECIMAL(7,2),
+  ws_ext_tax DECIMAL(7,2), ws_coupon_amt DECIMAL(7,2),
+  ws_ext_ship_cost DECIMAL(7,2), ws_net_paid DECIMAL(7,2),
+  ws_net_paid_inc_tax DECIMAL(7,2), ws_net_paid_inc_ship DECIMAL(7,2),
+  ws_net_paid_inc_ship_tax DECIMAL(7,2), ws_net_profit DECIMAL(7,2));
+
+CREATE TABLE web_returns (
+  wr_returned_date_sk BIGINT, wr_returned_time_sk BIGINT,
+  wr_item_sk BIGINT NOT NULL, wr_refunded_customer_sk BIGINT,
+  wr_refunded_cdemo_sk BIGINT, wr_refunded_hdemo_sk BIGINT,
+  wr_refunded_addr_sk BIGINT, wr_returning_customer_sk BIGINT,
+  wr_returning_cdemo_sk BIGINT, wr_returning_hdemo_sk BIGINT,
+  wr_returning_addr_sk BIGINT, wr_web_page_sk BIGINT,
+  wr_reason_sk BIGINT, wr_order_number BIGINT NOT NULL,
+  wr_return_quantity INT, wr_return_amt DECIMAL(7,2),
+  wr_return_tax DECIMAL(7,2), wr_return_amt_inc_tax DECIMAL(7,2),
+  wr_fee DECIMAL(7,2), wr_return_ship_cost DECIMAL(7,2),
+  wr_refunded_cash DECIMAL(7,2), wr_reversed_charge DECIMAL(7,2),
+  wr_account_credit DECIMAL(7,2), wr_net_loss DECIMAL(7,2));
+\end{lstlisting}
+
+The DDL of the SF=100 study of \Cref{ch:serving} was not retained. The listing
+below is the Doris form of \texttt{store\_sales} as deployed in the repository's
+own cluster load, and it shows the storage clauses that the engine-neutral
+listing above omits: fact tables are \texttt{DUPLICATE KEY} on the date
+surrogate key, range-partitioned on that key so that the date predicates most
+TPC-DS queries carry can prune partitions, and hash-bucketed on the item key so
+that the recurring join against \texttt{item} is co-located. The partition and
+bucket choices belong to that deployment, not to the measured SF=100 run.
+
+\begin{lstlisting}[language=SQL,caption={Doris storage clauses for a TPC-DS fact table, as deployed on the repository's cluster (not the SF=100 study).}]
+CREATE TABLE IF NOT EXISTS store_sales (
+  ...  -- columns as above
+) DUPLICATE KEY(ss_sold_date_sk)
+  PARTITION BY RANGE(ss_sold_date_sk)(
+    PARTITION p_null VALUES LESS THAN (2415022),
+    PARTITION p_1998 VALUES LESS THAN (2450815),
+    PARTITION p_2000 VALUES LESS THAN (2451545),
+    PARTITION p_max  VALUES LESS THAN (MAXVALUE))
+  DISTRIBUTED BY HASH(ss_item_sk) BUCKETS 16
+  PROPERTIES("replication_num"="2");
+\end{lstlisting}
+
+\section{TPC-DS Channel Schemas}
+\label{app:tpcds-erd}
+
+The catalog and web channels of the schema described in \Cref{sec:olap:dataset}.
+Both follow the same pattern as the store channel of
+\Cref{fig:olap:erd-store}, but with wider fact tables: each carries a billing
+party and a shipping party as separate foreign-key sets
+(\texttt{cs\_bill\_customer\_sk} against \texttt{cs\_ship\_customer\_sk}, and so
+on), which is why a single dimension can be referenced by four parallel edges.
+As in the store figure, the boxes list key columns only and the edges are the
+fact-to-dimension references; the dimension-to-dimension references show as
+\texttt{FK} rows inside the dimension boxes but are not drawn.
+
+Both figures are generated from \texttt{tpcds/ddl/doris/schema.sql} by
+\texttt{tpcds/viz/gen\_erd.py}, which recovers the relationships from the TPC-DS
+surrogate-key naming convention because the Doris DDL declares no
+\texttt{FOREIGN KEY} constraints.
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\linewidth]{graphics/OLAP/tpcds_erd_catalog.pdf}
+\caption{The catalog channel: \texttt{catalog\_sales} (17 foreign keys) and
+  \texttt{catalog\_returns} (16) against their 13 dimensions. Key columns only.}
+\label{fig:app:erd-catalog}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\linewidth]{graphics/OLAP/tpcds_erd_web.pdf}
+\caption{The web channel: \texttt{web\_sales} (17 foreign keys) and
+  \texttt{web\_returns} (13) against their 13 dimensions. Key columns only.}
+\label{fig:app:erd-web}
+\end{figure}

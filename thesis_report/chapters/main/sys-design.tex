@@ -1,24 +1,6 @@
 \chapter{Related Work}
 \label{ch:related}
 
-\section{Warehouse and Lakehouse Storage}
-
-The serving stage of a streaming platform has historically been a real-time OLAP
-\emph{warehouse}: massively-parallel column stores such as Apache Doris~\cite{ApacheDoris},
-Apache Druid, and ClickHouse ingest the stream through a tuned write path and serve
-low-latency queries from co-located storage and compute. This two-tier coupling delivers
-fast serving but binds the data to one engine's proprietary on-disk format.
-
-The \emph{lakehouse} movement decouples storage from compute by layering an open table
-format over columnar files on object storage. Apache Iceberg,
-Delta Lake, and Apache Hudi each add atomic commits, snapshot isolation, and schema and
-partition evolution over Apache Parquet files, so that the same data can be queried in place
-by Spark, Trino, or a warehouse acting as an external reader, with a catalog such as Apache
-Gravitino federating the metadata. The trade-off, open and inexpensive storage against
-higher query latency, is what this thesis quantifies for a streaming workload, complementing
-the engine-focused benchmarks surveyed next.
-
-
 \section{Streaming Engine Benchmarks}
 
 Chintapalli~et~al.~\cite{ChintapalliEtAl2016} (Yahoo Streaming Benchmark)
@@ -36,9 +18,12 @@ grand challenge dataset, identifying serialization overhead and state backend
 choice as dominant performance factors.
 
 A key difference between these published benchmarks and this thesis is that they rank
-streaming \emph{engines}, whereas this thesis holds the engine fixed and compares two
-\emph{storage architectures} for the serving stage, a two-tier warehouse against a
-lakehouse, on a real GPS workload rather than a synthetic one.
+streaming engines, whereas this thesis holds the engine fixed and compares two
+storage architectures for the serving stage, the two-tier architecture
+(\Cref{def:two-tier}) against the lakehouse (\Cref{def:lakehouse})~\cite{Armbrust2021Lakehouse},
+on a real GPS workload rather than a synthetic one. The two storage designs are each usually
+evaluated on their own terms; the trade-off between them, open and inexpensive storage against
+higher query latency, is what this thesis quantifies for a streaming workload.
 
 \subsection{Benchmarking Tools and Frameworks}
 
@@ -73,19 +58,21 @@ This thesis occupies a distinct point in this space, summarised in
 \Cref{tab:related-bench}. It runs a real GPS workload on a real three-node
 cluster\resilonly{, compares a two-tier warehouse against a lakehouse serving layer, and,
 following the experiment designs of streamline~\cite{Ifath2025streamline},
-injects worker and broker faults on that real cluster (the resilience axis of
+injects worker and broker faults on that real cluster (the resilience measurement of
 \Cref{ch:platform}) rather than under single-machine emulation}%
 \noresilonly{ rather than under single-machine emulation, and compares a two-tier
 warehouse against a lakehouse serving layer rather than ranking streaming engines}.
+\resilonly{ In that table ``Net.\ emul.'' is controlled link delay, bandwidth, or loss;
+``Fault inj.'' is broker or worker failure injection; ``Storage'' is a
+warehouse-versus-lakehouse serving comparison; and ``Real cluster'' is a physical
+multi-node deployment.}%
+\noresilonly{ In that table ``Storage'' is a warehouse-versus-lakehouse serving comparison
+and ``Real cluster'' is a physical multi-node deployment.}
 
 \begin{resilience}
 \begin{table}[ht]
 \centering
-\caption{Positioning of this thesis among stream-processing benchmarks and
-benchmarking tools. ``Net.\ emul.'' is controlled link delay, bandwidth, or
-loss; ``Fault inj.'' is broker or worker failure injection; ``Storage'' is a
-warehouse-versus-lakehouse serving comparison; ``Real cluster'' is a physical multi-node
-deployment as opposed to single-machine emulation.}
+\caption{Positioning among related benchmarks}
 \label{tab:related-bench}
 \begin{tabular}{lcccccc}
 \toprule
@@ -104,10 +91,7 @@ streamline~\cite{Ifath2025streamline} & Synthetic & Yes & Yes & No  & No  & Yes 
 \begin{noresilience}
 \begin{table}[ht]
 \centering
-\caption{Positioning of this thesis among stream-processing benchmarks and
-benchmarking tools. ``Storage'' is a warehouse-versus-lakehouse serving comparison;
-``Real cluster'' is a physical multi-node deployment as opposed to single-machine
-emulation.}
+\caption{Positioning among related benchmarks}
 \label{tab:related-bench}
 \begin{tabular}{lcccc}
 \toprule
@@ -127,7 +111,7 @@ streamline~\cite{Ifath2025streamline} & Synthetic & No  & No  & Yes \\
 \subsection{Benchmarking Methodology and Data Platforms}
 
 A separate line of work studies how to benchmark stream processing
-\emph{correctly}. Karimov et al.~\cite{KarimovEtAl2018} separate the system under
+correctly. Karimov et al.~\cite{KarimovEtAl2018} separate the system under
 test from the load driver and define sustainable throughput, isolating the
 measured quantity from the measurement apparatus; the present benchmark applies
 an analogous control by driving every engine from the same Kafka topic with an
@@ -141,7 +125,7 @@ DSPBench~\cite{Bordin2020DSPBench} are application-benchmark suites that, like
 this thesis, report comparative numbers on a fixed hardware configuration rather
 than portable constants. Henning and
 Hasselbring~\cite{HenningHasselbring2024Scalability} complement absolute
-throughput with \emph{scalability}, the rate at which resource demand grows with
+throughput with scalability, the rate at which resource demand grows with
 load, a hardware-relative metric this thesis identifies as future work.
 
 A second relevant genre is the ``build a data platform'' systems paper. Uber's

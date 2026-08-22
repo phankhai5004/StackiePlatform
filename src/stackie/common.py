@@ -1,20 +1,26 @@
 """Shared utilities for idea6 top-K streaming pipeline."""
 import json
+import os as _os
 import time
 import random
 from datetime import datetime, timezone
 
-# Cluster
-KAFKA_BOOTSTRAP = "stackie1:9092,stackie2:9092,stackie3:9092"
-KAFKA_TOPIC = "ufms.telemetry"
-DORIS_FE = "stackie1"
-DORIS_MYSQL_PORT = 9030
-DORIS_HTTP_PORT = 8030
-DORIS_USER = "root"
-DORIS_PASS = "Stackie@DATN253"
-DORIS_DB = "ufms"
+# Cluster. The literals are the bd/stackie defaults; every one is env-overridable so
+# the same code runs against a laptop-local stack (see cluster/local_demo.sh) without
+# touching the jobs. Unset env == cluster behaviour, unchanged.
+KAFKA_BOOTSTRAP = _os.environ.get("KAFKA_BOOTSTRAP",
+                                  "stackie1:9092,stackie2:9092,stackie3:9092")
+KAFKA_TOPIC = _os.environ.get("KAFKA_TOPIC", "ufms.telemetry")
+DORIS_FE = _os.environ.get("DORIS_FE", "stackie1")
+DORIS_MYSQL_PORT = int(_os.environ.get("DORIS_MYSQL_PORT", 9030))
+DORIS_HTTP_PORT = int(_os.environ.get("DORIS_HTTP_PORT", 8030))
+DORIS_USER = _os.environ.get("DORIS_USER", "root")
+DORIS_PASS = _os.environ.get("DORIS_PASS", "Stackie@DATN253")
+DORIS_DB = _os.environ.get("DORIS_DB", "ufms")
 
-import os as _os
+# Sink flavour for write_doris_df(): "doris" (cluster) or "mysql" (local demo, a
+# MariaDB/MySQL stand-in reached over the same MySQL protocol Doris speaks).
+SINK_BACKEND = _os.environ.get("SINK_BACKEND", "doris")
 
 # Window (seconds) — env-overridable for SS6 watermark sweep
 WINDOW_SIZE_S = int(_os.environ.get("WINDOW_SIZE_S", 300))   # 5 min
@@ -68,7 +74,21 @@ def write_doris_df(df, table: str) -> None:
 
     The connector does Doris Stream Load under the hood (that is the correct native
     write); it is NOT the hand-rolled HTTP helper the implementation policy forbids.
+
+    With SINK_BACKEND=mysql the sink is a local MariaDB/MySQL instead, written through
+    Spark's native JDBC source (mysql-connector-j). Same DataFrame contract either way.
     """
+    if SINK_BACKEND == "mysql":
+        (df.write.format("jdbc")
+            .option("url", f"jdbc:mysql://{DORIS_FE}:{DORIS_MYSQL_PORT}/{DORIS_DB}"
+                           "?rewriteBatchedStatements=true&useSSL=false"
+                           "&allowPublicKeyRetrieval=true")
+            .option("dbtable", table)
+            .option("driver", "com.mysql.cj.jdbc.Driver")
+            .option("user", DORIS_USER).option("password", DORIS_PASS)
+            .mode("append").save())
+        return
+
     (df.write.format("doris")
         .option("doris.fenodes", f"{DORIS_FE}:{DORIS_HTTP_PORT}")
         .option("doris.table.identifier", f"{DORIS_DB}.{table}")

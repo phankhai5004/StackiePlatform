@@ -131,9 +131,12 @@ def stage_subset(spark, src_path, out_path, rows_target):
 
 # ── stage raw_band: composition-controlled raw slice (dense/sparse) -> Parquet ──
 
-# cadence bands by per-vehicle rows/active-day over June (bbox): dense reporters sample
-# ~<=12s (idle-heavy, high value repetition -> compressible), sparse ~>=18s. The gap
-# between the thresholds drops the ambiguous middle band so the two compositions are clean.
+# cadence bands by per-vehicle rows/active-day over June (bbox): dense reporters sample at a
+# ~10s measured median gap, sparse at ~30s. The gap between the thresholds drops the ambiguous
+# middle band so the two compositions are clean. NB: it is the SPARSE band that is the
+# idle-heavy, highly compressible one (55% of consecutive rows repeat the previous position,
+# vs 33% on dense) -- a rarely-reporting vehicle is mostly parked, a fast-reporting one is
+# working a route. Measured in bench/domain_stats.py; see thesis sec:domain-workload.
 _DENSE_MIN_RPD, _SPARSE_MAX_RPD = 4500, 3200
 _BAND_START, _BAND_END = "2025-06-01", "2025-06-30"
 _BAND_BBOX = "x BETWEEN 106.30 AND 107.05 AND y BETWEEN 10.35 AND 11.20"
