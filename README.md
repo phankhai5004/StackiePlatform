@@ -1,120 +1,184 @@
-# StackiePlatform — Real-Time Top-K Busy-Cell Detection over HCMC Bus GPS
+# StackiePlatform: Two-Tier Warehouse versus Lakehouse under Streaming Ingest
 
-Bachelor/Specialized-Project thesis (DATN) and its benchmark platform.
+Benchmark platform and thesis for **Study stream data reception and analysis solutions
+applicable to Bus GPS** (Specialized Project, HCMUT).
 
-**Real-Time Top-K Busy-Route Detection for the Ho Chi Minh City Bus Network: A
-Streaming Benchmark of Sketch Algorithms across PySpark, PyFlink, and a Python
-Baseline.**
-Author: Phan Quốc Khải (2252339), HCMUT.
+Authors: Phan Quốc Khải (2252339), Phan Hồng Quân (2252685).
+Supervisors: Assoc. Prof. Thoại Nam, PhD. Diệp Thanh Đăng.
 
-## What this is
+A streaming data platform must ingest a high-velocity event stream and serve it to
+analytics. Its storage stage admits two designs: **two-tier**, where the engine writes into
+a tightly coupled real-time OLAP warehouse, and **lakehouse**, where it writes into an open
+table format on object storage that any engine can query in place. This project benchmarks
+the two head to head on a real workload, with the streaming engine held fixed so that only
+the storage layer differs.
 
-A bus dispatcher needs to know, in near real time, which geographic regions are
-carrying the most vehicle/passenger load — the **top-K busiest H3 cells right
-now**. Answering this exactly over a sliding window costs memory linear in the
-number of distinct cells. Sketch-based heavy-hitter algorithms trade a little
-accuracy for sub-linear memory.
+## What is compared
 
-This project benchmarks four sketches — **Space-Saving, Misra-Gries, Count-Min
-Sketch, Lossy Counting** (plus an exact oracle) — for approximate top-K cell
-detection, deployed across three streaming engines:
+| | Two-tier | Lakehouse |
+|---|---|---|
+| Store | Apache Doris 4.0.5 | Apache Iceberg 1.11.0 over Apache Parquet |
+| Storage | warehouse backends | RustFS object storage (S3-compatible) |
+| Catalog | inside Doris | Apache Gravitino Iceberg REST |
+| Write path | spark-doris-connector | Iceberg Spark runtime |
 
-- **PySpark Structured Streaming**
-- **Flink** (native-JVM DataStream; PyFlink could not sustain the fan-out)
-- a **Python + confluent-kafka** single-process baseline
+Both legs are fed from one Apache Kafka 4.1.2 topic by symmetric Spark 3.5.8 Structured
+Streaming jobs through each store's native connector, never a hand-rolled load path. The
+physical layout is matched on both sides: day partitioning on a derived event-time column, a
+shared `(vehicle, event_t)` sort order, and one explicitly fixed lz4 codec whenever footprint
+is reported. What remains different is the store.
 
-The workload is a real production dataset: **1.002 billion GPS events** from
-**3,077 vehicles** collected Jan–Jun 2025 by the UFMS telematics system. The
-headline experiments use a reproducible 50-vehicle, 7-day slice (1,095,348
-events) over H3 resolution-8 cells with 5-minute sliding windows (10-second
-slide).
+## Results
 
-## Headline result
+Streaming ingest, grid means across the four datasets, Spark-fed, raw pass-through:
 
-On the medium slice (60,450 sliding windows), **Spark Structured Streaming with
-Space-Saving at ε = 0.005** gives the best accuracy (Precision@10 = 0.856,
-ARE = 0.103), beating the Python baseline (P@10 = 0.458) by ~87%. Count-Min
-Sketch consistently underperforms because hash-collision bias inflates the
-top-K ranking. Recommended deployment: **Spark + Space-Saving, ε = 0.005,
-K = 10**.
+| Metric | Doris | Iceberg | Winner |
+|---|---|---|---|
+| Commit rate @20 K input (rows/s) | 18.7-19.4 K | 18.7-19.4 K | tie |
+| Commit rate @100 K ceiling (rows/s) | 24.7-28.7 K | 24.7-28.7 K | tie |
+| Freshness p50 (s) | 3.4-4.8 | 8.2-11.2 | Doris |
+| Query mean at 1 M rows | ~155 ms | ~6.4 s | Doris (41x) |
+| Query mean at 10 M rows | ~895 ms | ~6.3 s | Doris (7x) |
+| Read-under-write penalty | -24 to +114 ms | -140 to +4,200 ms | Doris |
+| Footprint (B/row, lz4) | 9.4-11.3 | 16.7-20.5 | Doris (1.6-1.8x) |
+| Schema change (ADD COLUMN) | 15-32 ms | 0.35-1.9 s | tie, both online |
+| 90-minute longevity | auto-compacted | 12,668 files / 1,064 snapshots | Doris |
 
-The thesis also includes a Kafka/Doris infrastructure benchmark, an operational
-cost model (AWS/GCP pricing), an OLAP serving-layer comparison (Doris /
-ClickHouse / Iceberg-Spark), and a bus-domain analysis (busiest routes, stop
-detection, hot-cell heatmaps).
+TPC-DS at scale factor 100 (959 M rows over 24 tables, lz4 on both engines) confirms the
+pattern at decision-support scale:
+
+| Metric | Doris | Iceberg/Spark |
+|---|---|---|
+| 99-query suite wall time | 114 s | 4,528 s |
+| Worst-case query memory | 21.8 GiB | 225.8 GiB |
+| On-disk footprint | 26.8 GiB | 32.2 GiB |
+
+Throughput ties because the bottleneck is the Spark stage both legs share, not either sink.
+Schema change ties because both formats treat an added nullable column as metadata. On every
+metric that touches the store itself the warehouse wins, by an order of magnitude on the
+query path. The lakehouse still keeps what it is chosen for, open files on cheap object
+storage readable in place by any engine, so the two are best deployed as complements rather
+than alternatives.
 
 ## Pipeline
 
 ```
-UFMS GPS  →  Kafka (ufms.telemetry)  →  Spark / Flink / Python  →  Doris
-            (3-broker KRaft)            (sketch top-K per window)   (sink + OLAP)
-                                                                       │
-                                              Grafana + Streamlit live dashboards
+UFMS GPS slices  ->  Kafka  ->  Spark Structured Streaming  ->  sink under test
+   (CSV replay)     3-broker      (stateless pass-through,      |
+                      KRaft        one row in, one row out)     |-- Doris (two-tier)
+                                                                |
+                                                                '-- Iceberg on RustFS
+                                                                    + Gravitino catalog
 ```
+
+## Workload
+
+1.002 billion UFMS GPS events from 3,077 Ho Chi Minh City buses, January to June 2025,
+replayed from pre-exported CSV as a size x cadence grid of whole-vehicle slices. Whole
+vehicles are drawn in a deterministic order, so each vehicle's native sampling density is
+preserved.
+
+| Dataset | Rows | Vehicles | Median per-vehicle gap |
+|---|---:|---:|---|
+| dense-1M | 1,117,146 | 9 | 10 s |
+| sparse-1M | 1,008,812 | 31 | 30 s |
+| dense-10M | 10,045,107 | 72 | 10 s |
+| sparse-10M | 10,006,063 | 292 | 30 s |
+
+Crossing size against cadence isolates the two factors: every dataset-sensitive metric is
+reported in all four cells, and each cell loads identical rows into both stores.
 
 ## Repository layout
 
 ```
-src/stackie/   installable package: common config, utils, sketches, ufms_pb2
-engines/       spark/ flink/ dask/ python/ producer/ oracle/  (the streaming jobs)
-bench/         benchmark harness (run.sh, oracle, metrics, extract_*, viz_*)
-cost/          operational cost model + figures
-dashboard/     Streamlit live dashboard (pydeck H3 hexagons)
-cluster/       ops + incident-response scripts, Grafana dashboards, chrony
-thesis_report/ LaTeX thesis (build with pdflatex; thesis.pdf is the deliverable)
-docs/          design docs (4_angles.md is the authoritative spec)
-ingest/        S3/parquet/protobuf ingestion scripts
-notebooks/     exploratory notebooks
-archive/       superseded one-off scripts
-graphify-out/  generated knowledge graph (graph.html, GRAPH_REPORT.md)
+src/stackie/    installable package: central config, Spark/Doris helpers, ufms_pb2
+engines/        spark/ flink/ producer/  (lakehouse_sink.py is the parameterised sink)
+bench/          benchmark harness: run_platform.sh, run_raw_*.sh, samplers, viz_platform.py
+tpcds/          serving-layer study: ddl/ prep/ queries/ bench/ viz/ results/
+cluster/        bringup.sh, provision.sh, install_*.sh, live_demo.sh, ops scripts
+dashboard/      Streamlit live dashboard (pydeck H3 hexagons)
+cost/           operational cost model and figures
+ingest/         S3, parquet and protobuf ingestion scripts
+docs/           design docs and cluster runbooks
+notebooks/      exploratory notebooks
+thesis_report/  LaTeX thesis; thesis.pdf is the deliverable
 ```
 
-`docs/4_angles.md` is the authoritative benchmark design. `CLAUDE.md` documents
-the cluster topology, schemas, and conventions in detail.
+## Environment
+
+The reported measurements come from a three-node cluster of one coordinator and two workers,
+8 vCPU and 15 GiB RAM per node (Intel Xeon Gold 6148 @ 2.40 GHz) on a 1 Gbps LAN, Ubuntu
+24.04.4. All three nodes run a Kafka broker in KRaft mode and a Spark worker; the coordinator
+also carries the Spark master, the Doris frontend, RustFS and Gravitino, and the workers the
+two Doris backends. Only the services of the architecture under test run during a
+measurement, since a 15 GiB node cannot host Doris, Spark and Gravitino at once.
+
+The TPC-DS study ran separately on a single large host, 80 Ampere Neoverse-N1 cores at
+3.0 GHz with 256 GiB RAM and a 1 TB SSD on Fedora Linux 41, because the three-node cluster
+cannot hold a scale-factor-100 dataset. Its absolute numbers are not comparable to the
+cluster figures.
+
+The live deployment today is the six-node **bd** cluster; see `docs/BD_CLUSTER.md` for the
+as-built node, role and port inventory.
 
 ## Setup
 
 Python 3.12, managed with [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync          # installs deps + the editable `stackie` package
+uv sync          # installs dependencies and the editable stackie package
 ```
 
-The 3-node cluster (Kafka 4.1, Doris 4.0, Spark 3.5, Flink 1.20, RustFS S3) is
-assumed already running. Hostnames and credentials are checked in by design —
-this is a private thesis cluster.
+On the bd nodes `uv sync` stalls on the large pyspark wheel and numpy 2.x crashes on those
+CPUs, so build a minimal environment instead and take pyspark from `SPARK_HOME`:
+
+```bash
+uv venv --python 3.12 .venv
+uv pip install h3 confluent-kafka pymysql requests "numpy<2" "pandas<2.2" pyarrow boto3
+uv pip install -e . --no-deps
+```
 
 ## Running
 
 ```bash
-# Build the exact-oracle ground truth, then the benchmark sweeps
-uv run python bench/oracle_build.py --slice medium
-bash bench/run.sh                       # OFAT sweeps S1–S7, 5 reps each
+# Bring up only the architecture under test
+bash cluster/bringup.sh start lambda        # Kafka + Doris + Spark
+bash cluster/bringup.sh start lakehouse     # Kafka + Gravitino + Spark
+bash cluster/bringup.sh status
 
-# Stream a slice into Kafka
-uv run python engines/producer/producer.py --csv-dir data/medium --rate-rps 3000
+# Platform benchmark: ingest, footprint and query phases
+bash bench/run_platform.sh                              # PHASE=ingest, full matrix
+PHASE=footprint SINKS="doris iceberg" bash bench/run_platform.sh
+PHASE=query ENGINES=spark bash bench/run_platform.sh
 
-# A streaming engine job
-spark-submit --master spark://stackie1:7077 engines/spark/topk.py \
-    --algo ss --epsilon 0.005 --k 10 --run-id demo
+# The grid campaign the thesis reports
+bash bench/run_raw_grid_stream.sh
 
-# Real-time demo (Kafka → Spark → Doris → Streamlit)
-./cluster/live_demo.sh start            # on bd-2
-./cluster/live_demo.sh streamlit        # on bd-6 -> http://10.1.11.10:8501
+# Load results and draw the figures
+uv run python bench/load_platform_results.py
+uv run python bench/viz_platform.py
+
+# TPC-DS serving study
+uv run python tpcds/prep/gen_doris_schema.py --db tpcds_lz4_1 --codec lz4
+uv run python tpcds/prep/load_iceberg.py --sf 100 --codec lz4
+uv run python tpcds/viz/viz_olap_sf100.py
+
+# Real-time demo (Kafka -> Spark -> Doris -> Streamlit)
+./cluster/live_demo.sh start                # on bd-2
+./cluster/live_demo.sh streamlit            # on bd-6, http://10.1.11.10:8501
 
 # Build the thesis PDF
 cd thesis_report && pdflatex thesis && bibtex thesis && pdflatex thesis && pdflatex thesis
 ```
 
-## Data slices
+## Documentation
 
-| Slice  | Filter                              | Rows        |
-|--------|-------------------------------------|-------------|
-| small  | `2025-06-20`, 5 vehicles            | ~86 K       |
-| medium | `2025-06-16..22`, 50 vehicles       | 1,095,348   |
-| large  | `2025-06-01..30`                    | ~30 M+      |
+- `docs/platform_benchmark_plan.md` is the authoritative benchmark design.
+- `docs/BD_CLUSTER.md` documents the live bd cluster; `docs/CLUSTER.md` and `docs/migration/`
+  cover the retired three-node deployment the measurements were taken on.
+- `CLAUDE.md` records the schemas, conventions and cluster gotchas in detail.
+- `thesis_report/thesis.pdf` is the report itself.
 
 ## License
 
-Academic thesis work. See `thesis_report/LICENSE.txt` for the thesis-template
-license.
+Academic thesis work. See `thesis_report/LICENSE.txt` for the thesis-template license.
