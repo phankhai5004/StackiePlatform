@@ -1,0 +1,38 @@
+\chapter*{Abstract (IN-REVIEW)}
+
+% Migrated from thesis_report/chapters/front/abstract.tex (2026-08-30). Scoped
+% only to the two-tier-vs-lakehouse storage benchmark; does not yet mention
+% the GPS-to-GTFS/star-schema pipelines, dashboard, alert service, or AI bot
+% added later in this rewrite. Flagged IN-REVIEW pending an update.
+
+A streaming data platform must ingest a high-velocity event stream and serve it to
+analytics. Its storage stage admits two designs: two-tier, where the engine writes
+into a tightly coupled real-time OLAP warehouse, and lakehouse, where it writes
+into an open table format on object storage any engine can query in place. This thesis
+benchmarks the two head to head, Apache Doris against Apache Iceberg over Parquet on
+RustFS object storage under an Apache Gravitino catalog, with the engine held fixed (Spark
+Structured Streaming feeds both through native connectors), so only the storage layer
+differs. The workload is real: 1.002 billion UFMS GPS events from 3{,}077 Ho Chi Minh City
+buses (January--June 2025), replayed through Apache Kafka as a size$\,\times\,$cadence
+grid of whole-vehicle slices from 1 to 10 million rows.
+
+Under matched physical layouts (day partitioning and a shared vehicle-and-time sort order)
+the warehouse wins every metric measured except ingest rate, where the two tie at the input
+ceiling near 27\,K committed rows/s. It is fresher at the median under sustained load
+(3.8\,s versus 9.1\,s), serves the query suite 7--41$\times$ faster, applies online schema
+change in 24\,ms against 1.3\,s, and is 1.6--1.8$\times$ denser at a fixed lz4
+codec.\resilonly{ Fault recovery ties as well, set by the checkpoint-replay path both legs
+share.} Over 90 minutes the lakehouse accrues file and snapshot debt linearly with no
+freshness loss, but the standard maintenance pass on that debt aborted on object-store
+timeouts, so its real cost is operational.
+
+A TPC-DS study at scale factor 100 (959 million rows over 24 tables) confirms the pattern
+at decision-support scale: the warehouse is $\sim$40$\times$ faster than the Iceberg/Spark
+lakehouse path at a comparable on-disk footprint. The lakehouse keeps what it is chosen
+for, open files on cheap object storage readable in place by any engine, so the two are
+best deployed as complements. All benchmark artifacts (producer,
+sink jobs, harness, figure generators) are released open-source.
+
+\vspace{1em}
+\noindent\textbf{Keywords:} streaming data platform; two-tier OLAP warehouse; lakehouse;
+Apache Doris; Apache Iceberg; Apache Kafka; benchmark; bus GPS telemetry.

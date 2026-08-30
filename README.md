@@ -101,7 +101,8 @@ cost/           operational cost model and figures
 ingest/         S3, parquet and protobuf ingestion scripts
 docs/           design docs and cluster runbooks
 notebooks/      exploratory notebooks
-thesis_report/  LaTeX thesis; thesis.pdf is the deliverable
+capstone_thesis/ LaTeX thesis, current build; main.pdf is the deliverable
+thesis_report/  pre-migration LaTeX build, left untouched; still builds with pdflatex
 ```
 
 ## Environment
@@ -167,8 +168,8 @@ uv run python tpcds/viz/viz_olap_sf100.py
 ./cluster/live_demo.sh start                # on bd-2
 ./cluster/live_demo.sh streamlit            # on bd-6, http://10.1.11.10:8501
 
-# Build the thesis PDF
-cd thesis_report && pdflatex thesis && bibtex thesis && pdflatex thesis && pdflatex thesis
+# Build the thesis PDF (requires xelatex + biber, not pdflatex/bibtex)
+cd capstone_thesis && make build
 ```
 
 ## Documentation
@@ -177,8 +178,8 @@ cd thesis_report && pdflatex thesis && bibtex thesis && pdflatex thesis && pdfla
 - `docs/BD_CLUSTER.md` documents the live bd cluster; `docs/CLUSTER.md` and `docs/migration/`
   cover the retired three-node deployment the measurements were taken on.
 - `CLAUDE.md` records the schemas, conventions and cluster gotchas in detail.
-- `thesis_report/thesis.pdf` is the report itself.
+- `capstone_thesis/main.pdf` is the report itself (built from `capstone_thesis/main.tex`).
 
 ## License
 
-Academic thesis work. See `thesis_report/LICENSE.txt` for the thesis-template license.
+Academic thesis work.

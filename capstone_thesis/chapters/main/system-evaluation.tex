@@ -1,0 +1,194 @@
+\chapter{System Evaluation}
+\label{ch:sysevaluation}
+
+% No source reference was cited for this chapter, except Datasets (6.1),
+% filled from the old thesis Ch.2 dataset description per user request.
+
+\section{Datasets}
+\label{sec:domain-params}
+
+
+Every vehicle in the HCMC bus fleet carries an on-board UFMS (Urban Fleet
+Management System) unit, and while a bus is in service that unit sends a
+telemetry report roughly every $10$ to $30$\,s. Each report arrives as a UFMS
+protobuf WayPoint or BusWayPoint message, and once we decode and stage those
+messages we get the source-of-truth table gps\_raw, which by
+now holds close to a billion rows spanning January to June 2025.
+Table~\ref{tab:domain-params} lists the columns each record carries. Four of
+them are identifiers: vehicle is the fleet key, driver is the assigned
+driver's code, datetime is the event time in epoch seconds, and
+event\_date is just the day derived from that timestamp, which
+later serves as the partition key. Position and motion take up five columns:
+x and y hold longitude and latitude, z is altitude,
+speed is the instantaneous reading in km/h, and heading is the
+bearing, from $0$ to $360$ degrees. Six more track the vehicle's state as
+booleans: ignition, aircon, door\_up and
+door\_down for the front and rear doors opening as passengers get on
+and off, sos for the emergency button, and working, which just
+flags whether the bus is in service. The remaining two, analog1 and
+analog2, are spare sensor channels.
+
+\begin{table}[H]
+\centering
+\caption{Bus GPS telemetry parameters}
+\label{tab:domain-params}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Parameter} & \textbf{Type} \\
+\midrule
+vehicle        & VARCHAR \\
+event\_date    & DATE    \\
+datetime       & BIGINT  \\
+driver         & VARCHAR \\
+x              & DOUBLE  \\
+y              & DOUBLE  \\
+z              & DOUBLE  \\
+speed          & DOUBLE  \\
+heading        & DOUBLE  \\
+ignition       & BOOL    \\
+aircon         & BOOL    \\
+door\_up       & BOOL    \\
+door\_down     & BOOL    \\
+sos            & BOOL    \\
+working        & BOOL    \\
+analog1,2      & DOUBLE  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two things about this schema are easy to trip over if you're not expecting them.
+First, x is longitude and y is latitude, the reverse of the usual GIS
+convention, so any spatial join, H3 indexing step, or GIS export has to remap
+the columns first, or it will quietly mix up north and east. Second,
+datetime is stored as a plain epoch-seconds integer rather than a SQL
+timestamp, and it is this column that the event-time field both serving
+stores partition on is derived from.
+
+Looked at as a storage problem rather than just a list of fields, this schema
+is already structured enough to be stored as it is, with no reshaping needed
+before it lands in either database. What actually decides the physical
+layout is the access pattern on top of it, not the columns themselves. The
+vehicle column picks out one of a few thousand fleet members, and
+datetime moves forward monotonically within each vehicle's own track.
+Since every access pattern in \Cref{sec:domain-queries} filters on one of these,
+the other, or both, we sort on (vehicle, event\_t) and partition on
+event\_date when comparing the two
+stores\protocolonly{ (matching the layout parity described in
+\Cref{sec:protocol})}. The remaining fields, z, the six status
+booleans (ignition, aircon, door\_up, door\_down,
+sos, working), and the two analog channels, don't factor into
+that layout at all, since none of these access patterns filter or sort on
+them. We still keep them in the table; they just serve other downstream
+usage rather than this particular one.
+
+Table~\ref{tab:domain-cardinality} puts a number on that bulk for one
+representative day, 2025-06-20 (the counts are approximate, and none of the
+columns carry nulls). The only genuinely high-cardinality fields are the
+coordinate pair, which makes sense, since that is the whole reason the fleet
+reports in the first place. datetime takes almost exactly one distinct
+value per second of the day, a good sanity check that it really is epoch
+seconds rather than milliseconds. vehicle counts how many buses were
+active that day, and driver comes in a little lower, since one driver
+can cover more than one bus. speed and heading are quantised
+down to whole km/h and whole degrees, the five boolean columns only flip when
+the driver does something, and four other columns never change at all across
+the day's $9.22$ million rows: they are carried in every row but effectively
+dead weight. So a columnar store ends up spending almost all of its bytes on
+two columns plus the keys, which is exactly why value repetition drives the
+footprint comparison in \Cref{sec:plat-footprint}.
+
+\begin{table}[H]
+\centering
+\caption{Per-column cardinality on a single day}
+\label{tab:domain-cardinality}
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Column} & \textbf{Distinct values} \\
+\midrule
+y (latitude)   & 1{,}235{,}727 \\
+x (longitude)  & 809{,}374     \\
+datetime       & 86{,}446      \\
+vehicle        & 2{,}373       \\
+driver         & 1{,}862       \\
+heading        & 363           \\
+speed          & 119           \\
+ignition, aircon, door\_up, door\_down, working
+  & 2 each \\
+z, sos, analog1, analog2 & 1 each \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Experimental Setup}
+\label{sec:sysexp-setup}
+
+\subsection{Raw GPS to GTFS Pipeline}
+\label{sec:sysexp-pipeline-gps}
+
+This pipeline turns a stream of raw GPS pings from the bus sensors into
+GTFS-standard trip records. It runs in two stages: trip extraction, which
+groups raw pings into discrete trips, and GPS mapping, which map-matches
+each point in a trip onto a route segment using a Hidden Markov Model (HMM)
+over the candidate segments near that point. Stage 1 is the same regardless
+of resources or implementation; stage 2 is where an optimized, vectorized
+implementation (a single broadcast operation over the whole batch of points
+at once) is compared against a naive baseline (a Python loop that processes
+one point at a time). Both are run on the same input, 772{,}443 raw GPS
+records over 9 routes from a single day (2025-04-01), under three resource
+profiles: a single node at 8 cores, three nodes with their combined core
+count constrained down to 8 (so the core budget matches the single-node
+run), and the full three-node cluster at 21 cores.
+
+\subsection{GTFS to Dimensional Schema Pipeline}
+\label{sec:sysexp-pipeline-star}
+
+This pipeline compares two ways of serving the same dashboard queries: directly
+against the GTFS-shaped tables, and against a star schema, a dimensional
+model built around fact and dimension tables and organized for read-heavy
+analytics rather than for the transactional updates GTFS is shaped for,
+built from that same GTFS data. Both schemas are queried on the same fixed
+resource profile, the full three-node cluster with all cores available
+(the same environment as the ``3 nodes, max'' profile in
+\Cref{sec:sysexp-pipeline-gps}); only the query and the cache state are
+varied. The five
+queries used to measure this were not picked arbitrarily: each one is the
+query behind a chart on the actual dashboard, and the five charts chosen
+are the ones a bus fleet administrator is expected to check most often, an
+on-time-rate KPI rollup and a late-trips listing from the Overview tab
+(both wide, date-range-only scans), a late-trips and a slowest-trips
+breakdown from the Breakdown tab (both filtered to one route, the second
+with a heavier join), and a single-trip lookup from the Deep Dive tab (a
+point lookup, one known row, rather than a scan), so the comparison
+measures the schema that would actually serve daily operational use rather
+than a synthetic query mix. Each query is run six times against each schema,
+once cold (the first execution) and five times warm (later executions). The
+split exists to check whether caching materially changes a query's
+latency, and, more specifically, to rule out caching as something that
+could affect the performance comparison between the two schemas: if one
+schema happened to cache
+noticeably better than the other, a comparison run entirely warm (or
+entirely cold) could show one schema ahead for a reason that has nothing to
+do with the schema design being evaluated. Running both cold and warm
+against both schemas is what lets \Cref{sec:pipeline-gtfs-star} rule that
+out. The row count returned is also checked against the other schema's on
+every run, to confirm the two are answering the same question.
+
+The three tabs are not just a layout choice; they mirror how an
+administrator is expected to actually use the dashboard. The Overview tab
+reports on the whole network at the widest, date-range-only scan, mainly to
+catch that something is wrong. The Breakdown tab narrows that down to which
+route, driver, hour, or operating company is behind a given number,
+filtered to one route at a time. The Deep Dive tab is the most granular of
+the three, filtered down to one route and one driver, and further to a
+specific trip when needed, for the kind of investigation that explains a
+number rather than just locating it: a route's on-time trend against the
+network average, its trip-delay distribution, a map of its stations, and
+its drivers ranked against the route mean. Each tab exposes only the
+filters its own level needs: a date range and a route number on all three,
+with driver ID and hour of day added on the Breakdown tab and trip ID added
+on the Deep Dive tab, so a filter appears once the tab that actually uses
+it does.
+
+\clearpage

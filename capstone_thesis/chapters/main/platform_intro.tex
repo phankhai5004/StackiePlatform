@@ -1,0 +1,233 @@
+\chapter{Two-Tier Warehouse versus Lakehouse under Streaming Ingest}
+\label{ch:platform}
+
+The storage and serving stage of the platform admits the two dominant designs defined in
+\Cref{def:two-tier,def:lakehouse}: the two-tier architecture, in which the streaming
+engine writes directly into a tightly coupled real-time OLAP warehouse (here Apache Doris),
+and the lakehouse, in which it writes into an open table format (Apache Iceberg over
+Apache Parquet) on RustFS object storage, catalogued by Apache Gravitino. The mechanisms
+inside each store, which the results below repeatedly appeal to, are opened in
+\Cref{ch:internals}.
+
+\section{Environment}
+\label{sec:plat-env}
+
+Every measurement in this chapter runs on a three-node cluster of one coordinator and two
+workers, each machine 8 vCPU and 15\,GiB RAM (Intel Xeon Gold 6148 @ 2.40\,GHz) on a
+1\,Gbps LAN, whose theoretical ceiling is $125\,\text{MB/s} = 125{,}000 \times 1\,\text{KB}$
+messages per second. That one cluster carries every component of both architectures, so
+neither leg is given better hardware than the other. All three nodes run a Kafka broker in
+KRaft mode and a Spark worker, 7 cores each for 21 in total; the coordinator additionally
+carries the Spark master and the Doris frontend, and the workers the two Doris backends.
+Beyond those, the coordinator hosts the two services the lakehouse leg depends on: the RustFS
+object store, which holds the Iceberg data files, and the Gravitino Iceberg REST catalog,
+which holds their table metadata. The two-tier leg
+needs no counterpart, because Doris keeps data and metadata inside its own backends. That
+asymmetry is a property of the architectures rather than of the deployment, and it is one
+of the things the comparison is measuring.
+
+Both legs write through each store's own native Spark connector and never through a
+hand-rolled load path, so neither sink is handicapped by an ad hoc integration. The engine
+builds are the same ones the serving-layer study of \Cref{ch:serving} used, so no version
+skew separates the two chapters; only the hardware differs: Doris 4.0.5, Spark 3.5.8 and
+Iceberg 1.11.0 on Java 17, fed by Kafka 4.1.2 in KRaft mode. Every run replays the same
+production stream of $1.002$\,G GPS events from $3{,}077$ buses, in the grid slices of
+\Cref{tab:scale-datasets}.
+
+\Cref{tab:plat:env} collects the hardware, as of the baseline snapshot of 2026-05-30.
+
+\begin{table}[ht]
+\centering
+\caption{Streaming-ingest cluster specification}
+\label{tab:plat:env}
+\begin{tabular}{ll}
+\toprule
+Parameter          & Value \\
+\midrule
+Nodes              & 3 (1 coordinator, 2 workers) \\
+CPU per node       & 8 vCPU (Intel Xeon Gold 6148 @ 2.40\,GHz) \\
+RAM per node       & 15\,GiB \\
+Network            & 1\,Gbps LAN \\
+Operating system   & Ubuntu 24.04.4 LTS, kernel 6.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+One deployment constraint shapes every run. A 15\,GiB node cannot host Doris, Spark, and
+Gravitino at the same time, so only the services of the architecture under test are running
+during a measurement and the other stack is stopped. The rule applies symmetrically to both
+legs and therefore cannot favour either sink, but it does mean the two architectures are
+never resident together, and no result in this chapter should be read as a co-tenancy
+measurement.
+
+\section{Benchmark Plan}
+\label{sec:protocol}
+
+The producer replays one grid dataset (\Cref{sec:workload}) into the shared Kafka topic at
+a fixed offered rate, 20\,K rows/s as the sustained setting and 100\,K as a saturation
+ceiling, and both stores are fed from that one topic by symmetric PySpark jobs that differ
+only in the sink. A run takes a 60\,s warm-up, then measures over a 300\,s steady-state
+window, repeated $n{=}3$ times per cell and reported as mean\,$\pm$\,sd. The Spark
+micro-batch trigger, which sets the commit cadence on both legs, is 10\,s for the
+throughput and freshness runs and 5\,s for the read-under-write and longevity runs; within
+a measurement it is always identical across the two stores, so it can never favour either sink.
+The measured shape is the raw pass-through, one committed row per input event, which
+is the master data that dominates disk as the fleet grows. Every run is recorded in a
+results table, from which this chapter's figures are generated.
+
+\begin{protocol}
+
+That discipline, a warm-up followed by a fixed steady-state window and repeated runs, follows
+established stream-benchmarking practice~\cite{Ifath2025streamline, KarimovEtAl2018}. Only the
+services of the architecture under test run during a measurement, since the 15\,GiB nodes
+cannot host Doris, Spark, and Gravitino simultaneously. Iceberg stands in for the open table
+formats: Delta Lake and Apache Hudi were brought up but proved fragile to commit reliably
+against the RustFS endpoint, and a one-format lakehouse leg keeps the comparison clean
+(\Cref{sec:future-lakehouse-bench}). Every dataset-sensitive metric, the static ones (query
+latency, storage footprint, schema evolution) and the streaming ones (throughput, freshness,
+read-under-write), is reported across the size$\,\times\,$cadence grid, each cell loading or
+replaying identical rows into both stores, so any difference is the store, not the data.
+
+\paragraph{Physical-layout parity.} A store comparison is only meaningful if neither side
+gets a free layout advantage, so the raw tables share one physical design. Both stores are
+day-partitioned on a derived event-time column (Doris event\_dt DATETIME with
+AUTO PARTITION BY RANGE over a day-truncated event time; Iceberg event\_ts TIMESTAMP
+with PARTITIONED BY (days(event\_ts))), and both store rows sorted by
+(vehicle, event\_t): Doris implicitly through its DUPLICATE KEY, Iceberg
+explicitly through a table write order (WRITE ORDERED BY vehicle, event\_t). The
+derived partition column is one extra stored column on both sides and is counted in the
+bytes-per-row figures. Measurement parity follows the same rule: emit\_t is stored
+at millisecond precision in both stores (Doris DATETIME(3)) and the freshness probe
+reads both at milliseconds; the schema-evolution step applies the identical
+ADD COLUMN <c> INT to both; key columns carry NOT NULL in both DDLs; and
+the raw query set filters the partition column with a literal cutoff so both optimizers can
+prune partitions at plan time, and the under-write comparison pins cold and concurrent-write
+passes to the identical literal time window so the delta measures write interference rather
+than result-set growth. Two residual asymmetries are disclosed rather than patched:
+Doris resolves day boundaries in the session time zone while Iceberg's days()
+transform is UTC (a one-partition offset at UTC+7), and Doris buckets rows within a
+partition (HASH(vehicle), 4 buckets) as a requirement of its MPP execution model,
+for which Iceberg has no counterpart that a lakehouse operator would deploy for this
+workload.
+
+\Cref{fig:plat-protocol} summarises the protocol as a whole: the load side varies only the
+grid dataset and the system under test varies only the sink, while the right column of the
+figure lists the \resilonly{seven}\noresilonly{six} measured metrics and the
+physical-layout parity that holds across them.
+
+\begin{figure}[H]
+\centering
+\resilonly{\includegraphics[width=\linewidth]{graphics/Architecture/bench_protocol.pdf}}%
+\noresilonly{\includegraphics[width=\linewidth]{graphics/Architecture/bench_protocol_noresil.pdf}}
+\caption{The measurement protocol}
+\label{fig:plat-protocol}
+\end{figure}
+\end{protocol}
+
+\subsection{Meaning}
+\label{sec:plat-meaning}
+
+This chapter benchmarks
+the two architectures head to head under streaming ingest, where the write path,
+not the read path, is under test; the serving-layer TPC-DS study of \Cref{ch:serving}
+covered the query side, and this chapter is its write-side counterpart. It puts the anchor
+question of \Cref{sec:problem} to the write path, metric by metric.
+
+Each metric answers a different operational question, and none decides the architecture
+alone. Two ask whether a store survives the feed at all. Ingest
+throughput is a floor test rather than a ranking: a store that cannot keep up is disqualified,
+and one that keeps up has spent the question. Freshness, the emit-to-visible delay, is
+where the two designs structurally separate, because a warehouse makes rows visible when a load
+transaction commits while a lakehouse cannot expose a row before its snapshot commits, so the
+commit cadence is a hard floor on how fresh a lakehouse can ever be.
+
+Two price the steady state. Query latency measures the serving path a
+dashboard or an operator actually waits on, and its read-under-write variant measures what that
+path costs while ingest continues, which is the only state a streaming platform is ever in.
+Storage footprint is the recurring cost: on a stream that grows with the fleet, bytes
+per row compounds into the hardware bill, which is why a fixed-codec comparison of the two
+storage engines is worth more than a headline compression ratio.
+
+The last two ask what it costs to keep running. Schema evolution measures
+operational agility, what it costs when the telemetry gains a field, which on a six-month-old
+production feed is a matter of when rather than whether. Longevity asks whether the
+lakehouse's accumulating files and snapshots are a degradation, which would show up as falling
+freshness or throughput, or an operational cost that someone has to schedule and pay.
+
+\subsection{Expectation}
+\label{sec:plat-expectation}
+
+The two designs make different predictions on each metric before any run, and the
+predictions follow from the write and read mechanisms opened in \Cref{ch:internals}.
+Stating them here is what makes the results falsifiable rather than merely descriptive.
+Throughput should tie, because both legs run the identical PySpark pipeline up to the sink
+and at a high offered rate that shared stage is expected to saturate before either commit
+path does; the stores would separate here only if a sink, rather than the shared stage,
+were the bottleneck. Freshness should favour the warehouse structurally rather than
+marginally, since Doris publishes on a load transaction while an Iceberg reader sees
+nothing until a snapshot commits, and the layout parity enforced here adds a sort and a
+range shuffle to every lakehouse micro-batch before that commit can happen.
+
+Query latency should favour the warehouse for the same reason it does at analytical scale
+in \Cref{ch:serving}, Spark paying session start, planning, and task launch on every query
+while a resident MPP backend answers from key-sorted, indexed segments. Read-under-write
+should run the other way and favour the lakehouse, because an Iceberg reader plans against
+an immutable snapshot and is insulated from concurrent writes, whereas a warehouse serves
+queries and absorbs writes on the same backends. Footprint should favour the warehouse on
+this particular stream, where a third to a half of consecutive samples repeat the previous
+position outright, in a way that rewards the key-sorted segment layout, and where
+day partitioning splits Parquet row groups harder than it splits tablets. Schema change
+should be a wash, since adding a nullable column is metadata-only on both sides and should
+touch no data file on either. The size$\,\times\,$cadence grid exists to test whether any
+of these predictions flips with table size or reporting cadence, since a verdict that holds
+in one cell and reverses in another would not be a verdict at all.
+
+\section{Dataset}
+\label{sec:workload}
+
+The workload is a real production dataset of 1.002 billion GPS events from 3{,}077 Ho Chi
+Minh City (HCMC) buses collected over January--June 2025 by the UFMS telematics system,
+stored in Doris as a single wide table. Each event carries (JSON, $\sim$300 bytes) a
+vehicle id, an epoch-second timestamp, speed, heading,
+longitude/latitude, and a set of booleans; the producer stamps a wall-clock emit\_t
+at send time for freshness measurement.
+
+The benchmark workload is a size$\,\times\,$cadence 2$\times$2 grid of whole-vehicle band
+slices drawn from this stream: dense ($\sim$10\,s reporting cadence) and sparse ($\sim$30\,s)
+compositions, each built at 1 and 10\,M rows (\Cref{tab:scale-datasets}), all replayed from
+pre-exported partitioned CSV files for deterministic replay. Crossing size and composition
+isolates the two factors, and every dataset-sensitive metric is reported across the grid, where
+each cell loads identical rows into both stores so any difference is the store, not the
+data. \resilonly{The two dataset-invariant metrics replay a single representative grid feed:
+resilience (recovery is rate$\,\times\,$fault-window bounded) uses the 1M pair, and the
+90-minute longevity study (a looped feed washes out dataset size) uses the dense-10M
+feed.}%
+\noresilonly{The one dataset-invariant metric replays a single representative grid feed: the
+90-minute longevity study (a looped feed washes out dataset size) uses the dense-10M feed.}
+
+The bands are the two lobes of the fleet's reporting-cadence distribution, defined by
+per-vehicle reporting rate over June within the HCMC bounding box: a dense vehicle emits $\geq$4{,}500 rows per active day ($\sim$10\,s
+cadence), a sparse one $\leq$3{,}200 ($\sim$30\,s), with the ambiguous middle band
+dropped so the two compositions stay clean. Whole vehicles are drawn in a deterministic order until the
+target row count is met, so each vehicle's native sampling density is preserved; random
+row-sampling would flatten the very property under test. \Cref{tab:scale-datasets} lists the
+four resulting datasets, each carrying the same five telemetry columns, and the
+$\sim$9$\times$ size step at fixed composition tests scale directly.
+
+\begin{table}[ht]
+\centering
+\caption{The four raw grid datasets}
+\label{tab:scale-datasets}
+\begin{tabular}{lrrr}
+\toprule
+Dataset & Rows & Vehicles & Median per-vehicle gap \\
+\midrule
+dense-1M   & 1{,}117{,}146  & 9   & 10\,s \\
+sparse-1M  & 1{,}008{,}812  & 31  & 30\,s \\
+dense-10M  & 10{,}045{,}107 & 72  & 10\,s \\
+sparse-10M & 10{,}006{,}063 & 292 & 30\,s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\input{chapters/main/platform_results.tex}

@@ -1,0 +1,352 @@
+\chapter{Architecture Benchmark}
+\label{ch:serving}
+
+\section{Experimental Setup}
+\label{sec:ab-experimental-setup}
+
+\subsection{Environment}
+\label{sec:ab-env}
+\label{sec:olap:env}
+
+Every number in this chapter was measured on one machine, and that machine is
+not the streaming cluster of \Cref{sec:plat-env}. The cluster gives three nodes
+of 8\,vCPU and 15\,GiB, and the first attempts to run TPC-DS on it did not
+complete: scale factor 100 exhausted memory and Iceberg metadata grew faster
+than the nodes could hold. The suite was therefore moved to the single large
+host described in \Cref{tab:olap:env}.
+
+Both engines were installed on that one host, each as a single-node deployment,
+and exercised one at a time so that neither competed with the other for cores or
+page cache during its own run. CPU, memory, and disk are therefore identical
+across the two engine configurations of \Cref{sec:olap:method}, which is what makes the ranking
+meaningful. Both stores also read from the same local filesystem: the Iceberg
+warehouse is a directory on the host's SSD, not an object store, so the storage
+medium is held constant and cannot account for any difference between the two.
+It also fixes the scope of the result: nothing here is distributed, so this
+chapter reports how the two storage and execution layers behave on equal
+hardware, not how they scale out across nodes.
+
+The engine builds are the same ones the streaming campaign of
+\Cref{ch:platform} runs on (\Cref{tab:plat:env}): Doris 4.0.5, Spark 3.5.8 with
+the Iceberg 1.11.0 runtime, all on Java 17. Only the hardware differs between
+the two studies, so a difference in behaviour between this chapter and that one
+cannot be blamed on a version skew in the engines themselves. The runs were measured in
+June 2026 on the full SF=100 dataset, $959{,}046{,}402$ rows generated once as $32.2$\,GiB
+of Parquet and loaded into both engines from that one source.
+
+\begin{table}[ht]
+\centering
+\caption{TPC-DS host specification}
+\label{tab:olap:env}
+\begin{tabular}{ll}
+\toprule
+Parameter          & Value \\
+\midrule
+Nodes              & 1 (single host, nothing distributed) \\
+CPU                & 80 Cores Ampere Neoverse-N1, 3.0 GHz \\
+RAM                & 256\,GiB \\
+Storage            & 1\,TB SSD \\
+Operating system   & Fedora Linux 41 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Benchmark Plan}
+\label{sec:ab-plan}
+\label{sec:olap:method}
+
+This study is the query-side instance of the thesis's central comparison: it
+puts the open-table-format serving path and the
+two-tier warehouse head to head on identical decision-support queries. Two
+engines are compared. Both are loaded from the same source Parquet snapshot
+($\sim$32\,GiB) and both are built under one compression codec, lz4, fixed
+to match the streaming footprint comparison of \Cref{ch:platform} so that the two
+chapters' storage figures are comparable in kind. The lakehouse leg, Iceberg/Spark,
+is Apache Iceberg tables queried by Spark SQL, the open-table-format serving path; the
+two-tier leg, Doris, is the MPP store already used as the streaming sink
+(\Cref{sec:plat-env}), here as a stand-alone query engine.
+
+One qualification follows from that naming. A lakehouse as this thesis defines it
+(\Cref{def:lakehouse}) is a table format over columnar files on object storage,
+and the Iceberg leg here reads from the host's local filesystem instead
+(\Cref{sec:olap:env}). This chapter therefore isolates the format and its query engine,
+not the full lakehouse stack; \Cref{ch:platform} measures that stack, object store and
+catalog included. The narrowing strengthens rather than weakens what follows: with both
+engines reading the same local disk, no part of the gap reported below can be attributed to
+object-store round trips, so what remains is the cost of the format and the engine
+themselves.
+
+The same 99 TPC-DS queries (\Cref{sec:olap:dataset}) were executed on each
+engine/codec configuration, translated only where a dialect required it. Every
+statement was run three times and its median wall time taken, so a single slow first
+execution or a transient on the host cannot move a query's reported number; the suite
+totals below are sums over those per-query medians.
+
+\subsubsection{Meaning}
+\label{sec:olap:meaning}
+
+The question this study answers is narrow and practical: at analytical scale, does the
+choice of serving-layer store change what a decision-support workload costs, and by how
+much? The thesis's own query set (\Cref{sec:plat-query}) is three fleet-operations access
+patterns over one wide telemetry table. That is what the platform actually serves, but the
+source-of-truth table gps\_raw (\Cref{sec:domain-params}) is a single flat
+relation whose queries scan, filter by time, and aggregate and never join, so it cannot
+rank two stores as query engines. TPC-DS is the standard instrument for that job: 24 tables
+in a snowflake, 99 queries that join up to a dozen relations, nest correlated subqueries
+and roll up over skewed dimensions, and a published scale factor, so the result is
+comparable outside this thesis. An engine can be fast on the flat shape and slow on the
+snowflake, which is why a ranking on the streaming-ingest workload of \Cref{ch:platform}
+would not by itself predict the ranking here.
+
+Each reported metric decides something different. Total suite wall time is serving
+latency, how long an analyst waits summed over a workload neither store can shortcut.
+Peak single-query memory is a sizing number: it fixes how much RAM a deployment must
+reserve to keep its heaviest query from failing, which is a procurement decision rather than a
+performance one. On-disk footprint is the recurring storage cost, and with the codec
+held fixed on both sides the disk column measures the two storage engines rather than two
+compressors.
+
+No one of these metrics settles the choice on its own. Together they say whether the
+lakehouse's openness is bought at a price worth paying on the read side, which is the
+question \Cref{ch:platform} then asks again from the write side.
+
+\subsubsection{Expectation}
+\label{sec:olap:expectation}
+
+The two designs predict different outcomes before a single query runs, and the predictions
+follow from mechanism rather than from preference. On query time the warehouse should win,
+and by a wide margin: Doris is a vectorised MPP engine with a resident process on every
+backend, so a query costs a plan and a scan over key-sorted, indexed segments, whereas
+Spark starts from a session, plans against catalog metadata, and launches tasks, paying
+that fixed cost on every one of the 99 statements no matter how little data the statement
+touches (\Cref{sec:iceberg-internals}). Peak memory should follow the same direction for
+the same kind of reason, since a shuffle-based engine materialises join and sort state in
+executor memory while an MPP store pushes aggregation down into its storage layer, so the
+heaviest query should be far heavier on the lakehouse side.
+
+Footprint is the one metric where the prediction is a tie rather than a win. Both stores
+are columnar, both compress, and both were loaded from the same Parquet, so their encodings
+are close relatives and no large gap should open, certainly nothing on the scale the first
+two predict. \Cref{sec:olap:results} bears out all three, and the size of the gap on each
+is what the rest of the chapter reports.
+
+\section{Dataset}
+
+\label{sec:olap:dataset}
+
+TPC-DS models the decision-support workload of a retail business that sells
+through three channels (store, catalog, and web), and it is deliberately harder
+than its predecessor TPC-H: the schema is a snowflake with shared conformed
+dimensions rather than a single star, and the query set was drawn from a
+taxonomy of reporting, ad-hoc, iterative, and data-mining
+questions~\cite{NambiarPoess2006}. The data is synthetic, and this study loads
+the pre-generated SF=100 Parquet snapshot published with the
+TPCDS\_PySpark toolkit~\cite{CanaliTPCDSPySpark} rather than
+regenerating it, which removes generator-version drift as a source of variation
+against any other study using the same snapshot.
+
+A scale factor of 100 means roughly 100\,GB of raw generated flat files. The
+scaling rule is not uniform across the schema: the seven fact tables grow
+linearly with the scale factor, while the dimensions grow sub-linearly or not at
+all, so date\_dim holds the same 73{,}049 rows at every scale and
+customer grows only twentyfold between SF=1 and SF=100.
+\Cref{tab:olap:schema} lists all 24 tables with their generator row counts at
+SF=100. The seven fact tables carry $99.4$\% of the rows, and a single one of
+them, inventory, carries more than the other six combined.
+
+\begin{table}[ht]
+\centering
+\caption{The 24 TPC-DS tables and their row counts}
+\label{tab:olap:schema}
+\small
+\begin{tabular}{@{}lr@{\hskip 2.5em}lr@{}}
+\toprule
+\textbf{Fact table} & \textbf{Rows} & \textbf{Dimension table} & \textbf{Rows} \\
+\midrule
+inventory       & 399{,}330{,}000 & customer               & 2{,}000{,}000 \\
+store\_sales    & 287{,}997{,}024 & customer\_demographics & 1{,}920{,}800 \\
+catalog\_sales  & 143{,}997{,}065 & customer\_address      & 1{,}000{,}000 \\
+web\_sales      &  72{,}001{,}237 & item                   &   204{,}000 \\
+store\_returns  &  28{,}795{,}080 & time\_dim              &    86{,}400 \\
+catalog\_returns&  14{,}404{,}374 & date\_dim              &    73{,}049 \\
+web\_returns    &   7{,}197{,}670 & catalog\_page          &    20{,}400 \\
+                         &                 & household\_demographics&     7{,}200 \\
+                         &                 & web\_page              &     2{,}040 \\
+                         &                 & promotion              &     1{,}000 \\
+                         &                 & store                  &       402 \\
+                         &                 & reason                 &        55 \\
+                         &                 & call\_center           &        30 \\
+                         &                 & web\_site              &        24 \\
+                         &                 & income\_band           &        20 \\
+                         &                 & ship\_mode             &        20 \\
+                         &                 & warehouse              &        15 \\
+\midrule
+\textbf{7 fact tables}   & \textbf{953{,}722{,}450} & \textbf{17 dimensions}  & \textbf{5{,}315{,}455} \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Total, 24 tables}} & \textbf{959{,}037{,}905} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The column definitions of the seven fact tables are identical across the three
+engines up to dialect: every
+fact table is a list of surrogate-key foreign keys (\_sk columns) into
+the dimensions plus a block of DECIMAL(7,2) measures, which is what
+makes the workload join-heavy rather than scan-heavy.
+
+\Cref{fig:olap:erd-store} draws that structure for the store channel: fact tables are
+blue and dimensions grey, each box lists key columns only, and every edge is a
+fact-to-dimension reference with the crow's foot at the many side (dimension-to-dimension
+references appear as FK rows but are not drawn).
+The store\_sales and store\_returns tables reach almost the same ten
+dimensions, so a query that compares sales against returns joins each fact to
+the same conformed dimension rows rather than to a private copy. Sharing
+dimensions across channels is what makes the schema a snowflake instead of three
+independent stars, and it concentrates the join load: date\_dim is
+referenced by 14 of the other 23 tables, and across the whole schema the 24
+tables carry 104 foreign-key columns forming 79 distinct table-to-table
+relationships. The inventory table is the exception, a periodic-snapshot fact
+tied to only three dimensions and to no channel at all, drawn dashed in the
+figure. The catalog and web channels have the same shape with wider fact tables
+(17 foreign keys each, since those channels record a billing party and a
+shipping party separately).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{graphics/OLAP/tpcds_erd_store.pdf}
+\caption{The store channel of the TPC-DS schema}
+\label{fig:olap:erd-store}
+\end{figure}
+
+The query suite is the standard set of 99 TPC-DS queries, run with the query text shipped
+with TPCDS\_PySpark~\cite{CanaliTPCDSPySpark} so that all engines execute the same
+valid ANSI-flavoured SQL.
+
+\section{Results and Discussion}
+\label{sec:ab-results-discussion}
+
+\subsection{Result}
+\label{sec:ab-result}
+\label{sec:olap:results}
+
+\begin{table}[ht]
+\centering
+\caption{TPC-DS SF=100 results}
+\label{tab:olap}
+\begin{tabular}{lrrrr}
+\toprule
+Engine & Total query (s) & Mean (s) & Peak mem (GiB) & Disk (GiB) \\
+\midrule
+Iceberg/Spark & 4528 & 45.7 & 226 & 32.2 \\
+Doris         &  114 &  1.2 &  22 & 26.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:olap} collects the totals, and this section takes the metrics of
+\Cref{sec:olap:meaning} in turn: query time first, then peak memory and on-disk footprint.
+Its query-time column sums the per-query medians over the 99 queries and its memory column
+is the largest single-query peak, with lz4 set on both engines over the $959$\,M rows.
+\Cref{fig:olap:query} plots total query wall time (log scale).
+The separation is large: \textbf{Doris is $\sim$40$\times$ faster than Iceberg/Spark}. Doris
+completes the full 99-query suite in $\sim$114\,s against $\sim$4.5\,ks for
+Spark, and the per-query medians are $0.29$\,s against $13$\,s. The gap
+reflects architecture: Doris is a purpose-built vectorised MPP engine with local
+columnar storage and rich indexing, whereas Spark pays repeated query planning,
+JVM, and task startup on every one of the 99 statements. Both engines read the
+same local SSD here (\Cref{tab:olap:env}), so none of this is a storage-medium
+effect; it is the fixed per-query pipeline, session, planning, and metadata round
+trips before the first data byte, that also flattens the lakehouse's latency in
+the streaming head-to-head (\Cref{sec:iceberg-internals}), where object-store
+round trips are added on top of it. TPC-DS merely multiplies that fixed cost by
+99 queries.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.75\linewidth]{graphics/OLAP/fig_olap_query.pdf}
+\caption{TPC-DS suite wall time}
+\label{fig:olap:query}
+\end{figure}
+
+\paragraph{Peak memory.} The worst-case single-query peak follows the speed
+ordering: Doris
+$\sim$22\,GiB against $\sim$226\,GiB for Iceberg/Spark on the 256\,GiB host, a
+factor of ten. The per-query distribution (\Cref{fig:olap:memdist}, where the box is the
+IQR and outliers are drawn as points) is more revealing than the max alone. Iceberg/Spark is heavy across the board, with a
+median peak of $\sim$19\,GiB and the wider tail, so a typical Spark query
+already costs close to what the worst Doris query costs. Doris is the
+more predictable of the two: a tight band from $\sim$1\,GiB to $\sim$21\,GiB
+with a median of $\sim$3.5\,GiB. For capacity planning that is the difference
+that matters. Doris sizes to a known ceiling, whereas the lakehouse path needs
+most of a 256\,GiB host kept free to survive its own tail.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.72\linewidth]{graphics/OLAP/fig_olap_mem_dist.pdf}
+\caption{Per-query peak-memory distribution}
+\label{fig:olap:memdist}
+\end{figure}
+
+\Cref{fig:olap:pareto} places each configuration on a memory/time plane (using
+the worst-case peak); Doris sits in the lower-left, cheap on both axes, and
+dominates the lakehouse path outright.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.62\linewidth]{graphics/OLAP/fig_olap_pareto.pdf}
+\caption{Query memory versus query time}
+\label{fig:olap:pareto}
+\end{figure}
+
+\paragraph{Storage footprint.} \Cref{fig:olap:storage} shows the on-disk size. Both
+engines compress the data to
+$3.4$\% and $4.0$\% of the $\sim$797\,GiB uncompressed pandas representation, a $96$ to $97\%$
+reduction, so on this workload the choice of store changes the storage bill by far less
+than it changes the query bill. Doris materialises the 24 tables in $26.8$\,GiB against
+$32.2$\,GiB for Iceberg/Spark, about $17\%$ leaner. The reference line is the $32.2$\,GiB
+source Parquet: the lz4 Iceberg tables land level with it, which is what a like-for-like
+format comparison should produce, and only Doris's key-sorted segments fall below it. A gap
+of that size is worth noting and not worth deciding on.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.75\linewidth]{graphics/OLAP/fig_olap_storage.pdf}
+\caption{On-disk footprint per engine}
+\label{fig:olap:storage}
+\end{figure}
+
+\subsection{Result Summary}
+\label{sec:ab-result-summary}
+\label{sec:olap:summary}
+
+\Cref{tab:olap:summary} collects the verdict metric by metric.
+
+\begin{table}[ht]
+\centering
+\caption{Serving-layer verdict per metric}
+\label{tab:olap:summary}
+\begin{tabular}{lrrl}
+\toprule
+Metric & Doris & Iceberg/Spark & Winner \\
+\midrule
+Suite wall time (s)                    & 114  & 4528  & Doris ($\sim$40$\times$) \\
+Mean per query (s)                     & 1.2  & 45.7  & Doris \\
+Worst-case query memory (GiB)          & 21.8 & 225.8 & Doris ($\sim$10$\times$) \\
+Median query memory (GiB)              & 3.5  & 19.1  & Doris \\
+Footprint (GiB)                        & 26.8 & 32.2  & Doris ($17\%$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For this analytical workload Doris is the better serving-layer choice, but the
+margin is not the same on every metric. It wins decisively on query time
+($\sim$40$\times$) and on worst-case query memory ($\sim$10$\times$), while on
+disk the gap is $17\%$, an order of magnitude smaller. The separation is in execution, not
+in storage efficiency. This independently corroborates the decision to use Doris
+as the streaming sink (\Cref{sec:plat-env}): the same store that ingests the
+stream also serves historical analytics efficiently, avoiding a second
+analytical system. The lakehouse pays an order-of-magnitude query-latency premium
+for that openness\tradeoffsonly{, the trade-off summarised in \Cref{tab:arch-tradeoffs}}. The
+second caveat is hardware: this study used
+a single large host, whereas the streaming results use the small 3-node
+cluster, so the two sets of numbers must not be compared directly.

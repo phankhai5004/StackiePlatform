@@ -1,0 +1,155 @@
+\documentclass[12pt]{report}
+\usepackage[fontsize=13pt]{scrextend}
+\usepackage[a4paper,top=2cm,bottom=2cm,left=3cm,right=2cm]{geometry}
+% \usepackage{svg}
+\usepackage{tgtermes}
+\usepackage{fontspec}
+\usepackage{biblatex}
+\addbibresource{sections/ref.bib}
+% \usepackage{pgfsys}
+% \usepackage{transparent}
+\setmainfont{Times New Roman}
+\usepackage{eso-pic}
+\usepackage{tikz}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{tabularx}
+\usepackage{amsmath}
+\usetikzlibrary{positioning}
+\usepackage{anyfontsize}
+\usepackage{float}
+\usepackage{titlesec}
+\usepackage{listings}
+\usepackage{lscape}
+\linespread{1.5}
+\usepackage{hyperref}
+\usepackage{longtable}
+\hypersetup{
+    colorlinks,
+    citecolor=black,
+    filecolor=black,
+    linkcolor=black,
+    urlcolor=black
+}
+\usepackage{subcaption}
+
+
+\lstset{
+    basicstyle=\small\ttfamily, % Small font size
+    numbers=left,
+    frame=single,
+}
+\usepackage{pgfplots} % Required for the TikZ figure
+\pgfplotsset{compat=1.17} % Ensure compatibility with the latest version of pgfplots
+
+\newcommand{\Khang}[1]{\textcolor{red!70!pink}{\textbf{\textit{#1}}}}
+
+% Define chapter font size to be 15pt
+\titleformat{\chapter}[display]{\normalfont\huge\bfseries}{\chaptertitlename\ \thechapter}{20pt}{\Huge}
+
+% --- additions required to typeset the migrated thesis content -------------
+% (technical prerequisites only; every line of the template's own preamble
+% above is unchanged)
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{booktabs}
+\usepackage[nameinlink]{cleveref}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[chapter]
+% The 2026-08-28 restructure (Thesis Structure.md) nests some migrated content
+% one level deeper (subsubsection), so number/list down to that depth too.
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{3}
+
+% Content toggles carried over unchanged from the previous build, all
+% currently OFF, matching the thesis.pdf this content was migrated from.
+% Flip a \dots false to \dots true to restore the corresponding material.
+\usepackage{comment}
+\excludecomment{bdcluster}
+
+\newif\ifdeployment
+\deploymentfalse
+\ifdeployment
+  \includecomment{deployment}
+  \newcommand{\deploymentonly}[1]{#1}
+\else
+  \excludecomment{deployment}
+  \newcommand{\deploymentonly}[1]{}
+\fi
+
+\newif\iftradeoffs
+\tradeoffsfalse
+\iftradeoffs
+  \includecomment{tradeoffs}
+  \newcommand{\tradeoffsonly}[1]{#1}\newcommand{\notradeoffsonly}[1]{}
+\else
+  \excludecomment{tradeoffs}
+  \newcommand{\tradeoffsonly}[1]{}\newcommand{\notradeoffsonly}[1]{#1}
+\fi
+
+\newif\ifprotocol
+\protocolfalse
+\ifprotocol
+  \includecomment{protocol}
+  \newcommand{\protocolonly}[1]{#1}
+\else
+  \excludecomment{protocol}
+  \newcommand{\protocolonly}[1]{}
+\fi
+
+\newif\ifresil
+\resilfalse
+\ifresil
+  \includecomment{resilience}\excludecomment{noresilience}
+  \newcommand{\resilonly}[1]{#1}\newcommand{\noresilonly}[1]{}
+\else
+  \excludecomment{resilience}\includecomment{noresilience}
+  \newcommand{\resilonly}[1]{}\newcommand{\noresilonly}[1]{#1}
+\fi
+% ---------------------------------------------------------------------------
+
+\begin{document}
+
+\input{sections/cover-page}
+\setmainfont{Times New Roman}
+
+\clearpage
+\pagenumbering{roman} 
+\input{sections/ins-signature}
+
+\input{sections/decl-of-authen}
+
+\input{sections/ack}
+
+\input{sections/abstract}
+
+\input{sections/table-of-glossary}
+
+% \input{sections/list-of-abbreviations}
+
+\input{sections/contents}
+
+\listoftables
+\newpage
+
+\listoffigures
+\newpage
+
+\pagenumbering{arabic}
+
+\input{chapters/main/introduction.tex}           % 1  Introduction (blank: no ref cited)
+\input{chapters/main/theoretical-background.tex} % 2  Theoretical Background
+\input{chapters/main/related-works.tex}          % 3  Related Works
+\input{chapters/main/architecture-benchmark.tex} % 4  Architecture Benchmark
+\input{chapters/main/system-design-c4.tex}       % 5  System Design (C4 model, blank)
+\input{chapters/main/system-evaluation.tex}      % 6  System Evaluation (blank)
+\input{chapters/main/results-and-discussion.tex} % 7  Results and Discussion
+\input{chapters/main/conclusion.tex}             % 8  Conclusion and Future Works (blank)
+
+\input{sections/references}
+
+\appendix
+\input{sections/appendixes/appendix}  % Storage Engine Internals (old Chapter 7)
+\input{sections/appendixes/plan}
+
+\end{document}

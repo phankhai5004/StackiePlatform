@@ -1,0 +1,94 @@
+\chapter{Conclusion and Future Works (IN-REVIEW)}
+\label{ch:conclusion-new}
+
+% Migrated from thesis_report/chapters/main/discussion.tex (2026-08-30).
+% Written for the two-tier-vs-lakehouse storage benchmark only; predates
+% and does not mention the GPS-to-GTFS/star-schema pipelines, dashboard,
+% alert service, or AI bot added later in this rewrite. Flagged IN-REVIEW
+% pending a rewrite that covers the platform's full, current scope.
+
+\section{Limitations and Future Work}
+\label{sec:limitations}
+\label{sec:future-lakehouse-bench}
+
+The results measure two particular systems on one workload and two sets of hardware. Six
+limits bound them, each with the extension that would lift it.
+
+Three of them bound the scope of the comparison. Iceberg stands alone for the lakehouse:
+Delta Lake and Apache Hudi were brought up and neither committed reliably against the RustFS
+S3 endpoint (Hudi initialises its timeline but writes no data files), so reporting them would
+have measured the endpoint rather than the format. The mechanisms the results rest on, no
+visibility before a snapshot commits and linear small-file growth from frequent commits, are
+shared by all three designs, so the direction should transfer; the constants should not, since
+Delta's JSON log and Hudi's merge-on-read timeline price a commit differently, and a
+three-format re-test on a better-supported S3 implementation would settle it. Spark is likewise
+the only streaming engine, and the ingest tie comes from that shared stage saturating before
+either sink, which is a Spark result: another engine could move the bottleneck onto the sinks,
+where the stores would separate. Only the raw pass-through shape is reported, because the
+aggregated shape predates the layout-parity DDLs and is archived rather than reported.
+
+Two more bound the resolution of the measurement. The saturation knee is not located: the rate
+grid has only two points, 20\,K sustained and a 100\,K ceiling at which both stores commit
+$\sim$25--29\,K rows/s, and a finer sweep would pin the sustainable rate between them.
+Maintenance is bounded at 90 minutes, over which debt accrues linearly with no freshness drift,
+but the maintenance pass aborted on object-store read timeouts, so the repayment cost is
+identified and not measured. That is the weakest quantitative claim in \Cref{ch:platform}, and
+horizons of days remain open.
+
+The last is a matter of control. The serving study of \Cref{ch:serving} ran on one host with
+single-node engines and only three executions per query, a thinner protocol than the streaming
+grid's. Its query-time and memory ranking survives both, those margins being orders of
+magnitude, but its footprint is a single measurement at one scale rather than a swept one; the
+comparison that varies scale is the fixed-lz4 grid of \Cref{ch:platform}.
+
+Scale bounds all of it. Three nodes behind a 1\,Gbps LAN cap the throughput analysis; 8 to
+16 cloud nodes would give curves past that ceiling and comparability with published results.
+The more portable direction is to report scalability directly, the resource demand
+needed to sustain a rising load, which is hardware-relative rather than absolute~\cite{HenningHasselbring2024Scalability}.
+
+Beyond the storage benchmark, the platform work of \Cref{ch:sysdesign-c4,ch:sysevaluation}
+opens its own directions: the GPS-to-GTFS and GTFS-to-star-schema pipelines, the Bus Ops
+dashboard, the alert service, and the AI bot were each evaluated on their own terms
+(\Cref{sec:pipeline-gps-gtfs,sec:pipeline-gtfs-star,sec:dashboard-aibot-results}) rather than
+against one another, and a natural next step is to fold their results into the same kind of
+head-to-head comparison this chapter draws for storage.
+
+\section{Findings and Outlook}
+
+This thesis presented a head-to-head benchmark of two storage architectures for a streaming
+data platform on the HCMC bus GPS stream, a two-tier OLAP warehouse against an
+open-table-format lakehouse, with the streaming engine held fixed so the comparison
+isolates the storage layer. The central finding, that the two-tier warehouse serves one to
+two orders of magnitude faster than the lakehouse query path while the lakehouse offers
+open, cheap, evolvable storage, gives practitioners a concrete basis for choosing a
+streaming-platform storage architecture rather than a single headline number.
+
+The real-data workload (1.002 billion GPS events, replayed as a size$\,\times\,$cadence
+grid of whole-vehicle slices), the two-architecture comparison measured on both the query
+side (TPC-DS, \Cref{ch:serving}) and the streaming-ingest side (\Cref{ch:platform}), the
+per-metric mechanistic analysis, and the open-source artifact release (producer, sink jobs,
+and benchmark harness) distinguish this work from synthetic benchmark studies and make the
+results directly applicable to the HCMC bus telematics context. The head-to-head
+streaming-ingest benchmark
+showed that on the raw master data, the workload that grows with the fleet, the two-tier
+warehouse outperforms the lakehouse on every metric measured: the two stores tie on ingest
+rate, and the warehouse is fresher at the median, serves queries 7--41$\times$ faster,
+changes schema online one to two orders of magnitude quicker, and is the 1.6--1.8$\times$
+denser store at a fixed codec, robustly across a $\sim$9$\times$ size step, with the
+data's composition setting the density margin. Over sustained ingest the lakehouse accrues
+file and snapshot debt linearly with no freshness or metadata degradation within a
+90-minute horizon, but the standard maintenance pass on that debt itself aborted on
+object-store read timeouts, so its real cost at this timescale is scheduled, and here
+unfinished, maintenance rather than measured degradation. The lakehouse's architectural
+advantages, open Parquet files on cheap object storage readable in place by any engine,
+remain real but are not performance advantages on this cluster and workload, which is why
+the two architectures are best deployed as complements
+(\Cref{sec:limitations} states what the comparison does not settle).
+
+Alongside that storage finding, the platform built in \Cref{ch:sysdesign-c4,ch:sysevaluation}
+shows that the same warehouse can carry a full operational surface, GTFS and star-schema
+pipelines, a drill-down dashboard, a push-based alert service, and a text-to-SQL AI bot,
+without a lakehouse's decoupled storage: \Cref{sec:pipeline-gps-gtfs,sec:pipeline-gtfs-star,sec:dashboard-aibot-results}
+report how each of those pieces performs on its own terms.
+
+\clearpage
