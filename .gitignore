@@ -56,6 +56,8 @@ comment.cut
 *.key
 *_authkeys*.bak
 ir_*.bak
+*.ovpn
+ovpn.txt
 
 # ── OS ──────────────────────────────────────────────────
 .DS_Store
