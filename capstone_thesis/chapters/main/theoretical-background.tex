@@ -1,6 +1,22 @@
 \chapter{Theoretical Background}
 \label{ch:theory}
 
+This chapter lays out the terminology the rest of the thesis is built on. None of it is
+original; it exists so that later chapters can name a mechanism once, precisely, and refer
+back to it instead of re-explaining it every time it matters. \Cref{sec:tb-streaming}
+defines the vocabulary of a continuous data stream itself, event time versus processing
+time, the micro-batch, and the commit, the operation the two architectures under
+comparison turn out to disagree about most. \Cref{sec:tb-storage} breaks an analytical
+store down into the four layers a warehouse fuses and a lakehouse keeps separate, and
+names the two architectures, two-tier and lakehouse, that the rest of the thesis
+benchmarks against each other. \Cref{sec:tb-lakehouse}
+opens the lakehouse side specifically, the snapshot, the manifest, partitioning,
+compaction, and the small-files problem, the mechanisms a table format has to manage that
+a warehouse does not expose. \Cref{sec:tb-metrics} defines the handful of metrics, commit
+rate, freshness, and storage density, that the benchmark chapters report every result
+against. \Cref{sec:tb-llm} closes the chapter with the large language model and text-to-SQL,
+the two terms the AI bot's design in \Cref{ch:sysdesign-c4} depends on.
+
 \section{Data streaming}
 \label{sec:tb-streaming}
 
@@ -136,53 +152,6 @@ The choice between them trades serving latency and operational simplicity, which
 warehouse, against open multi-engine access over cheap storage, which favours the lakehouse;
 \Cref{ch:serving} and \Cref{ch:platform} measure which way it falls here.
 
-\section{Data Processing (IN-REVIEW)}
-\label{sec:domain-queries}
-% Migrated from thesis_report/chapters/main/domain.tex, section
-% "What the Platform Must Serve" (2026-08-30). Written for the
-% two-tier-vs-lakehouse storage benchmark's query design; flagged
-% IN-REVIEW pending a check against this thesis's wider scope.
-
-Fleet operations, not a benchmark suite, decide what the serving layer is asked for. Three
-access patterns cover the day-to-day work of a bus operator, and they are the three queries
-the storage comparison runs against both stores (\Cref{sec:plat-query}).
-
-\begin{itemize}
-  \item \textbf{One vehicle, recent history.} A dispatcher handling a complaint, a
-        breakdown, or a schedule deviation pulls a single bus's track over the last hour.
-        The filter is an equality on \texttt{vehicle} plus a short time range, which is
-        exactly the leading edge of the sort order, so this is the query the serving store
-        should answer from an index rather than a scan.
-  \item \textbf{The whole fleet, one time window.} The control-room view is the opposite
-        shape: every vehicle over the last hour, ordered by time. It touches one or two day
-        partitions but all keys inside them, so it measures how well the store prunes on the
-        partition column and how cheaply it streams an ordered range.
-  \item \textbf{Per-vehicle behaviour over the full history.} Driver scoring and safety
-        reporting ask a different question: over each vehicle's ordered track, how often does
-        the speed jump between consecutive samples. Expressed in SQL this is a \texttt{LAG}
-        window partitioned by vehicle, a full partition and sort rather than a hash
-        aggregate, and it is the only one of the three whose cost grows with the table.
-\end{itemize}
-
-These become Q1, Q2, and Q3 of \Cref{sec:plat-query} unchanged. The point of deriving them
-here is that they are not synthetic: the first two are the hot path a dispatcher waits on,
-which is why serving latency is worth an axis at all, and the third is the analytical
-shape that decides whether the streaming sink can double as the store the analysts query.
-
-Two further operational facts shape the benchmark. Freshness matters at the scale of a
-control-room refresh rather than a report deadline: a dispatcher acting on a position that
-is tens of seconds stale is acting on a bus that has moved a block, so the gap between a
-store that makes each micro-batch visible synchronously and one that publishes a snapshot
-chain is an operational difference and not a microbenchmark artifact. Schema change is a
-recurring event rather than a one-off migration: the fleet's telematics units are not
-homogeneous, the payload arrives as two message types (\texttt{WayPoint} and
-\texttt{BusWayPoint}), and the \texttt{analog1}/\texttt{analog2} channels exist precisely so
-that a retrofitted sensor can be carried without a new message. Adding a column to a live
-telemetry table is therefore something an operator does while ingest continues, which is why
-the comparison measures it online rather than offline.
-
-\clearpage
-
 \section{Lakehouse}
 \label{sec:tb-lakehouse}
 
@@ -283,7 +252,7 @@ compression codec on both stores, so that the number measures the storage engine
 two different compressors (\Cref{sec:plat-footprint}).
 \end{definition}
 
-\section{LLM}
+\section{Large Language Models}
 \label{sec:tb-llm}
 
 \begin{definition}[Large language model (LLM)]

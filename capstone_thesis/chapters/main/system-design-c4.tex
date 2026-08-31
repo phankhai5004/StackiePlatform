@@ -4,9 +4,24 @@
 % Follows the C4 model. No source reference was cited for this chapter; the
 % diagrams below are original, redrawn from the platform's overall
 % architecture sketch to separate it into the C4 abstraction levels. The
-% Code level is added only for the one component, the AI bot, whose
-% internal flow is involved enough to warrant it; every other component
-% stops at Component.
+% Code level is added for the four components whose internal flow is
+% involved enough to warrant it -- the two processing pipelines, the
+% alert service and the AI bot; every other component stops at Component.
+
+This chapter describes the platform this thesis builds and benchmarks, Stackie, at four
+levels of zoom. We follow the C4 model~\cite{BrownC4Model}, a way of documenting software
+architecture as a set of nested diagrams, Context, Container, Component, and Code, each
+one zooming in on a part of the last without repeating what the wider view already
+showed. Adopting it here is meant to give a clear picture of how Stackie serves each kind
+of user, and, underneath that, of what each of its components is and how it actually
+operates. \Cref{sec:c4-context} is the widest view, the platform as one box and who sits
+on its boundary. \Cref{sec:c4-container} opens that box into the deployable services
+inside it, Kafka, Spark, Doris, and the rest. \Cref{sec:c4-component} zooms in again on two
+of those containers, the two data-processing pipelines and the consumption layer serving
+dashboards, alerts, and the AI bot, breaking each into its internal parts.
+\Cref{sec:c4-code} goes one level further still, tracing the four components whose internal
+flow is involved enough to be worth following step by step: the two pipelines, the alert
+service, and the AI bot.
 
 \section{Context}
 \label{sec:c4-context}
@@ -18,7 +33,7 @@ and out, not how any of it is built.
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{graphics/OverallArchitecture/fig_c4_context.pdf}
-\caption{C4 context diagram of Stackie's role in the data flow to each type of user}
+\caption{Stackie's role in the data flow to each type of user}
 \label{fig:c4-context}
 \end{figure}
 
@@ -51,7 +66,7 @@ independently deployable pieces, the containers, that make it up.
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{graphics/OverallArchitecture/fig_c4_container.png}
-\caption{C4 container diagram of Stackie's internal architecture}
+\caption{Stackie's internal architecture}
 \label{fig:c4-container}
 \end{figure}
 
@@ -100,7 +115,7 @@ turns what lands in storage into something an actor actually sees.
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{graphics/OverallArchitecture/fig_c4_component.pdf}
-\caption{C4 component diagram of the two pipelines exchanging data between Spark and Doris}
+\caption{The two pipelines exchanging data between Spark and Doris}
 \label{fig:c4-component}
 \end{figure}
 
@@ -151,7 +166,7 @@ same Doris data turns into something an actor actually sees.
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{graphics/OverallArchitecture/fig_c4_component_consumption.pdf}
-\caption{C4 component diagram of the consumption layer serving dashboards, alerts, and the AI bot}
+\caption{The consumption layer serving dashboards, alerts, and the AI bot}
 \label{fig:c4-component-consumption}
 \end{figure}
 
@@ -183,11 +198,115 @@ install anything new to use.
 \section{Code}
 \label{sec:c4-code}
 
+\subsection{Raw GPS to GTFS Pipeline}
+\label{sec:c4-code-pipeline-gps}
+
+The first of the two pipelines from \Cref{sec:c4-component-pipelines} is the
+one this thesis optimizes and benchmarks, and its internal flow is involved
+enough to warrant tracing at the code level;
+\Cref{fig:c4-code-pipeline-gps} follows one run of it from configuration
+through to the tables it writes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\linewidth]{graphics/OverallArchitecture/fig_c4_code_pipeline_gps.pdf}
+\caption{Code-level flow of the raw-GPS-to-GTFS pipeline}
+\label{fig:c4-code-pipeline-gps}
+\end{figure}
+
+\Cref{fig:c4-code-pipeline-gps} names each step but leaves what it actually
+does to the surrounding text, which this paragraph now supplies, step by
+step in the same order. \textit{Load Spark} builds the Spark session from
+the run's configuration. \textit{Load Data} then loads everything that
+session needs: the raw GPS pings for the dates being processed, the static
+route geometry (each route's terminals and stop path), and a handful of
+small reference tables (which vehicle runs which route, drivers, vehicles).
+\textit{Clean} drops any ping whose timestamp will not parse, anything
+outside normal operating hours, and duplicate pings, while \textit{Filter}
+narrows what is left down to vehicles on the routes being processed.
+\textit{Stage 1 --- Extract} segments each of those vehicles' pings into
+discrete trips by detecting when it enters and leaves a route terminal.
+\textit{Stage 2 --- Map Match \& Decode} then map-matches every point in a
+trip onto the route's path and runs a Hidden Markov Model over the matched
+points to decode which ones fall at a stop versus in transit between stops,
+from which each trip's per-stop arrival and departure times are derived.
+\textit{Write Out} closes the pipeline by writing the resulting trips and
+stop-times tables, along with two data-quality scorecards, back to the
+warehouse.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/OverallArchitecture/fig_pipeline1_schema.pdf}
+\caption{Schema reshaped by the pipeline, raw GPS to GTFS}
+\label{fig:pipeline1-schema}
+\end{figure}
+
+\Cref{fig:pipeline1-schema} shows the shape of that reshaping: the raw GPS
+columns on the left collapse into the GTFS trip and stop-time tables on the
+right, keyed against the static route reference data seeded separately. The
+raw schema itself, every column gps\_raw carries and what each one
+means, is described in full in \Cref{sec:domain-params}; this figure only
+tracks where those columns end up.
+
+\clearpage
+
+\subsection{GTFS to Dimensional Schema Pipeline}
+\label{sec:c4-code-pipeline-star}
+
+The second pipeline from \Cref{sec:c4-component-pipelines} reads back what
+the first one wrote and reshapes it into the dimensional model the dashboards
+query; \Cref{fig:c4-code-pipeline-star} follows one run of it end to end.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\linewidth]{graphics/OverallArchitecture/fig_c4_code_pipeline_star.pdf}
+\caption{Code-level flow of the GTFS-to-dimensional-schema pipeline}
+\label{fig:c4-code-pipeline-star}
+\end{figure}
+
+As with the first pipeline, \Cref{fig:c4-code-pipeline-star} names the
+steps and this paragraph explains them, in the same order. \textit{Load
+Spark} builds the Spark session; unlike the first pipeline, this one is a
+single module with no split into stages. \textit{Load Data} then loads the
+GTFS tables the first pipeline writes, plus the static reference tables
+around them (routes, stations, drivers, vehicles, companies, schedules),
+from the warehouse. \textit{Build Dimensions} derives the date,
+time-of-day, direction, and operator dimensions, which are cheap to
+recompute in full on every run because they hold no history of their own.
+\textit{Build Tracked Dimensions} builds the remaining four, route, driver,
+vehicle, and station, differently: each is a slowly changing dimension
+(type 2), so an unchanged row is left alone while a changed one closes its
+old version and opens a new one, and every dimension, generated or
+tracked, ends with its natural key turned into a surrogate key.
+\textit{Match Schedule} then matches every trip against its closest
+scheduled departure to work out how far it ran from schedule, and
+\textit{Build Fact: Trips} uses that match together with the dimension
+keys to build one row per trip, carrying its delay and on-time flags.
+\textit{Build Fact: Stop Events} builds the second fact table the same
+way, one row per stop visit joined to seven of the same dimensions, with
+its own arrival, departure, and dwell time. \textit{Write Out} closes the
+pipeline by writing all ten dimension and fact tables back to the
+warehouse.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/OverallArchitecture/fig_pipeline2_schema.pdf}
+\caption{Schema reshaped by the pipeline, GTFS to star schema}
+\label{fig:pipeline2-schema}
+\end{figure}
+
+\Cref{fig:pipeline2-schema} shows the same reshaping for this pipeline: the
+GTFS tables on the left fan out into the conformed dimensions in the
+middle and the two fact tables on the right, one at trip grain and one at
+stop-visit grain.
+
+\clearpage
+
 \subsection{Alert Service}
 \label{sec:c4-code-alert}
 
 The alert service from \Cref{sec:c4-component-consumption} has the
-simpler of the two code-level flows in this section, since nothing in it
+simpler of the two consumption-layer flows in this section, since nothing in it
 waits on a person to ask anything; \Cref{fig:c4-code-alert} follows one
 run of it end to end.
 
@@ -218,8 +337,8 @@ Chat posts the finished report to the supervisor's space.
 \label{sec:c4-code-aibot}
 
 The AI bot service from \Cref{sec:c4-component-consumption} is the other
-component in this platform whose internal flow is worth tracing down to
-the code level; \Cref{fig:c4-code-aibot} follows a question through it end
+consumption-layer component whose internal flow is worth tracing down
+to the code level; \Cref{fig:c4-code-aibot} follows a question through it end
 to end.
 
 \begin{figure}[H]

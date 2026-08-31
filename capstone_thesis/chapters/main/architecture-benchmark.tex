@@ -1,6 +1,14 @@
 \chapter{Architecture Benchmark}
 \label{ch:serving}
 
+This chapter runs the industry's standard decision-support benchmark, TPC-DS, on the
+two-tier warehouse and the lakehouse to fix their query-side ranking on neutral ground
+before \Cref{ch:platform} turns to the write path. \Cref{sec:ab-experimental-setup}
+describes the cluster and the benchmark plan both stores are measured under.
+\Cref{sec:olap:dataset} lays out the scale-factor-100 TPC-DS dataset each store loads.
+\Cref{sec:olap:results} reports the resulting query-latency and footprint comparison and
+what it does and does not settle about the wider streaming-platform question.
+
 \section{Experimental Setup}
 \label{sec:ab-experimental-setup}
 

@@ -1,8 +1,24 @@
-\chapter{System Evaluation}
+\chapter{Platform Evaluation}
 \label{ch:sysevaluation}
+\label{ch:results-discussion}
 
 % No source reference was cited for this chapter, except Datasets (6.1),
 % filled from the old thesis Ch.2 dataset description per user request.
+% Merged 2026-08-31 from the former separate "System Evaluation" (6) and
+% "Results and Discussion" (7) chapters, per user request: 6.1 Datasets,
+% 6.2 Experimental Setup (both below), 6.3 Ingestion Results, 6.4 Pipeline
+% Processing Results, 6.5 Dashboard & AI-bot Results (all three continue in
+% results-and-discussion.tex).
+
+This chapter puts the platform of \Cref{ch:sysdesign-c4} under measurement, both the
+storage-architecture question it was originally built to answer and the operational
+surface it grew into. \Cref{sec:domain-params} describes the source telemetry every
+number in this chapter is ultimately drawn from. \Cref{sec:sysexp-setup} lays out how the
+two data-processing pipelines are benchmarked. \Cref{ch:platform} is the storage
+head-to-head itself, the two-tier warehouse against the lakehouse under streaming ingest.
+\Cref{sec:pipeline-processing-results} reports what that pipeline benchmark found, and
+\Cref{sec:dashboard-aibot-results} closes the chapter with what the dashboard, the alert
+service, and the AI bot actually produce.
 
 \section{Datasets}
 \label{sec:domain-params}
@@ -71,7 +87,7 @@ before it lands in either database. What actually decides the physical
 layout is the access pattern on top of it, not the columns themselves. The
 vehicle column picks out one of a few thousand fleet members, and
 datetime moves forward monotonically within each vehicle's own track.
-Since every access pattern in \Cref{sec:domain-queries} filters on one of these,
+Since every access pattern filters on one of these,
 the other, or both, we sort on (vehicle, event\_t) and partition on
 event\_date when comparing the two
 stores\protocolonly{ (matching the layout parity described in

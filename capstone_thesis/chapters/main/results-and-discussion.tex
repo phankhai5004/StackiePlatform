@@ -1,5 +1,7 @@
-\chapter{Results and Discussion}
-\label{ch:results-discussion}
+% Continuation of the merged chapter begun in system-evaluation.tex (2026-08-31):
+% this file now holds only 6.3 "Ingestion Results", the former standalone
+% Chapter 7. The \chapter declaration and its labels live in
+% system-evaluation.tex.
 
 \section{Ingestion Results}
 \label{ch:platform}
@@ -264,8 +266,8 @@ is ever in. Freshness, read-under-write interference, and maintenance debt exist
 that state, and the first of them is where the two architectures differ
 structurally rather than by degree.
 
-Its query set is domain-derived. The three queries of \Cref{sec:plat-query} are the
-fleet-operations access patterns identified in \Cref{sec:domain-queries}, so a latency
+Its query set is domain-derived. The three queries of \Cref{sec:plat-query} are
+fleet-operations access patterns, not templates chosen for variety, so a latency
 number here is a number an operator waits on, not an average over templates most
 deployments would never issue.
 
@@ -406,8 +408,8 @@ visibility is not gated on a global chain, so the effect stays within a few seco
 
 The serving query set is three queries over the raw telemetry table (vehicle,
 event\_t epoch-seconds, speed, x, y), run with
-identical SQL on both stores. They are the three fleet-operations access patterns derived
-in \Cref{sec:domain-queries}, not a synthetic suite. Q1 is the point lookup, one fixed
+identical SQL on both stores. They are three fleet-operations access patterns,
+not a synthetic suite. Q1 is the point lookup, one fixed
 vehicle's last hour of track and the serving hot path. Q2 is the range scan, the same
 hour across all vehicles, ordered by time. Q3 is the windowed aggregate, a per-vehicle
 harsh-acceleration count in which a LAG window over each vehicle's ordered track (a
@@ -949,6 +951,8 @@ lakehouse at all: open files on cheap object storage, readable in place by any e
 table format no vendor controls. That case is real, but it is an architectural one, and this
 chapter's contribution is to price it.
 
+\clearpage
+
 \section{Pipeline Processing Results}
 \label{sec:pipeline-processing-results}
 
@@ -1151,15 +1155,22 @@ This section reports what the consumption layer described in
 dashboard itself, the automated reports the alert service posts, and a
 sample exchange with the AI bot.
 
-\subsection{Bus Ops Dashboard}
+\subsection{Operational Dashboard}
 \label{sec:dashboard-busops}
 
 The dashboard is organized into the same three tabs \Cref{sec:sysexp-pipeline-star}
-described, Overview, Breakdown, and Deep Dive, and it is the queries behind
+described, Overview, Breakdown, and Deep Dive, and it is the five queries behind
 those tabs that \Cref{sec:pipeline-gtfs-star} benchmarked; this section
-shows what those queries actually render, rather than how fast they run.
+shows what those five queries actually render, rather than how fast they run.
 Each tab is filtered by a date range, a route number, and, on the latter
-two, a driver.
+two, a driver. The five were not picked for variety on their own terms:
+together they are the five shapes a dashboard query can take, a wide
+date-range scan with no row-level detail, that same scan resolved down to
+the individual rows behind it, an aggregate re-run after narrowing the scan
+to one route, a heavier version of that same narrowed aggregate that has to
+join across tables to compute its answer, and a point lookup that resolves
+to one row, so a latency number attached to each of them is a number about
+a query shape rather than about one specific chart.
 
 \begin{figure}[H]
 \centering
@@ -1172,7 +1183,34 @@ two, a driver.
 22 March 2025: four KPI cards, on-time, late, and early percentage, and
 total trips per day, each compared against the previous day, and a daily
 on-time trend plotted against the period average and an alarm floor, the
-threshold below which a day counts as an outlier.
+threshold below which a day counts as an outlier. The On-Time~\% card is
+query~1, the on-time-rate KPI rollup: one aggregate over every trip in the
+date range, network-wide, with no route or driver filter, the widest and
+plainest of the five scans.
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.46\linewidth}
+\centering
+\includegraphics[width=\linewidth]{graphics/Pipeline/7.2/fig_dashboard_overview_late_trend.png}
+\end{minipage}\hfill
+\begin{minipage}{0.5\linewidth}
+\centering
+\includegraphics[width=\linewidth]{graphics/Pipeline/7.2/fig_dashboard_overview_late_detail.png}
+\end{minipage}
+\caption{Overview tab, query 2: trips more than 30 minutes late, network-wide}
+\label{fig:dashboard-overview-late}
+\end{figure}
+
+\Cref{fig:dashboard-overview-late} is query~2, the late-trips listing.
+The left panel counts trips more than 30 minutes late per day against the
+period average, the same wide, date-range-only shape as query~1; the right
+panel is the query actually benchmarked, the row-level listing behind that
+count, one row per late trip with its route, driver, vehicle, departure
+time, and delay. Query~1 stops at one number; query~2 returns as many rows
+as there are late trips, 82 of them over this week, so the two together
+bound the Overview tab's scan cost: an aggregate that touches every row but
+returns one, and a scan that touches every row and returns most of them.
 
 \begin{figure}[H]
 \centering
@@ -1189,16 +1227,86 @@ the early segment, such as route 151.
 
 \begin{figure}[H]
 \centering
+\begin{minipage}{0.48\linewidth}
+\centering
+\includegraphics[width=\linewidth]{graphics/Pipeline/7.2/fig_dashboard_breakdown_route_ranking.png}
+\end{minipage}\hfill
+\begin{minipage}{0.48\linewidth}
+\centering
+\includegraphics[width=\linewidth]{graphics/Pipeline/7.2/fig_dashboard_breakdown_pareto.png}
+\end{minipage}
+\caption{Breakdown tab, the network-wide route ranking that motivates narrowing to one route}
+\label{fig:dashboard-breakdown-ranking}
+\end{figure}
+
+\Cref{fig:dashboard-breakdown-ranking} is what an administrator checks before
+picking a route to narrow into: the left panel ranks every route by late
+percentage against the network average, and the right panel is the same
+ranking read as a Pareto chart, the share of all late trips each route
+contributes. Both agree that a handful of routes, 41, 102, and 99 here,
+account for a disproportionate share of the network's lateness, which is
+the administrator's cue to select one of them and drill down.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{graphics/Pipeline/7.2/fig_dashboard_breakdown_late_detail.png}
+\caption{Breakdown tab, query 3: late trips on the selected route}
+\label{fig:dashboard-breakdown-late-detail}
+\end{figure}
+
+\Cref{fig:dashboard-breakdown-late-detail} is query~3, the late-trips
+breakdown, taken once route 29 is selected: the same row-level shape as
+query~2's listing, but re-run with the route filter applied, 224 rows
+against that one route's own trips rather than the network's.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{graphics/Pipeline/7.2/fig_dashboard_breakdown_slowest_detail.png}
+\caption{Breakdown tab, query 4: slowest trips on the selected route}
+\label{fig:dashboard-breakdown-slowest-detail}
+\end{figure}
+
+\Cref{fig:dashboard-breakdown-slowest-detail} is query~4, the
+slowest-trips breakdown, the second query behind the same selected route.
+It answers a different question, not which trips ran late against the
+schedule but which ones physically took the longest, travel\_min and
+speed\_kmh rather than delay\_min, and answering it costs more: those two
+columns are not stored on the trip record itself and have to be derived by
+joining each trip's departure against its arrival, the heavier join
+\Cref{sec:sysexp-pipeline-star} flagged this query for. Queries~3 and~4 are
+thus the same drill-down, filtered to the same one route, but one is a
+plain re-scan and the other pays for a join, which is exactly the pairing
+the benchmark needs to tell the two costs apart.
+
+\begin{figure}[H]
+\centering
 \includegraphics[width=\linewidth]{graphics/Pipeline/7.2/fig_dashboard_deepdive.png}
 \caption{Bus Ops dashboard, Deep Dive tab}
 \label{fig:dashboard-deepdive}
 \end{figure}
 
-\Cref{fig:dashboard-deepdive} is the point-lookup end of the three tabs,
-filtered down to one route and one driver: a daily on-time trend for that
-route against the network average and its own alarm floor, and a box plot
-of that route's daily trip-delay distribution, where a negative delay means
-the trip arrived early rather than late.
+\Cref{fig:dashboard-deepdive} filters down further, to one route and one
+driver: a daily on-time trend for that route against the network average
+and its own alarm floor, and a box plot of that route's daily trip-delay
+distribution, where a negative delay means the trip arrived early rather
+than late.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{graphics/Pipeline/7.2/fig_dashboard_deepdive_trip_lookup.png}
+\caption{Deep Dive tab, query 5: a single trip looked up by trip ID}
+\label{fig:dashboard-deepdive-lookup}
+\end{figure}
+
+\Cref{fig:dashboard-deepdive-lookup} is query~5, the single-trip lookup, the
+point-lookup end of all five: once a trip ID is picked (the highlighted row),
+the query resolves to that one known row, not a scan, and reports its delay
+against the mean of its own peers, the same route on the same day, so a
+single trip reads as early, on-time, or late in context rather than in
+isolation. Where queries~1 through~4 each touch a growing number of rows,
+network-wide down to one route, query~5 touches exactly one, which is why it
+is the cheapest of the five regardless of table size and the natural
+control point for the benchmark's scan-cost comparison.
 
 \subsection{Alert Service}
 \label{sec:results-alert}

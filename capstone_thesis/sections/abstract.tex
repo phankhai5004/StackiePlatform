@@ -1,38 +1,64 @@
-\chapter*{Abstract (IN-REVIEW)}
+\chapter*{Abstract (IN-REVIEW, first draft)}
 
-% Migrated from thesis_report/chapters/front/abstract.tex (2026-08-30). Scoped
-% only to the two-tier-vs-lakehouse storage benchmark; does not yet mention
-% the GPS-to-GTFS/star-schema pipelines, dashboard, alert service, or AI bot
-% added later in this rewrite. Flagged IN-REVIEW pending an update.
+% Rewritten a fifth time 2026-08-31: the author pointed out that the
+% Motivation section (chapters/main/overview.tex, Sec 1.1) is already
+% written the way this abstract should be, just at abstract length instead
+% of chapter length, and asked for the abstract to follow that section's
+% structure and phrasing rather than the "buses run late" hook invented in
+% the previous council round (which isn't in the Motivation section at
+% all). Structure now mirrors overview.tex Sec 1.1-1.2 directly: concrete
+% HCMC bus-telemetry fact -> "canonical streaming data platform problem"
+% (message bus / streaming engine / store / dashboards, same terms as the
+% chapter) -> the two competing store architectures and their tradeoffs
+% (co-located-but-proprietary vs decoupled-but-higher-latency, same framing
+% as the chapter) -> why the industry's existing decision-support benchmark
+% (TPC-DS, named as the chapter names it) answers only the query-over-data-
+% at-rest half of the question -> this thesis supplies the missing
+% streaming-ingest half -> the warehouse-wins result -> the platform built
+% on top. Still one paragraph, still zero numbers (the chapter's own
+% figures like "3,000 vehicles" are chapter-only detail, correctly left
+% out here), same finding, plain register per the thesis-voice rule.
+%
+% Trimmed once more 2026-08-31, per author request: the result sentence
+% used to name Apache Doris/Apache Iceberg, spell out per-metric numbers-
+% free detail (freshness/latency/schema-evolution/density) with reasoning,
+% and a separate "lakehouse's remaining advantage is architectural, not
+% performance" clause. Author asked to cut all of that down to one plain
+% "our findings indicate X performs better, especially at metric list"
+% sentence -- naming which metrics without explaining how much better or
+% why. Doris/Iceberg naming and the architectural-advantage nuance now live
+% only in the results chapters, not the abstract; Keywords line still names
+% both systems.
 
-A streaming data platform must ingest a high-velocity event stream and serve it to
-analytics. Its storage stage admits two designs: two-tier, where the engine writes
-into a tightly coupled real-time OLAP warehouse, and lakehouse, where it writes
-into an open table format on object storage any engine can query in place. This thesis
-benchmarks the two head to head, Apache Doris against Apache Iceberg over Parquet on
-RustFS object storage under an Apache Gravitino catalog, with the engine held fixed (Spark
-Structured Streaming feeds both through native connectors), so only the storage layer
-differs. The workload is real: 1.002 billion UFMS GPS events from 3{,}077 Ho Chi Minh City
-buses (January--June 2025), replayed through Apache Kafka as a size$\,\times\,$cadence
-grid of whole-vehicle slices from 1 to 10 million rows.
-
-Under matched physical layouts (day partitioning and a shared vehicle-and-time sort order)
-the warehouse wins every metric measured except ingest rate, where the two tie at the input
-ceiling near 27\,K committed rows/s. It is fresher at the median under sustained load
-(3.8\,s versus 9.1\,s), serves the query suite 7--41$\times$ faster, applies online schema
-change in 24\,ms against 1.3\,s, and is 1.6--1.8$\times$ denser at a fixed lz4
-codec.\resilonly{ Fault recovery ties as well, set by the checkpoint-replay path both legs
-share.} Over 90 minutes the lakehouse accrues file and snapshot debt linearly with no
-freshness loss, but the standard maintenance pass on that debt aborted on object-store
-timeouts, so its real cost is operational.
-
-A TPC-DS study at scale factor 100 (959 million rows over 24 tables) confirms the pattern
-at decision-support scale: the warehouse is $\sim$40$\times$ faster than the Iceberg/Spark
-lakehouse path at a comparable on-disk footprint. The lakehouse keeps what it is chosen
-for, open files on cheap object storage readable in place by any engine, so the two are
-best deployed as complements. All benchmark artifacts (producer,
-sink jobs, harness, figure generators) are released open-source.
+Ho Chi Minh City's public bus network reports GPS position from its fleet continuously
+through a telematics platform, generating a high-velocity event stream that a fleet
+operator must ingest, process, and make queryable in near real time. This is a canonical
+streaming data platform problem: the stream is carried by a message bus, transformed by a
+streaming engine, and landed in a store that dashboards and analytics read from. The
+architecture of that store is the central design decision, and the industry offers two
+competing answers. In a two-tier architecture the streaming engine writes into a real-time
+OLAP warehouse, co-locating storage and compute in one system tuned for low-latency serving
+at the cost of a proprietary format. In a lakehouse architecture it writes instead into an
+open table format over columnar files on object storage, decoupling storage and compute so
+any engine can query the same files in place, at the cost of higher query latency and a
+larger operational surface. Which architecture a streaming platform should adopt is usually
+settled with TPC-DS, the industry's decision-support benchmark, but that benchmark tests a
+query engine over data bulk-loaded once and never written to again; it is silent on the
+write path and on the interaction between writing and reading, which is exactly where the
+two architectures diverge for a live stream. This thesis closes that gap: Stackie, a
+streaming data platform built on the HCMC bus stream, runs TPC-DS on neutral ground and, on
+the same infrastructure, a head-to-head streaming-ingest benchmark of the two architectures.
+Our findings indicate that the two-tier architecture performs better in most circumstances,
+especially in freshness under load, query latency, schema-evolution latency, and storage
+density, tying the lakehouse only on sustained ingest rate. The thesis then extends
+Stackie into a full operational platform on the chosen architecture: pipelines that
+turn raw GPS telemetry into structured trip data and a dimensional schema for analytical
+queries, an operational dashboard, a push-based alert service, and a text-to-SQL assistant.
+Together, these results give streaming-platform designers concrete, evidence-based grounds
+for the storage-architecture decision, and show that the architecture chosen this way can
+carry a full operational workload, not only the benchmark it was selected on.
 
 \vspace{1em}
 \noindent\textbf{Keywords:} streaming data platform; two-tier OLAP warehouse; lakehouse;
-Apache Doris; Apache Iceberg; Apache Kafka; benchmark; bus GPS telemetry.
+Apache Doris; Apache Iceberg; Apache Kafka; benchmark; bus GPS telemetry; operational
+dashboard; text-to-SQL.
