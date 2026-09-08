@@ -163,7 +163,7 @@ def render_diagram(diag, out_path):
             ty = y + 8 if va == "top" else (y + h - 8 if va == "bottom" else y + h / 2)
             bold = d.get("fontStyle") in ("1", "3")
             ax.text(tx, ty, wrap_text(txt, w, fontsize), ha=ha, va=va,
-                    fontsize=fontsize, color="#222222",
+                    fontsize=fontsize, color=d.get("fontColor", "#222222"),
                     fontweight="bold" if bold else "normal",
                     wrap=False, zorder=5)
 

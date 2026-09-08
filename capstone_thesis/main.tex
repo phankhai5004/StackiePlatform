@@ -61,6 +61,16 @@
 \setcounter{secnumdepth}{3}
 \setcounter{tocdepth}{3}
 
+% Float placement.  LaTeX's stock fractions (topfraction .7, textfraction .2,
+% floatpagefraction .5) are too tight for the tall flowcharts in Ch.5: a figure
+% near 70%% of the text block gets banished to a float-only page, which reads as
+% a mostly blank page.  These let a large float sit at the top of a page with
+% text under it, and stop a float page being accepted unless it is really full.
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.70}
+\renewcommand{\textfraction}{0.10}
+\renewcommand{\floatpagefraction}{0.75}
+
 % Content toggles carried over unchanged from the previous build, all
 % currently OFF, matching the thesis.pdf this content was migrated from.
 % Flip a \dots false to \dots true to restore the corresponding material.
@@ -144,7 +154,7 @@
 \input{chapters/main/system-design-c4.tex}       % 5  System Design (C4 model, blank)
 \input{chapters/main/system-evaluation.tex}      % 6  Platform Evaluation, 6.1+6.2
                                                   %    (merged 2026-08-31, was chapters 6+7)
-\input{chapters/main/results-and-discussion.tex} %    ...continued, 6.3 Ingestion Results
+\input{chapters/main/results-and-discussion.tex} %    ...continued, 6.3 Ingestion Benchmark
 \input{chapters/main/conclusion.tex}             % 7  Conclusion and Future Works (blank)
 
 \input{sections/references}

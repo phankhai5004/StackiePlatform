@@ -6,12 +6,12 @@ serving-layer comparison of \Cref{ch:serving} timed decision-support queries aga
 two stores, and the streaming-ingest head-to-head of \Cref{ch:platform} put them under a
 live write path and reported throughput, freshness, query latency, storage footprint,
 schema evolution, and maintenance debt. Both sets of results repeatedly trace back to a
-small number of mechanisms inside each store, and this chapter opens those mechanisms.
-\Cref{sec:doris-internals} fixes the warehouse side: the tablet model, the Stream Load
-write path, background compaction, and the serving path that follows from them.
-\Cref{sec:iceberg-internals} does the same for the lakehouse commit: the metadata chain a
-write must extend before any row is visible, where the small files come from, and why
-maintenance is an explicit, scheduled cost rather than an internal one.
+small number of mechanisms inside each store, and this chapter opens those mechanisms. It
+fixes the warehouse side first: the tablet model, the Stream Load write path, background
+compaction, and the serving path that follows from them. It then does the same for the
+lakehouse commit: the metadata chain a write must extend before any row is visible, where
+the small files come from, and why maintenance is an explicit, scheduled cost rather than
+an internal one.
 
 \section{Apache Doris: the Two-Tier Warehouse}
 \label{sec:doris-internals}

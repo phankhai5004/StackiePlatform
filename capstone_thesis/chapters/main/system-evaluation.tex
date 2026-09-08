@@ -2,140 +2,23 @@
 \label{ch:sysevaluation}
 \label{ch:results-discussion}
 
-% No source reference was cited for this chapter, except Datasets (6.1),
+% No source reference was cited for this chapter, except Datasets (6.2),
 % filled from the old thesis Ch.2 dataset description per user request.
 % Merged 2026-08-31 from the former separate "System Evaluation" (6) and
-% "Results and Discussion" (7) chapters, per user request: 6.1 Datasets,
-% 6.2 Experimental Setup (both below), 6.3 Ingestion Results, 6.4 Pipeline
+% "Results and Discussion" (7) chapters, per user request: 6.1 Experimental
+% Setup, 6.2 Datasets (both below), 6.3 Ingestion Benchmark, 6.4 Pipeline
 % Processing Results, 6.5 Dashboard & AI-bot Results (all three continue in
-% results-and-discussion.tex).
+% results-and-discussion.tex).  Setup precedes Datasets here to match the
+% order every other benchmark chapter uses.
 
 This chapter puts the platform of \Cref{ch:sysdesign-c4} under measurement, both the
 storage-architecture question it was originally built to answer and the operational
-surface it grew into. \Cref{sec:domain-params} describes the source telemetry every
-number in this chapter is ultimately drawn from. \Cref{sec:sysexp-setup} lays out how the
-two data-processing pipelines are benchmarked. \Cref{ch:platform} is the storage
-head-to-head itself, the two-tier warehouse against the lakehouse under streaming ingest.
-\Cref{sec:pipeline-processing-results} reports what that pipeline benchmark found, and
-\Cref{sec:dashboard-aibot-results} closes the chapter with what the dashboard, the alert
-service, and the AI bot actually produce.
-
-\section{Datasets}
-\label{sec:domain-params}
-
-
-Every vehicle in the HCMC bus fleet carries an on-board telematics unit,
-and while a bus is in service that unit sends a
-telemetry report roughly every $10$ to $30$\,s. Each report arrives as a
-protobuf WayPoint or BusWayPoint message, and once we decode and stage those
-messages we get the source-of-truth table gps\_raw, which by
-now holds close to a billion rows spanning 12 March to 30 June 2025.
-Table~\ref{tab:domain-params} lists the columns each record carries. Four of
-them are identifiers: vehicle is the fleet key, driver is the assigned
-driver's code, datetime is the event time in epoch seconds, and
-event\_date is just the day derived from that timestamp, which
-later serves as the partition key. Position and motion take up five columns:
-x and y hold longitude and latitude, z is altitude,
-speed is the instantaneous reading in km/h, and heading is the
-bearing, from $0$ to $360$ degrees. Six more track the vehicle's state as
-booleans: ignition, aircon, door\_up and
-door\_down for the front and rear doors opening as passengers get on
-and off, sos for the emergency button, and working, which just
-flags whether the bus is in service. The remaining two, analog1 and
-analog2, are spare sensor channels.
-
-\begin{table}[H]
-\centering
-\caption{Bus GPS telemetry parameters}
-\label{tab:domain-params}
-\small
-\begin{tabular}{@{}ll@{}}
-\toprule
-\textbf{Parameter} & \textbf{Type} \\
-\midrule
-vehicle        & VARCHAR \\
-event\_date    & DATE    \\
-datetime       & BIGINT  \\
-driver         & VARCHAR \\
-x              & DOUBLE  \\
-y              & DOUBLE  \\
-z              & DOUBLE  \\
-speed          & DOUBLE  \\
-heading        & DOUBLE  \\
-ignition       & BOOL    \\
-aircon         & BOOL    \\
-door\_up       & BOOL    \\
-door\_down     & BOOL    \\
-sos            & BOOL    \\
-working        & BOOL    \\
-analog1,2      & DOUBLE  \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Two things about this schema are easy to trip over if you're not expecting them.
-First, x is longitude and y is latitude, the reverse of the usual GIS
-convention, so any spatial join, H3 indexing step, or GIS export has to remap
-the columns first, or it will quietly mix up north and east. Second,
-datetime is stored as a plain epoch-seconds integer rather than a SQL
-timestamp, and it is this column that the event-time field both serving
-stores partition on is derived from.
-
-Looked at as a storage problem rather than just a list of fields, this schema
-is already structured enough to be stored as it is, with no reshaping needed
-before it lands in either database. What actually decides the physical
-layout is the access pattern on top of it, not the columns themselves. The
-vehicle column picks out one of a few thousand fleet members, and
-datetime moves forward monotonically within each vehicle's own track.
-Since every access pattern filters on one of these,
-the other, or both, we sort on (vehicle, event\_t) and partition on
-event\_date when comparing the two
-stores\protocolonly{ (matching the layout parity described in
-\Cref{sec:protocol})}. The remaining fields, z, the six status
-booleans (ignition, aircon, door\_up, door\_down,
-sos, working), and the two analog channels, don't factor into
-that layout at all, since none of these access patterns filter or sort on
-them. We still keep them in the table; they just serve other downstream
-usage rather than this particular one.
-
-Table~\ref{tab:domain-cardinality} puts a number on that bulk for one
-representative day, 2025-06-20 (the counts are approximate, and none of the
-columns carry nulls). The only genuinely high-cardinality fields are the
-coordinate pair, which makes sense, since that is the whole reason the fleet
-reports in the first place. datetime takes almost exactly one distinct
-value per second of the day, a good sanity check that it really is epoch
-seconds rather than milliseconds. vehicle counts how many buses were
-active that day, and driver comes in a little lower, since one driver
-can cover more than one bus. speed and heading are quantised
-down to whole km/h and whole degrees, the five boolean columns only flip when
-the driver does something, and four other columns never change at all across
-the day's $9.22$ million rows: they are carried in every row but effectively
-dead weight. So a columnar store ends up spending almost all of its bytes on
-two columns plus the keys, which is exactly why value repetition drives the
-footprint comparison in \Cref{sec:plat-footprint}.
-
-\begin{table}[H]
-\centering
-\caption{Per-column cardinality on a single day}
-\label{tab:domain-cardinality}
-\small
-\begin{tabular}{@{}lr@{}}
-\toprule
-\textbf{Column} & \textbf{Distinct values} \\
-\midrule
-y (latitude)   & 1{,}235{,}727 \\
-x (longitude)  & 809{,}374     \\
-datetime       & 86{,}446      \\
-vehicle        & 2{,}373       \\
-driver         & 1{,}862       \\
-heading        & 363           \\
-speed          & 119           \\
-ignition, aircon, door\_up, door\_down, working
-  & 2 each \\
-z, sos, analog1, analog2 & 1 each \\
-\bottomrule
-\end{tabular}
-\end{table}
+surface it grew into. It first lays out how the two data-processing pipelines are
+benchmarked, then describes the source telemetry every number in this chapter is
+ultimately drawn from. The storage head-to-head follows, the two-tier warehouse against
+the lakehouse under streaming ingest. What that pipeline benchmark found comes next, and
+the chapter closes with what the dashboard, the alert service, and the AI bot actually
+produce.
 
 \section{Experimental Setup}
 \label{sec:sysexp-setup}
@@ -187,7 +70,7 @@ schema happened to cache
 noticeably better than the other, a comparison run entirely warm (or
 entirely cold) could show one schema ahead for a reason that has nothing to
 do with the schema design being evaluated. Running both cold and warm
-against both schemas is what lets \Cref{sec:pipeline-gtfs-star} rule that
+running both cold and warm against both schemas is what rules that
 out. The row count returned is also checked against the other schema's on
 every run, to confirm the two are answering the same question.
 
@@ -206,5 +89,122 @@ filters its own level needs: a date range and a route number on all three,
 with driver ID and hour of day added on the Breakdown tab and trip ID added
 on the Deep Dive tab, so a filter appears once the tab that actually uses
 it does.
+
+\subsection{Datasets}
+\label{sec:domain-params}
+
+
+Every vehicle in the HCMC bus fleet carries an on-board telematics unit,
+and while a bus is in service that unit sends a
+telemetry report roughly every $10$ to $30$\,s. Each report arrives as a
+protobuf WayPoint or BusWayPoint message, and once we decode and stage those
+messages we get the source-of-truth table gps\_raw, which by
+now holds close to a billion rows spanning 12 March to 30 June 2025.
+Table~\ref{tab:domain-params} lists the columns each record carries. Four of
+them are identifiers: vehicle is the fleet key, driver is the assigned
+driver's code, datetime is the event time in epoch seconds, and
+event\_date is just the day derived from that timestamp, which
+later serves as the partition key. Position and motion take up five columns:
+x and y hold longitude and latitude, z is altitude,
+speed is the instantaneous reading in km/h, and heading is the
+bearing, from $0$ to $360$ degrees. Six more track the vehicle's state as
+booleans: ignition, aircon, door\_up and
+door\_down for the front and rear doors opening as passengers get on
+and off, sos for the emergency button, and working, which just
+flags whether the bus is in service. The remaining two, analog1 and
+analog2, are spare sensor channels.
+
+\begin{table}[ht]
+\centering
+\caption{Bus GPS telemetry parameters}
+\label{tab:domain-params}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Parameter} & \textbf{Type} \\
+\midrule
+vehicle        & VARCHAR \\
+event\_date    & DATE    \\
+datetime       & BIGINT  \\
+driver         & VARCHAR \\
+x              & DOUBLE  \\
+y              & DOUBLE  \\
+z              & DOUBLE  \\
+speed          & DOUBLE  \\
+heading        & DOUBLE  \\
+ignition       & BOOL    \\
+aircon         & BOOL    \\
+door\_up       & BOOL    \\
+door\_down     & BOOL    \\
+sos            & BOOL    \\
+working        & BOOL    \\
+analog1,2      & DOUBLE  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two things about this schema are easy to trip over if you're not expecting them.
+First, x is longitude and y is latitude, the reverse of the usual GIS
+convention, so any spatial join, H3~\cite{H3Uber2019} indexing step, or GIS export has to
+remap the columns first, or it will quietly mix up north and east. Second,
+datetime is stored as a plain epoch-seconds integer rather than a SQL
+timestamp, and it is this column that the event-time field both serving
+stores partition on is derived from.
+
+Looked at as a storage problem rather than just a list of fields, this schema
+is already structured enough to be stored as it is, with no reshaping needed
+before it lands in either database. What actually decides the physical
+layout is the access pattern on top of it, not the columns themselves. The
+vehicle column picks out one of a few thousand fleet members, and
+datetime moves forward monotonically within each vehicle's own track.
+Since every access pattern filters on one of these,
+the other, or both, we sort on (vehicle, event\_t) and partition on
+event\_date when comparing the two
+stores\protocolonly{ (the layout parity the measurement protocol
+enforces)}. The remaining fields, z, the six status
+booleans (ignition, aircon, door\_up, door\_down,
+sos, working), and the two analog channels, don't factor into
+that layout at all, since none of these access patterns filter or sort on
+them. We still keep them in the table; they just serve other downstream
+usage rather than this particular one.
+
+Table~\ref{tab:domain-cardinality} puts a number on that bulk for one
+representative day, 2025-06-20 (the counts are approximate, and none of the
+columns carry nulls). The only genuinely high-cardinality fields are the
+coordinate pair, which makes sense, since that is the whole reason the fleet
+reports in the first place. datetime takes almost exactly one distinct
+value per second of the day, a good sanity check that it really is epoch
+seconds rather than milliseconds. vehicle counts how many buses were
+active that day, and driver comes in a little lower, since one driver
+can cover more than one bus. speed and heading are quantised
+down to whole km/h and whole degrees, the five boolean columns only flip when
+the driver does something, and four other columns never change at all across
+the day's $9.22$ million rows: they are carried in every row but effectively
+dead weight. So a columnar store ends up spending almost all of its bytes on
+two columns plus the keys, which is exactly why value repetition drives the
+footprint comparison between the two stores.
+
+\begin{table}[ht]
+\centering
+\caption{Per-column cardinality on a single day}
+\label{tab:domain-cardinality}
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Column} & \textbf{Distinct values} \\
+\midrule
+y (latitude)   & 1{,}235{,}727 \\
+x (longitude)  & 809{,}374     \\
+datetime       & 86{,}446      \\
+vehicle        & 2{,}373       \\
+driver         & 1{,}862       \\
+heading        & 363           \\
+speed          & 119           \\
+ignition, aircon, door\_up, door\_down, working
+  & 2 each \\
+z, sos, analog1, analog2 & 1 each \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \clearpage

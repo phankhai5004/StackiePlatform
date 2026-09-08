@@ -1,0 +1,35 @@
+<mxfile host="app.diagrams.net" agent="claude-code" version="24.7.0">
+  <diagram name="5.4.5 H3 Density Job" id="h3_code">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="995" pageHeight="540" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="s1" value="Read batch&lt;br&gt;&lt;br&gt;[5 s trigger]" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#999999;strokeColor=#ffffff;strokeWidth=1;fontColor=#ffffff;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;spacing=6;" vertex="1" parent="1"><mxGeometry x="10.0" y="30.0" width="175.0" height="115.0" as="geometry"/></mxCell>
+
+        <mxCell id="s2" value="Parse JSON&lt;br&gt;&lt;br&gt;[6 fields]" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#438dd5;strokeColor=#ffffff;strokeWidth=1;fontColor=#ffffff;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;spacing=6;" vertex="1" parent="1"><mxGeometry x="210.0" y="30.0" width="175.0" height="115.0" as="geometry"/></mxCell>
+
+        <mxCell id="s3" value="Filter bbox&lt;br&gt;&lt;br&gt;[HCMC]" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#438dd5;strokeColor=#ffffff;strokeWidth=1;fontColor=#ffffff;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;spacing=6;" vertex="1" parent="1"><mxGeometry x="410.0" y="30.0" width="175.0" height="115.0" as="geometry"/></mxCell>
+
+        <mxCell id="s4" value="Index to H3&lt;br&gt;&lt;br&gt;[res 8]" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#438dd5;strokeColor=#ffffff;strokeWidth=1;fontColor=#ffffff;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;spacing=6;" vertex="1" parent="1"><mxGeometry x="610.0" y="30.0" width="175.0" height="115.0" as="geometry"/></mxCell>
+
+        <mxCell id="s5" value="Group by cell&lt;br&gt;&lt;br&gt;[counts]" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#1168bd;strokeColor=#ffffff;strokeWidth=1;fontColor=#ffffff;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;spacing=6;" vertex="1" parent="1"><mxGeometry x="810.0" y="30.0" width="175.0" height="115.0" as="geometry"/></mxCell>
+
+        <mxCell id="w1" value="live_cells&lt;br&gt;&lt;br&gt;[per cell]" style="shape=cylinder;whiteSpace=wrap;html=1;fillColor=#1168bd;strokeColor=#ffffff;strokeWidth=1;fontColor=#ffffff;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;spacing=6;" vertex="1" parent="1"><mxGeometry x="450.0" y="230.0" width="175.0" height="150.0" as="geometry"/></mxCell>
+
+        <mxCell id="w2" value="live_metrics&lt;br&gt;&lt;br&gt;[1 row]" style="shape=cylinder;whiteSpace=wrap;html=1;fillColor=#1168bd;strokeColor=#ffffff;strokeWidth=1;fontColor=#ffffff;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;spacing=6;" vertex="1" parent="1"><mxGeometry x="700.0" y="230.0" width="175.0" height="150.0" as="geometry"/></mxCell>
+
+        <mxCell id="r1" value="Renderer&lt;br&gt;&lt;br&gt;[5 s refresh]" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#08427b;strokeColor=#ffffff;strokeWidth=1;fontColor=#ffffff;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;spacing=6;" vertex="1" parent="1"><mxGeometry x="575.0" y="425.0" width="175.0" height="105.0" as="geometry"/></mxCell>
+
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6b6b6b;strokeWidth=1;endArrow=block;" edge="1" parent="1" source="s1" target="s2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6b6b6b;strokeWidth=1;endArrow=block;" edge="1" parent="1" source="s2" target="s3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6b6b6b;strokeWidth=1;endArrow=block;" edge="1" parent="1" source="s3" target="s4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6b6b6b;strokeWidth=1;endArrow=block;" edge="1" parent="1" source="s4" target="s5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6b6b6b;strokeWidth=1;endArrow=block;" edge="1" parent="1" source="s5" target="w1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6b6b6b;strokeWidth=1;endArrow=block;" edge="1" parent="1" source="s5" target="w2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6b6b6b;strokeWidth=1;endArrow=block;dashed=1;" edge="1" parent="1" source="w1" target="r1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6b6b6b;strokeWidth=1;endArrow=block;dashed=1;" edge="1" parent="1" source="w2" target="r1"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

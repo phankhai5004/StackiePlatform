@@ -13,23 +13,23 @@
 The Ho Chi Minh City (HCMC) public bus network operates more than 3{,}000 vehicles across
 hundreds of routes. Every vehicle in service carries an on-board telematics unit that
 reports its GPS position every 10 to 30 seconds, so the network as a whole produces a continuous stream of roughly 9.2
-million GPS events per day (\Cref{sec:domain-params}). Somewhere, that stream has to be
+million GPS events per day. Somewhere, that stream has to be
 turned into something a fleet operator, a bus administrator, or a passenger can actually
 use: a dashboard that shows whether the network is running on time, an alert that catches
 a problem before someone has to go looking for it, and a way for a non-technical person to
 ask a question about the data without writing SQL.
 
-Building that is a streaming data platform problem in the general sense studied in
-\Cref{ch:theory}, a high-velocity event stream carried by a message bus, transformed by a
-streaming engine, and landed in a store from which everything downstream reads. The
+Building that is a streaming data platform problem in the general sense, a
+high-velocity event stream carried by a message bus, transformed by a streaming engine,
+and landed in a store from which everything downstream reads. The
 central design decision inside that problem is the storage layer the streaming engine
 writes into, and the industry offers two competing answers. A two-tier architecture writes
 directly into a real-time OLAP warehouse, storage and compute co-located inside one system
 tuned for low-latency serving, at the cost of a proprietary format only that warehouse can
 read. A lakehouse architecture writes into an open table format over columnar files on
 object storage, storage and compute decoupled so any engine can query the same files in
-place, at the cost of higher query latency and a larger operational surface
-(\Cref{def:two-tier,def:lakehouse}). Which of the two a bus-telemetry platform should
+place, at the cost of higher query latency and a larger operational surface. Which of
+the two a bus-telemetry platform should
 adopt, and what it costs to build the rest of the platform, the pipelines, the dashboard,
 the alert service, and a natural-language interface, on top of that choice, is what this
 thesis sets out to answer.
@@ -46,15 +46,15 @@ thesis runs between the two architectures instead of treating the earlier choice
 settled.
 
 The obvious way to compare two storage architectures is to run the industry's own
-decision-support benchmark, TPC-DS~\cite{TPCDS}, against both, and \Cref{ch:serving} does
+decision-support benchmark, TPC-DS~\cite{TPCDS}, against both, and this thesis does
 exactly that. But TPC-DS measures a query engine over data already at rest: it is
 bulk-loaded once, queried read-only, and never has to absorb a write while being read.
 None of that matches a streaming platform, where the write path is the only state the
-system is ever actually in. \Cref{ch:platform} supplies the measurement TPC-DS cannot, a
-head-to-head streaming-ingest benchmark of the same two architectures on real HCMC bus
-telemetry, and \Cref{ch:sysdesign-c4,ch:sysevaluation} extend the same platform past the
-storage question into the pipelines, dashboard, alert service, and AI bot that turn the
-raw stream into something a fleet actually runs on day to day.
+system is ever actually in. This thesis therefore supplies the measurement TPC-DS cannot,
+a head-to-head streaming-ingest benchmark of the same two architectures on real HCMC bus
+telemetry, and then extends the same platform past the storage question into the
+pipelines, dashboard, alert service, and AI bot that turn the raw stream into something a
+fleet actually runs on day to day.
 
 
 \section{Objectives}
@@ -67,17 +67,16 @@ The first objective is the storage-architecture question stated precisely: for a
 streaming telemetry workload replayed on a fixed cluster, how do a two-tier OLAP
 warehouse and an open-table-format lakehouse compare on ingest throughput and freshness,
 query performance under and outside concurrent writes, on-disk storage footprint, online
-schema evolution, and behaviour under sustained multi-hour ingest? \Cref{ch:platform}
-answers this with Apache Doris standing in for the two-tier design and Apache Iceberg for
-the lakehouse, both fed the same real production stream through Apache Kafka.
+schema evolution, and behaviour under sustained multi-hour ingest? It is answered with
+Apache Doris standing in for the two-tier design and Apache Iceberg for the lakehouse,
+both fed the same real production stream through Apache Kafka.
 
 The second objective is to turn that same GPS stream into a platform a fleet operator
 would actually use: standard GTFS trip data extracted from the raw pings, a dimensional
 schema built specifically for the queries a dashboard issues, and, on top of that
 schema, an operational dashboard, a push-based alert service, and a text-to-SQL AI bot
-that lets a supervisor ask a question in plain language rather than write a query.
-\Cref{ch:sysdesign-c4} designs that platform and \Cref{ch:sysevaluation} evaluates each
-piece of it on its own terms.
+that lets a supervisor ask a question in plain language rather than write a query. That
+platform is designed in full and each piece of it evaluated on its own terms.
 
 Both objectives share the same source data and much of the same infrastructure, but they
 answer different questions, and the thesis keeps them distinct throughout: the first is a
@@ -92,31 +91,30 @@ workers) against one production dataset, 1.002 billion GPS events from 3{,}077 b
 12 March to 30 June 2025, and evaluates exactly two storage designs, Apache Doris and Apache
 Iceberg, with Apache Spark as the fixed streaming engine on both legs. Beyond that
 comparison, other lakehouse table formats, other streaming engines, and cluster sizes
-beyond three nodes are outside what is measured; \Cref{sec:limitations} states in full
-which claims that scope does and does not support.
+beyond three nodes are outside what is measured, and the concluding chapter states in
+full which claims that scope does and does not support.
 
 The platform built on top of that storage choice is similarly scoped: to ingesting,
 processing, and serving the GPS stream, GTFS extraction, the dimensional schema, the
 dashboard, the alert service, and the AI bot, rather than to the operational concerns a
 production deployment would eventually add on top of it. Access control and data
 governance, along with a tuning pass on each component's configuration, are likewise
-explicitly out of scope and left as open problems in \Cref{sec:limitations}, because both
-are deployment-specific rather than settled by a single answer. Along the same lines, the
+explicitly out of scope and left as open problems, because both are deployment-specific
+rather than settled by a single answer. Along the same lines, the
 visualization layer is scoped to what its chosen tool, Metabase, can render, not to every
 chart shape the underlying data could in principle support.
 
 
 \section{Thesis Structure}
 
-The rest of this thesis is organized as follows. \Cref{ch:theory} first defines the
-terminology used throughout, and \Cref{ch:related} then places this thesis's benchmark
-against prior streaming-benchmark tooling, methodology, and engine comparisons. Building
-on that background, \Cref{ch:serving} runs the TPC-DS query-side comparison between the
-two storage architectures. From there, \Cref{ch:sysdesign-c4} designs the platform built
-on top of the chosen architecture, following the C4 model from the whole system down to
-the code level of its most involved components, and \Cref{ch:sysevaluation} evaluates that
-platform in turn: the streaming storage benchmark that answers this thesis's first
-objective, and the pipeline, dashboard, alert, and AI-bot results that answer its second.
-Finally, \Cref{ch:conclusion-new} states this thesis's limitations, the future work that
-follows from them, and its overall findings.
+The rest of this thesis is organized as follows. It first defines the terminology used
+throughout, then places its benchmark against prior streaming-benchmark tooling,
+methodology, and engine comparisons. Building on that background, it runs the TPC-DS
+query-side comparison between the two storage architectures. From there it designs the
+platform built on top of the chosen architecture, following the C4 model from the whole
+system down to the code level of its most involved components, and evaluates that platform
+in turn: the streaming storage benchmark that answers this thesis's first objective, and
+the pipeline, dashboard, alert, and AI-bot results that answer its second. It closes by
+stating this thesis's limitations, the future work that follows from them, and its overall
+findings.
 
