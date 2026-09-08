@@ -14,14 +14,13 @@ architecture as a set of nested diagrams, Context, Container, Component, and Cod
 one zooming in on a part of the last without repeating what the wider view already
 showed. Adopting it here is meant to give a clear picture of how Stackie serves each kind
 of user, and, underneath that, of what each of its components is and how it actually
-operates. \Cref{sec:c4-context} is the widest view, the platform as one box and who sits
-on its boundary. \Cref{sec:c4-container} opens that box into the deployable services
-inside it, Kafka, Spark, Doris, and the rest. \Cref{sec:c4-component} zooms in again on two
-of those containers, the two data-processing pipelines and the consumption layer serving
-dashboards, alerts, and the AI bot, breaking each into its internal parts.
-\Cref{sec:c4-code} goes one level further still, tracing the four components whose internal
-flow is involved enough to be worth following step by step: the two pipelines, the alert
-service, and the AI bot.
+operates. The widest view comes first, the platform as one box and who sits on its
+boundary. That box then opens into the deployable services inside it, Kafka, Spark, Doris,
+and the rest. The next level zooms in again on two of those containers, the two
+data-processing pipelines and the consumption layer serving dashboards, alerts, and the AI
+bot, breaking each into its internal parts. The last goes one level further still, tracing
+the four components whose internal flow is involved enough to be worth following step by
+step: the two pipelines, the alert service, and the AI bot.
 
 \section{Context}
 \label{sec:c4-context}
@@ -70,11 +69,12 @@ independently deployable pieces, the containers, that make it up.
 \label{fig:c4-container}
 \end{figure}
 
-Apache Kafka anchors the streaming layer. It is the connection point to the
-source systems, receiving and buffering the raw GPS events as they arrive
-and holding them so that whatever component needs them downstream can read
+Apache Kafka~\cite{KrepsEtAl2011Kafka,ApacheKafka} anchors the streaming layer. It is
+the connection point to the source systems, receiving and buffering the raw GPS events as
+they arrive and holding them so that whatever component needs them downstream can read
 them independently. Apache Spark, the compute engine inside the compute
-layer, sits on that same queue as a consumer: it picks up the buffered
+layer, sits on that same queue as a consumer through Structured
+Streaming~\cite{ArmbrustEtAl2018StructuredStreaming}: it picks up the buffered
 events and cleans, parses, and reshapes them into the schema the rest of the
 platform expects.
 
@@ -95,9 +95,7 @@ data analyst or a fleet administrator looks at. The alert service and the AI bot
 together as the consumption layer, also read from Doris: one to flag a problem before a
 person notices it, the other to answer a rider's question in plain language. A separate
 app also reads Doris directly to do map-based analysis using H3 grid cells, something a
-normal BI dashboard cannot easily show.
-
-\clearpage
+normal BI dashboard cannot easily show; \Cref{sec:c4-component-h3} takes that app apart.
 
 \section{Component}
 \label{sec:c4-component}
@@ -142,8 +140,7 @@ which is what the two separate boxes in \Cref{fig:c4-component} stand for;
 that separation means either one can be re-run, rescheduled, or debugged on
 its own without disturbing the other, at the cost of one extra round trip
 through Doris between them instead of passing data directly in memory.
-\Cref{sec:pipeline-gps-gtfs} and \Cref{sec:pipeline-gtfs-star} report how
-each one performs.
+How each one performs is reported with the rest of the platform results.
 
 The two pipelines exist rather than one job going straight from raw GPS to
 star schema for two reasons. GTFS is OLTP-shaped (\Cref{def:oltp-olap}),
@@ -195,6 +192,57 @@ and the citizen end user, two very different actors with two very different
 needs, both reach Stackie through an interface neither of them had to
 install anything new to use.
 
+\subsection{H3 Density Analysis}
+\label{sec:c4-component-h3}
+
+\Cref{fig:c4-component-h3} covers the one consumption path that does not go
+through either pipeline.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/OverallArchitecture/fig_c4_component_h3.png}
+\caption{The H3 density component counting the raw stream into a live map}
+\label{fig:c4-component-h3}
+\end{figure}
+
+Everything in \Cref{sec:c4-component-consumption} reads what the two pipelines
+already wrote, the GTFS tables or the star schema built on top of them, and
+answers a question about trips: whether they ran on time, which route is worst,
+what one particular trip did. The question this component answers has a
+different shape, where the fleet is concentrated at this moment, and neither
+schema holds an answer to it, because both are organised around a trip that has
+already finished rather than around a position reported seconds ago. This app
+therefore reads the raw telemetry stream (\Cref{def:stream}) straight off the
+message bus, counts it into Doris, and reads those counts back out of Doris
+directly rather than through Metabase, which makes it the only consumption path
+in the platform that never touches either pipeline's output.
+
+It is a separate app, not one more card on the Metabase dashboard, because of
+what it has to draw. Metabase renders tables, time series, and the
+standard chart types over a SQL result, and none of those show a spatial
+density: a list of the busiest coordinates is not a map, and a scatter of
+several hundred thousand raw points is an unreadable smear, not a
+picture of where the buses are. Bucketing positions into a hexagonal grid first
+is what turns the stream into something drawable, and H3~\cite{H3Uber2019}
+supplies that grid, a hierarchical index that maps a latitude and longitude to
+a single cell identifier at a chosen resolution, so counting positions per cell
+becomes an ordinary group-by on a string column instead of a geometric
+operation over raw coordinates.
+
+A Spark job consumes the stream and counts events per
+cell on a fixed interval, writing one row per cell per interval into Doris.
+Doris holds those counts in two small live tables, one carrying the per-cell
+counts and one a single summary row per interval, both kept deliberately
+short-lived and not accumulated, since a demo that runs indefinitely would
+otherwise fill the disks it shares with everything else. A renderer polls both
+on a timer and draws each cell as its true hexagon over a map of the city. The
+split follows the same logic that keeps the two pipelines separate applications:
+the counting job can be restarted, retriggered, or pointed at a different
+resolution without the renderer noticing, and the renderer can be reloaded
+without interrupting the count. Because a count is written on the job's own
+interval rather than on a dashboard refresh, the freshness of what the map shows
+is bounded by that interval and not by how recently anyone opened the page.
+
 \section{Code}
 \label{sec:c4-code}
 
@@ -207,9 +255,9 @@ enough to warrant tracing at the code level;
 \Cref{fig:c4-code-pipeline-gps} follows one run of it from configuration
 through to the tables it writes.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=0.6\linewidth]{graphics/OverallArchitecture/fig_c4_code_pipeline_gps.pdf}
+\includegraphics[width=0.46\linewidth,trim=36 54 36 36,clip]{graphics/OverallArchitecture/fig_c4_code_pipeline_gps.pdf}
 \caption{Code-level flow of the raw-GPS-to-GTFS pipeline}
 \label{fig:c4-code-pipeline-gps}
 \end{figure}
@@ -229,7 +277,13 @@ discrete trips by detecting when it enters and leaves a route terminal.
 \textit{Stage 2 --- Map Match \& Decode} then map-matches every point in a
 trip onto the route's path and runs a Hidden Markov Model over the matched
 points to decode which ones fall at a stop versus in transit between stops,
-from which each trip's per-stop arrival and departure times are derived.
+from which each trip's per-stop arrival and departure times are derived. This is
+the hidden-Markov formulation of map matching given by Newson and
+Krumm~\cite{NewsonKrumm2009}, applied here to a fixed bus route rather than an open road
+network: pings arrive tens of seconds apart and carry enough positional noise that
+matching each one to its nearest point on the path independently misplaces stops, whereas
+scoring a whole sequence against the route recovers the order the vehicle actually
+travelled in.
 \textit{Write Out} closes the pipeline by writing the resulting trips and
 stop-times tables, along with two data-quality scorecards, back to the
 warehouse.
@@ -243,12 +297,13 @@ warehouse.
 
 \Cref{fig:pipeline1-schema} shows the shape of that reshaping: the raw GPS
 columns on the left collapse into the GTFS trip and stop-time tables on the
-right, keyed against the static route reference data seeded separately. The
-raw schema itself, every column gps\_raw carries and what each one
-means, is described in full in \Cref{sec:domain-params}; this figure only
-tracks where those columns end up.
-
-\clearpage
+right, keyed against the static route reference data seeded separately. Those output
+tables follow the GTFS Schedule specification~\cite{GTFSReference}, so the pipeline's
+result is readable by any tool that already consumes transit feeds rather than only by
+this platform. The raw schema itself is the flat gps\_raw telemetry table, one row per
+position report, carrying the vehicle and driver identifiers, the event timestamp, the
+coordinate pair, speed and heading, and a set of status flags; this figure only tracks
+where those columns end up.
 
 \subsection{GTFS to Dimensional Schema Pipeline}
 \label{sec:c4-code-pipeline-star}
@@ -257,9 +312,9 @@ The second pipeline from \Cref{sec:c4-component-pipelines} reads back what
 the first one wrote and reshapes it into the dimensional model the dashboards
 query; \Cref{fig:c4-code-pipeline-star} follows one run of it end to end.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
-\includegraphics[width=0.6\linewidth]{graphics/OverallArchitecture/fig_c4_code_pipeline_star.pdf}
+\includegraphics[width=0.40\linewidth,trim=36 54 36 36,clip]{graphics/OverallArchitecture/fig_c4_code_pipeline_star.pdf}
 \caption{Code-level flow of the GTFS-to-dimensional-schema pipeline}
 \label{fig:c4-code-pipeline-star}
 \end{figure}
@@ -272,7 +327,9 @@ GTFS tables the first pipeline writes, plus the static reference tables
 around them (routes, stations, drivers, vehicles, companies, schedules),
 from the warehouse. \textit{Build Dimensions} derives the date,
 time-of-day, direction, and operator dimensions, which are cheap to
-recompute in full on every run because they hold no history of their own.
+recompute in full on every run because they hold no history of their own. The
+vocabulary this stage and the next are built in, conformed dimensions, surrogate keys,
+fact table grain, and the slowly changing dimension, is Kimball and Ross's~\cite{KimballRoss2013}.
 \textit{Build Tracked Dimensions} builds the remaining four, route, driver,
 vehicle, and station, differently: each is a slowly changing dimension
 (type 2), so an unchanged row is left alone while a changed one closes its
@@ -322,16 +379,14 @@ rather than in response to anything happening on the platform: daily every
 morning, and weekly for a Monday recap. Each firing triggers the same
 Python script, which asks Metabase for the pre-built operational metrics,
 on-time performance, delays, speed, fleet size, drivers, the same ones
-behind the dashboard in \Cref{sec:dashboard-busops}, and Metabase in turn
+behind the operational dashboard, and Metabase in turn
 queries the bus operations database for the numbers behind them. Once the
 latest numbers come back, a threshold check inside that same script
 compares each one to its own normal level and to yesterday's value; that
-comparison is exactly what shows up as the warning and check-mark icons in
-\Cref{sec:results-alert}. Whatever comes out abnormal is handed to a
-report builder, which turns those anomalies and trends into the
-plain-language summary \Cref{fig:alert-daily,fig:alert-issues,fig:alert-weekly}
-show, written so that reading it requires no SQL of its own, before Google
-Chat posts the finished report to the supervisor's space.
+comparison is exactly what shows up as the warning and check-mark icons in the posted
+report. Whatever comes out abnormal is handed to a report builder, which turns those
+anomalies and trends into a plain-language summary, written so that reading it requires no
+SQL of its own, before Google Chat posts the finished report to the supervisor's space.
 
 \subsection{AI Bot}
 \label{sec:c4-code-aibot}
@@ -358,21 +413,76 @@ coordinates everything that follows, handing it to a Docker container that
 holds the actual bot implementation. Inside that container, an LLM
 (\Cref{def:llm}), Groq by default, with Gemini and Claude available as
 alternatives, turns the question into a database query and picks a chart
-type to render it as. That query then goes through a safety check, also
-written in Python and the same check behind the refusal in
-\Cref{fig:aibot-example}: it test-runs the query against the bus
+type to render it as; that step is the text-to-SQL task benchmarked by
+Spider~\cite{YuEtAl2018Spider} and BIRD~\cite{LiEtAl2023BIRD} and surveyed by Hong et
+al.~\cite{HongEtAl2025TextToSQLSurvey}. That query then goes through a safety check, also
+written in Python and the same check behind the bot's refusals: it test-runs the query
+against the bus
 operations database to confirm it is valid, and it rejects anything not
 actually about bus operations, since a model asked to produce a query will
 otherwise attempt to answer whatever it is asked, on topic or not, and
-that is exactly the failure mode this check exists to close off. Once
+that is exactly the failure mode this check exists to close off. Guarding the model's
+output rather than trusting it is the practical counterpart of the accuracy ceilings the
+benchmarks above report~\cite{HongEtAl2025TextToSQLSurvey}: a system deployed to
+non-technical users has to be safe on the questions it cannot answer, not only accurate on
+the ones it can. Once
 approved, the query runs again, this time through Metabase, which builds
 the chart and adds it to a shared dashboard. From there the answer travels
 back two ways: a link to that chart is posted into Google Chat with a
-prompt for a thumbs-up or a thumbs-down, the reactions
-\Cref{sec:results-aibot} describes being collected to improve future
-answers, and the container's result is also written back through the
-script into the same row of the sheet, a status and the chart link filled
-into that row's Result and Reference chart columns, which is what
-\Cref{fig:aibot-sheet} shows.
+prompt for a thumbs-up or a thumbs-down, those reactions being collected to improve future
+answers, and the container's result is also written back through the script into the same
+row of the sheet, a status and the chart link filled into that row's Result and Reference
+chart columns.
+
+\subsection{H3 Density Job}
+\label{sec:c4-code-h3}
+
+The H3 density component from \Cref{sec:c4-component-h3} is the last flow worth
+tracing to the code level, and it is the shortest of the ones in this section;
+\Cref{fig:c4-code-h3} follows one interval of it end to end.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/OverallArchitecture/fig_c4_code_h3.png}
+\caption{Code-level flow of one interval of the H3 density job}
+\label{fig:c4-code-h3}
+\end{figure}
+
+The job subscribes to the same Kafka topic the platform ingests through and
+consumes it as a series of micro-batches (\Cref{def:micro-batch}). Each batch
+arrives as raw message values, which a JSON parse turns into the six fields this
+job needs: an event time, a longitude and a latitude, a vehicle identifier, a
+speed, and the wall-clock instant at which the producer emitted the record. A
+bounding-box filter over Ho Chi Minh City then drops the occasional
+national-scale outlier, since one stray coordinate is enough to pull a cell's
+mean position off the map, which would not matter in a table. Every
+surviving row is then given its H3 cell identifier at resolution~8, computed
+from its latitude and longitude; the call takes latitude first, which for this
+dataset means passing y before x, because the source schema stores longitude in
+x and latitude in y, the inversion \Cref{sec:domain-params} flags.
+
+Once every row carries a cell identifier the count itself is a single group-by on
+that column, producing for each cell how many events fell in it, how many
+distinct vehicles produced them, their average speed, the mean position inside
+the cell to draw it at, and the most recent producer timestamp in the group.
+Those per-cell rows are written to the live cell table, and the same aggregate
+collapses once more into one summary row holding the batch's total events, its
+total vehicles, an average speed weighted by each cell's count, the busiest cell,
+and the ingestion lag, computed as the gap between the current wall clock and
+that most recent producer timestamp. The renderer picks both up on its next
+refresh.
+
+Two steps in that flow take the less obvious option.
+The job fires on processing time (\Cref{def:processing-time}) rather than closing
+event-time windows on a watermark (\Cref{def:event-time}), because the question
+it answers is what is happening now: an event that arrives late is worth less to
+this map than an answer that arrives on schedule, the reverse of what a job
+optimising for correctness would choose. The second is that both writes are
+collapsed onto a single partition before being sent. A batch is a few hundred
+cells at most, but the default parallelism spreads that handful of rows across
+every core in the cluster, and the warehouse connector then opens one load per
+partition at roughly a second each, so an uncollapsed write took longer than the
+trigger interval it was meant to fit inside, and the job fell further behind on
+every batch instead of keeping pace.
 
 \clearpage

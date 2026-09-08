@@ -1,78 +1,304 @@
 \chapter{Related Works}
 \label{ch:related}
 
-This chapter places the benchmark of \Cref{ch:platform} against prior work in three
-groups. \Cref{sec:rw-tools} surveys tooling built specifically for deploying and assessing
-stream pipelines, from synthetic-topology generators through to fault-injection
-frameworks, and locates this thesis's own protocol among them.
-\Cref{sec:rw-methodology} turns from tools to method, the literature on what makes a
-stream benchmark trustworthy in the first place, sustainable throughput, configuration
-disclosure, and scalability as a hardware-relative metric, and the ``build a data
-platform'' systems papers whose comparative, configuration-disclosed style this thesis
-follows. \Cref{sec:rw-engine-comparisons} closes with prior head-to-head comparisons of
-streaming engines themselves, the studies this thesis's own engine choice is checked
-against.
+This thesis sits at the meeting point of several literatures that rarely appear in the
+same study. Its benchmark holds a streaming engine fixed and compares two storage
+architectures under it, and the platform it then builds on the winner spans a transit
+telemetry pipeline, a dimensional warehouse, and a natural-language query interface. No
+single prior line of work covers that span, so this chapter walks through each in turn and
+records what it contributes and where it stops.
+
+This chapter begins with the head-to-head comparisons of streaming engines, the oldest
+and largest of these literatures, and the one against which this thesis's own engine
+choice is checked. It turns from studies to the reusable tooling built for deploying and
+assessing stream pipelines, and from tools to method, the work on what makes a stream
+benchmark trustworthy in the first place. It then crosses into the storage tier, covering
+both the lakehouse table formats and the real-time warehouses this thesis puts against
+each other, which is where the prior work thins out most sharply. The transit telemetry
+domain the workload is drawn from follows, then the natural-language database interfaces
+the platform's AI bot is an instance of. The chapter closes by stating where this thesis
+falls among them all.
+
+\section{Engine Comparisons}
+\label{sec:rw-engine-comparisons}
+
+The oldest of these literatures fixes a workload and reports comparative numbers for a set
+of engines. Arasu et al.~\cite{ArasuEtAl2004} set the pattern with Linear Road, a stream
+data management benchmark modelled on a metropolitan expressway whose vehicles emit
+position reports from which the system computes tolls, detects accidents, and answers
+historical queries. It is the closest domain match to this thesis in the whole
+literature, vehicles reporting position continuously over a road network, but it is
+fully synthetic and targets the stream database systems of its time rather than a modern
+engine and storage stack.
+
+Chintapalli et al.~\cite{ChintapalliEtAl2016}, the Yahoo Streaming Benchmark, compared
+Apache Storm, Flink, and Spark Streaming on a synthetic ad-click aggregation workload,
+finding Flink and Storm to have lower latency than Spark at equivalent throughput. It
+established the pairing of throughput with a high percentile of event-time latency as the
+default way to report a streaming result, a convention this thesis follows.
+
+Karimov et al.~\cite{KarimovEtAl2018} evaluated Apache Storm, Apache Spark, and Apache
+Flink on workloads drawn from the online gaming industry, with an emphasis on windowed
+operations, providing systematic latency percentile analysis under varying input rates. Its lasting contribution is
+methodological rather than a ranking, and this chapter returns to it on that basis when it
+turns to method.
+
+Lopez et al.~\cite{LopezEtAl2016} compared Storm, Flink, and Spark Streaming on a network
+traffic anomaly detection workload, reporting that the two native stream processors
+sustained substantially higher throughput than the micro-batch design while Spark
+Streaming recovered from node failure more gracefully. That result matters here because
+this thesis's own ingest stage is a micro-batch engine, and the tie it reports between the
+two stores on ingest rate traces back to that stage rather than to either store.
+
+Van Dongen and Van den Poel~\cite{VanDongen2020} evaluate latency, throughput,
+scalability, and fault recovery across Spark Streaming, Spark Structured Streaming, Flink,
+and Kafka Streams, and are unusual in the group for driving that comparison from a real
+traffic sensor feed rather than a generator. Their study is the closest methodological
+relative of this thesis on the engine side, and the point at which the two diverge is
+instructive: they hold the storage layer incidental and vary the engine, whereas this
+thesis holds the engine fixed and varies the store.
+
+Shukla et al.~\cite{ShuklaEtAl2017} take the same real-data instinct into the
+Internet-of-Things domain with RIoTBench, a suite of micro-benchmarks and applications
+over smart-city sensor streams, though it exercises a single engine and, like the rest of
+this group, treats the sink as a detail rather than a variable.
+
+What unites all of these is that the engine is the object of study and the store is
+wherever the results happen to land. None of them varies the storage architecture, which
+is the variable this thesis is built around.
 
 \section{Benchmarking Tools}
 \label{sec:rw-tools}
 
-The studies above fix a workload and report comparative numbers for a set of
-engines. A second line of work builds reusable tooling for deploying and
-assessing stream pipelines. NAMB~\cite{Pagliari2020NAMB} generates synthetic
-prototype topologies from a declarative description for rapid cross-platform
-benchmarking on Flink and Storm, but it injects load with busy-wait loops\resilonly{ and
-provides no network emulation or fault injection}.
-ShuffleBench~\cite{Henning2024ShuffleBench} is a cloud-native benchmark for
-large-scale data shuffling across Flink, Kafka Streams, Spark, and Hazelcast,
-but it targets isolated shuffle performance rather than end-to-end pipelines
-under realistic conditions. Van Dongen and Van den Poel~\cite{VanDongen2020}
-systematically evaluate latency and throughput of open-source frameworks, but on
-synthetic workloads\resilonly{ without fault or network variation}.
+A second line of work builds reusable tooling for deploying and assessing stream
+pipelines rather than reporting one comparison.
+NAMB~\cite{Pagliari2020NAMB} generates synthetic prototype topologies from a declarative
+description for rapid cross-platform benchmarking on Flink and Storm, but it injects load
+with busy-wait loops\resilonly{ and provides no network emulation or fault injection}.
+ShuffleBench~\cite{Henning2024ShuffleBench} is a cloud-native benchmark for large-scale
+data shuffling across Flink, Kafka Streams, Spark, and Hazelcast, but it targets isolated
+shuffle performance rather than end-to-end pipelines under realistic conditions.
 
 A third group targets reliability and correctness directly.
-DiffStream~\cite{Kallas2020DiffStream} performs differential output testing
-between two stream programs but does not address stateful or windowed operators.
+DiffStream~\cite{Kallas2020DiffStream} performs differential output testing between two
+stream programs but does not address stateful or windowed operators.
 \resilonly{TRAK~\cite{Wu2019TRAK} injects faults into Apache Kafka through containers to
-gauge message loss and duplication, but it is confined to the broker and a pair
-of reliability metrics. }Gadget~\cite{Asyabi2022Gadget} benchmarks streaming
-state stores (Flink with RocksDB) yet does not cover
-\resilonly{fault tolerance, }consistency or recovery. Most recently,
-streamline~\cite{Ifath2025streamline} unifies deployment\resilonly{, network emulation
-(link delay, bandwidth, and loss through Mininet), and fault injection (broker
-disconnection and worker failure)} for end-to-end pipelines on a single machine,
-and benchmarks Kafka, Spark, Flink, and RabbitMQ. Its single-machine emulation
-trades deployment realism for accessibility.
+gauge message loss and duplication, but it is confined to the broker and a pair of
+reliability metrics. }Gadget~\cite{Asyabi2022Gadget} benchmarks streaming state stores,
+exercising the key-value store beneath a windowed operator directly, yet stops at that
+component and does not reach the serving store the results are eventually written to.
+Most recently, streamline~\cite{Ifath2025streamline} unifies
+deployment\resilonly{, network emulation (link delay, bandwidth, and loss through
+Mininet), and fault injection (broker disconnection and worker failure)} for end-to-end
+pipelines on a single machine, and benchmarks Kafka, Spark, Flink, and RabbitMQ. Its
+single-machine emulation trades deployment realism for accessibility.
 
-This thesis occupies a distinct point in this space, summarised in
-\Cref{tab:related-bench}. It runs a real GPS workload on a real three-node
-cluster\resilonly{, compares a two-tier warehouse against a lakehouse serving layer, and,
-following the experiment designs of streamline~\cite{Ifath2025streamline},
-injects worker and broker faults on that real cluster (the resilience measurement of
-\Cref{ch:platform}) rather than under single-machine emulation}%
-\noresilonly{ rather than under single-machine emulation, and compares a two-tier
-warehouse against a lakehouse serving layer rather than ranking streaming engines}.
-\resilonly{ In that table ``Net.\ emul.'' is controlled link delay, bandwidth, or loss;
-``Fault inj.'' is broker or worker failure injection; ``Storage'' is a
-warehouse-versus-lakehouse serving comparison; and ``Real cluster'' is a physical
-multi-node deployment.}%
-\noresilonly{ In that table ``Storage'' is a warehouse-versus-lakehouse serving comparison
-and ``Real cluster'' is a physical multi-node deployment.}
+Useful as this tooling is, it is built to vary engines, topologies, and failure conditions.
+None of it exposes the storage architecture as a parameter, so none of it can be pointed at
+the question this thesis asks without being extended first.
+
+\section{Benchmarking Methodology}
+\label{sec:rw-methodology}
+
+A separate line of work studies how to benchmark stream processing correctly, and it is
+the one this thesis borrows from most directly. Karimov et al.~\cite{KarimovEtAl2018}
+separate the system under test from the load driver and define sustainable throughput,
+isolating the measured quantity from the measurement apparatus; the present benchmark
+applies an analogous control by driving every configuration from the same Kafka topic with
+an identical producer. Raasveldt et al.~\cite{Raasveldt2018Fair} catalogue the common
+pitfalls of performance comparison and argue that a fair benchmark must fully disclose its
+configuration and hold confounding factors fixed, which is the rationale for holding the
+codec, sort order, and trigger interval identical across the two stores here.
+
+The survey of Yue, Boissier, and Rabl~\cite{YueRabl2024Survey} maps the design space of
+stream benchmarks, within which ESPBench~\cite{Hesse2021ESPBench} and
+DSPBench~\cite{Bordin2020DSPBench} are application-benchmark suites that, like this thesis,
+report comparative numbers on a fixed hardware configuration rather than portable
+constants. Henning and Hasselbring~\cite{HenningHasselbring2024Scalability} complement
+absolute throughput with scalability, the rate at which resource demand grows with load, a
+hardware-relative metric this thesis identifies as future work.
+
+A second relevant genre is the study that describes and evaluates a whole platform rather
+than one component. Uber's real-time data infrastructure~\cite{FuSoman2021Uber} and the
+Lakehouse paper~\cite{Armbrust2021Lakehouse} both characterise end-to-end platforms on
+fixed hardware through relative and feature comparisons, not universal performance
+numbers. This thesis follows the same convention: it assembles a streaming data platform
+and benchmarks the storage design choice on it, and its performance claims are comparative
+and configuration-disclosed rather than absolute.
+
+\section{Storage Architecture Benchmarks}
+\label{sec:rw-storage}
+
+The literatures above measure the compute tier. The one this thesis actually contributes to
+measures the tier below it, and it splits cleanly into two halves that are rarely brought
+together: work on open table formats over object storage, and work on the real-time
+warehouses those formats are an alternative to.
+
+The question of how those tiers should be arranged predates both. Marz and
+Warren~\cite{MarzWarren2015} set out the lambda architecture, in which a batch layer and a
+speed layer are maintained in parallel and reconciled at query time, and
+Kreps~\cite{Kreps2014Kappa} argued against it: a single replayable log and one stream
+processing path can serve the same purpose without the cost of two implementations of
+every computation. That argument settled the shape of the pipeline ahead of the store, and
+it is the shape this thesis takes as given. What it left open is what the stream should be
+written into, which is the question the two halves below answer differently.
+
+\subsection{Lakehouse and Table Formats}
+\label{sec:rw-lakehouse}
+
+Armbrust et al.~\cite{Armbrust2021Lakehouse} name and argue for the lakehouse, the
+architecture in which open columnar files on object storage are given warehouse guarantees
+by a metadata layer above them, and predict it will displace the closed warehouse. It is a
+position paper rather than a benchmark, and it is the conceptual basis for one of the two
+arms compared here. Armbrust et al.~\cite{ArmbrustEtAl2020DeltaLake} supply the mechanism
+in Delta Lake, showing how atomic commits, snapshot isolation, and time travel can be
+built over an object store that offers none of them natively; the commit and snapshot
+machinery \Cref{sec:tb-lakehouse} defines is the same machinery in a different table
+format.
+
+Two studies benchmark the table formats against each other. Jain et
+al.~\cite{JainEtAl2023} load and query TPC-DS across Delta Lake, Apache Hudi, and Apache
+Iceberg on Spark over object storage, reporting data load time, query latency, and the cost
+of the metadata and upsert operations each format's design implies. Camacho-Rodr\'iguez et
+al.~\cite{CamachoRodriguez2024LSTBench} extend that with LST-Bench, which adds a
+longevity dimension, how a table's performance degrades as commits accumulate and small
+files proliferate, across multiple engines and formats. That axis is the direct ancestor of
+the maintenance measurement this thesis reports, and it matters for streaming
+ingest specifically, since a continuously committing writer accumulates exactly the debt it
+describes. Harby and Zulkernine~\cite{HarbyZulkernine2025LakehouseSurvey} survey the
+architecture more broadly and add their own experimental comparison.
+
+Both benchmarks share a boundary this thesis crosses. They compare open table formats
+against one another, on data bulk-loaded once and then queried, and neither admits a
+streaming write path or a real-time warehouse as a comparison point. The formats are
+measured against their peers rather than against the architecture they claim to replace.
+
+\subsection{Real-Time OLAP Warehouses}
+\label{sec:rw-warehouse}
+
+The other arm of this thesis's comparison has its own lineage, developed largely
+independently. Yang et al.~\cite{YangEtAl2014Druid} describe Druid, built to absorb a
+continuous event stream and serve aggregate queries over it within seconds, and establish
+the pattern the category follows: co-locate storage with compute, index on arrival, and
+serve from resident daemons. Im et al.~\cite{ImEtAl2018Pinot} describe Pinot, built at
+LinkedIn to the same brief at user-facing scale and latency. Schulze et
+al.~\cite{SchulzeEtAl2024ClickHouse} give the most recent account of the category in
+ClickHouse, covering the storage engine and vectorised execution that let a columnar store
+scan tables of trillions of rows. Apache Doris, the warehouse this thesis
+deploys~\cite{ApacheDoris}, belongs to this family and shares its design commitments; it
+has no equivalent published account of its own, which is worth noting as a limitation of
+the evidence available on that arm.
+
+On the evaluation side this category is served mostly by query-only suites.
+TPC-DS~\cite{TPCDS,NambiarPoess2006} is the decision-support standard and the one this
+thesis runs, while ClickBench~\cite{ClickBench} is the de facto real-time OLAP
+comparison, a single denormalised table queried for median latency. Both measure a query
+engine over data already at rest. Neither writes while reading, which is the state a
+streaming platform is always in, and that gap is the specific reason this thesis runs a
+streaming-ingest benchmark alongside its TPC-DS study rather than in place of it.
+
+\section{Transit Telemetry Platforms}
+\label{sec:rw-transit}
+
+The workload this thesis runs on is real bus telemetry, and the platform built on it
+reshapes that telemetry into standard transit data structures, so two further bodies of
+work bear on it.
+
+The first is the representation itself. The GTFS Schedule
+specification~\cite{GTFSReference} defines the common format for public transport
+schedules, the trips, stops, and stop times that this thesis's first pipeline produces
+from raw position reports. Adopting it rather than
+an internal schema is what makes the pipeline's output legible to any transit tool that
+already reads the format.
+
+The second is the machinery of getting there. Recovering which stop a vehicle was at, from
+position reports that are noisy and arrive tens of seconds apart, is the map matching
+problem, and Newson and Krumm~\cite{NewsonKrumm2009} give the standard formulation of it: a
+hidden Markov model over candidate road positions whose transitions are scored by route
+distance, which recovers a plausible path through noise and sparseness that
+nearest-neighbour matching does not. The decoding stage of this thesis's GPS-to-GTFS
+pipeline is an application of that formulation to a fixed bus route.
+On the serving side, Kimball and Ross~\cite{KimballRoss2013} give the dimensional modelling
+vocabulary the second pipeline is built in, conformed dimensions, surrogate keys, fact
+table grain, and the slowly changing dimension the route, driver, vehicle, and station
+tables are maintained as.
+
+What this thesis adds to that domain is not a new matching method or a new schema, both of
+which it takes as given, but the measurement of what it costs to run them continuously
+over a real city-scale feed and the storage architecture that makes that affordable.
+
+\section{Natural-Language Interfaces to Databases}
+\label{sec:rw-nl}
+
+The platform's AI bot is an instance of text-to-SQL (\Cref{def:text-to-sql}), turning a
+question written in ordinary language into a query against a fixed schema. Yu et
+al.~\cite{YuEtAl2018Spider} established the modern form of the task with Spider, a
+cross-domain dataset that requires a system to generalise to database schemas it has never
+seen, and Li et al.~\cite{LiEtAl2023BIRD} raised its difficulty with BIRD by grounding it
+in large, untidy real databases where a correct query depends on knowing what the values
+actually look like rather than only what the columns are called.
+
+Large language models changed how the task is approached. Pourreza and
+Rafiei~\cite{PourrezaRafiei2023DINSQL} decompose generation into sub-problems and add a
+self-correction pass over the model's own output, and Gao et
+al.~\cite{GaoEtAl2024DAILSQL} evaluate systematically what prompt construction is worth on
+the same benchmarks. Hong et al.~\cite{HongEtAl2025TextToSQLSurvey} survey the resulting
+literature and identify the failure that matters most for a deployed system rather than a
+benchmarked one: a model asked for a query will produce one whether or not the question was
+answerable from the schema, so a system that simply executes what it is given will
+confidently answer questions it has no basis for.
+
+That failure is the reason this thesis's own bot does not execute a generated query
+directly but first test-runs it and rejects anything outside the bus operations domain. The distinction between this thesis and the work above is one of purpose: the
+literature measures generation accuracy against a labelled benchmark, whereas this thesis
+takes generation as a solved-enough component and asks what it takes to put it in front of
+a supervisor safely, which is a question about the guard around the model rather than the
+model itself.
+
+\section{Positioning of This Thesis}
+\label{sec:rw-positioning}
+
+Across these literatures the same boundary recurs. The streaming benchmarks vary the
+engine and let the storage layer fall where it may. The lakehouse benchmarks vary the table
+format but only over data at rest, and never against the warehouse the lakehouse is
+proposed as an alternative to. The warehouse literature is evaluated by query-only suites
+that never write while reading. The transit and text-to-SQL literatures supply components
+this thesis uses rather than questions it answers.
+
+This thesis occupies the gap between the streaming lineage and the storage one,
+summarised in \Cref{tab:related-bench}. It holds the streaming engine fixed and makes the storage
+architecture the variable, measures both the write path and the query path on the same
+platform and the same data, and does so with a real GPS workload on a real multi-node
+cluster\resilonly{, following the experiment designs of
+streamline~\cite{Ifath2025streamline} in injecting worker and broker faults on that
+cluster rather than under single-machine emulation}. In \Cref{tab:related-bench}, ``Ingest'' means the streaming
+write path is measured, ``Query'' that the serving path is, ``Storage'' that two storage
+architectures are compared rather than one being assumed, and ``Real cluster'' a physical
+multi-node deployment.
+\resilonly{ ``Net.\ emul.'' is controlled link delay, bandwidth, or loss, and ``Fault
+inj.'' is broker or worker failure injection.}
 
 \begin{resilience}
 \begin{table}[ht]
 \centering
 \caption{Positioning among related benchmarks}
 \label{tab:related-bench}
-\begin{tabular}{lcccccc}
+\small
+\begin{tabular}{lccccccc}
 \toprule
-Benchmark & Workload & Net.\ emul. & Fault inj. & Storage & Real cluster & Open \\
+Benchmark & Workload & Ingest & Query & Storage & Net.\ emul. & Fault inj. & Real cluster \\
 \midrule
-Yahoo~\cite{ChintapalliEtAl2016}      & Synthetic & No  & No  & No  & Yes & Yes \\
-Berlin~\cite{KarimovEtAl2018}         & Synthetic & No  & No  & No  & Yes & Yes \\
-NAMB~\cite{Pagliari2020NAMB}          & Synthetic & No  & No  & No  & Yes & Yes \\
-ShuffleBench~\cite{Henning2024ShuffleBench} & Synthetic & No & No & No & Yes & Yes \\
-streamline~\cite{Ifath2025streamline} & Synthetic & Yes & Yes & No  & No  & Yes \\
-\textbf{This thesis}                  & \textbf{Real GPS} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} \\
+Linear Road~\cite{ArasuEtAl2004}            & Synthetic & Yes & Yes & No      & No  & No  & Yes \\
+Yahoo~\cite{ChintapalliEtAl2016}            & Synthetic & Yes & No  & No      & No  & No  & Yes \\
+Karimov~\cite{KarimovEtAl2018}              & Synthetic & Yes & No  & No      & No  & No  & Yes \\
+OSPBench~\cite{VanDongen2020}               & Real      & Yes & No  & No      & No  & Yes & Yes \\
+NAMB~\cite{Pagliari2020NAMB}                & Synthetic & Yes & No  & No      & No  & No  & Yes \\
+ShuffleBench~\cite{Henning2024ShuffleBench} & Synthetic & Yes & No  & No      & No  & No  & Yes \\
+streamline~\cite{Ifath2025streamline}       & Synthetic & Yes & No  & No      & Yes & Yes & No  \\
+LHBench~\cite{JainEtAl2023}                 & Synthetic & No  & Yes & Formats & No  & No  & Yes \\
+LST-Bench~\cite{CamachoRodriguez2024LSTBench} & Synthetic & No & Yes & Formats & No & No  & Yes \\
+ClickBench~\cite{ClickBench}                & Synthetic & No  & Yes & No      & No  & No  & No  \\
+\textbf{This thesis} & \textbf{Real GPS} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -82,71 +308,33 @@ streamline~\cite{Ifath2025streamline} & Synthetic & Yes & Yes & No  & No  & Yes 
 \centering
 \caption{Positioning among related benchmarks}
 \label{tab:related-bench}
-\begin{tabular}{lcccc}
+\small
+\begin{tabular}{lccccc}
 \toprule
-Benchmark & Workload & Storage & Real cluster & Open \\
+Benchmark & Workload & Ingest & Query & Storage & Real cluster \\
 \midrule
-Yahoo~\cite{ChintapalliEtAl2016}      & Synthetic & No  & Yes & Yes \\
-Berlin~\cite{KarimovEtAl2018}         & Synthetic & No  & Yes & Yes \\
-NAMB~\cite{Pagliari2020NAMB}          & Synthetic & No  & Yes & Yes \\
-ShuffleBench~\cite{Henning2024ShuffleBench} & Synthetic & No & Yes & Yes \\
-streamline~\cite{Ifath2025streamline} & Synthetic & No  & No  & Yes \\
-\textbf{This thesis}                  & \textbf{Real GPS} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} \\
+Linear Road~\cite{ArasuEtAl2004}            & Synthetic & Yes & Yes & No      & Yes \\
+Yahoo~\cite{ChintapalliEtAl2016}            & Synthetic & Yes & No  & No      & Yes \\
+Karimov~\cite{KarimovEtAl2018}              & Synthetic & Yes & No  & No      & Yes \\
+OSPBench~\cite{VanDongen2020}               & Real      & Yes & No  & No      & Yes \\
+NAMB~\cite{Pagliari2020NAMB}                & Synthetic & Yes & No  & No      & Yes \\
+ShuffleBench~\cite{Henning2024ShuffleBench} & Synthetic & Yes & No  & No      & Yes \\
+streamline~\cite{Ifath2025streamline}       & Synthetic & Yes & No  & No      & No  \\
+LHBench~\cite{JainEtAl2023}                 & Synthetic & No  & Yes & Formats & Yes \\
+LST-Bench~\cite{CamachoRodriguez2024LSTBench} & Synthetic & No & Yes & Formats & Yes \\
+ClickBench~\cite{ClickBench}                & Synthetic & No  & Yes & No      & No  \\
+\textbf{This thesis} & \textbf{Real GPS} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} \\
 \bottomrule
 \end{tabular}
 \end{table}
 \end{noresilience}
 
-\section{Benchmarking Methodology}
-\label{sec:rw-methodology}
+The ``Formats'' entries in the storage column mark the closest prior work, and also the
+precise distance from it: LHBench and LST-Bench compare open table formats against each
+other, whereas this thesis compares a table format against a warehouse, which is the
+comparison a platform designer actually has to make. The two storage designs are each
+usually evaluated on their own terms, by their own communities, using benchmarks that
+suit them; the trade-off between them, open and inexpensive storage against lower query
+latency and simpler operation, is what this thesis quantifies for a streaming workload.
 
-A separate line of work studies how to benchmark stream processing
-correctly. Karimov et al.~\cite{KarimovEtAl2018} separate the system under
-test from the load driver and define sustainable throughput, isolating the
-measured quantity from the measurement apparatus; the present benchmark applies
-an analogous control by driving every engine from the same Kafka topic with an
-identical producer. Raasveldt et al.~\cite{Raasveldt2018Fair} catalogue the
-common pitfalls of performance comparison and argue that a fair benchmark must
-fully disclose its configuration and hold confounding factors fixed, which is the
-rationale for the engine fairness checklist used here. The survey of Yue,
-Boissier, and Rabl~\cite{YueRabl2024Survey} maps the design space of stream
-benchmarks, within which ESPBench~\cite{Hesse2021ESPBench} and
-DSPBench~\cite{Bordin2020DSPBench} are application-benchmark suites that, like
-this thesis, report comparative numbers on a fixed hardware configuration rather
-than portable constants. Henning and
-Hasselbring~\cite{HenningHasselbring2024Scalability} complement absolute
-throughput with scalability, the rate at which resource demand grows with
-load, a hardware-relative metric this thesis identifies as future work.
-
-A second relevant genre is the ``build a data platform'' systems paper. Uber's
-real-time data infrastructure~\cite{FuSoman2021Uber} and the
-Lakehouse~\cite{Armbrust2021Lakehouse} describe and evaluate end-to-end platforms
-on fixed hardware through relative and feature comparisons, not universal
-performance numbers. This thesis follows the same convention: it assembles a
-streaming data platform and benchmarks the storage design choice on it, and its
-performance claims are comparative and configuration-disclosed rather than absolute.
-
-\section{Engine Comparisons}
-\label{sec:rw-engine-comparisons}
-
-Chintapalli~et~al.~\cite{ChintapalliEtAl2016} (Yahoo Streaming Benchmark)
-compared Apache Storm, Flink, and Spark Streaming on a synthetic ad-click
-aggregation workload, finding Flink and Storm to have lower latency than
-Spark at equivalent throughput.
-
-Karimov~et~al.~\cite{KarimovEtAl2018} (Berlin Benchmark) evaluated Flink,
-Spark Structured Streaming, and Beam on a retail order processing workload
-on 16 AWS m4.4xlarge instances, providing systematic latency
-percentile analysis under varying input rates.
-
-Lopez~et~al.~\cite{LopezEtAl2016} compared open-source systems on a DEBS
-grand challenge dataset, identifying serialization overhead and state backend
-choice as dominant performance factors.
-
-A key difference between these published benchmarks and this thesis is that they rank
-streaming engines, whereas this thesis holds the engine fixed and compares two
-storage architectures for the serving stage, the two-tier architecture
-(\Cref{def:two-tier}) against the lakehouse (\Cref{def:lakehouse})~\cite{Armbrust2021Lakehouse},
-on a real GPS workload rather than a synthetic one. The two storage designs are each usually
-evaluated on their own terms; the trade-off between them, open and inexpensive storage against
-higher query latency, is what this thesis quantifies for a streaming workload.
+\clearpage

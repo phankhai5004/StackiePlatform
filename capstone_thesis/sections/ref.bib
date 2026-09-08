@@ -1,87 +1,98 @@
+% =====================================================================
+% Bibliography for the capstone thesis.
+%
+% Every entry below was verified against the published record (DBLP /
+% publisher metadata) on 2026-09-02.  The verification record, including
+% the entries that were found to be wrong and what they were corrected
+% to, is in sections/ref-audit.md.  Please keep that file in step when
+% adding or changing an entry here.
+% =====================================================================
+
+% ---------------------------------------------------------------------
+% Stream processing: engine comparisons and benchmarks
+% ---------------------------------------------------------------------
+
 @inproceedings{ChintapalliEtAl2016,
   author    = {Sanket Chintapalli and Derek Dagit and Bobby Evans and Reza Farivar
                and Thomas Graves and Mark Holderbaugh and Zhuo Liu and Kyle Nusbaum
                and Kishorkumar Patil and Boyang Jerry Peng and Paul Poulosky},
   title     = {Benchmarking Streaming Computation Engines: Storm, Flink and Spark Streaming},
-  booktitle = {Proceedings of the 2016 IEEE International Parallel and Distributed Processing Symposium Workshops (IPDPSW)},
+  booktitle = {Proceedings of the 2016 IEEE International Parallel and Distributed
+               Processing Symposium Workshops (IPDPSW)},
   year      = {2016},
   pages     = {1789--1792},
   publisher = {IEEE},
+  doi       = {10.1109/IPDPSW.2016.138},
 }
 
 @inproceedings{KarimovEtAl2018,
   author    = {Jeyhun Karimov and Tilmann Rabl and Asterios Katsifodimos and Roman Samarev
                and Henri Heiskanen and Volker Markl},
   title     = {Benchmarking Distributed Stream Data Processing Systems},
-  booktitle = {Proceedings of the 34th IEEE International Conference on Data Engineering (ICDE)},
+  booktitle = {Proceedings of the 34th IEEE International Conference on Data
+               Engineering (ICDE)},
   year      = {2018},
   pages     = {1507--1518},
   publisher = {IEEE},
+  doi       = {10.1109/ICDE.2018.00169},
 }
 
+% CORRECTED 2026-09-02.  This key previously carried a title, author list and
+% venue that belong to no single published paper.  It now records the work the
+% key names and that the surrounding prose actually describes.
 @inproceedings{LopezEtAl2016,
-  author    = {Juan Soto and Martin Hirzel and Burak Emir},
-  title     = {Performance Evaluation of Open Source Data Stream Processing Systems},
-  booktitle = {Proceedings of the 10th ACM International Conference on Distributed and Event-Based Systems (DEBS)},
+  author    = {Martin Andreoni Lopez and Antonio Gonzalez Pastana Lobato
+               and Otto Carlos M. B. Duarte},
+  title     = {A Performance Comparison of Open-Source Stream Processing Platforms},
+  booktitle = {Proceedings of the 2016 IEEE Global Communications Conference (GLOBECOM)},
   year      = {2016},
-  pages     = {263--266},
-  publisher = {ACM},
+  pages     = {1--6},
+  publisher = {IEEE},
+  doi       = {10.1109/GLOCOM.2016.7841533},
 }
 
-@article{StonebrakerEtAl2005,
-  author    = {Michael Stonebraker and Ugur Çetintemel and Stan Zdonik},
-  title     = {The 8 Requirements of Real-Time Stream Processing},
-  journal   = {ACM SIGMOD Record},
-  year      = {2005},
-  volume    = {34},
-  number    = {4},
-  pages     = {42--47},
+@inproceedings{ArasuEtAl2004,
+  author    = {Arvind Arasu and Mitch Cherniack and Eduardo F. Galvez and David Maier
+               and Anurag S. Maskey and Esther Ryvkina and Michael Stonebraker
+               and Richard Tibbetts},
+  title     = {Linear Road: A Stream Data Management Benchmark},
+  booktitle = {Proceedings of the 30th International Conference on Very Large Data
+               Bases (VLDB)},
+  year      = {2004},
+  pages     = {480--491},
+  publisher = {VLDB Endowment},
 }
 
-@article{AkidauEtAl2015,
-  author  = {Tyler Akidau and Robert Bradshaw and Craig Chambers and Slava Chernyak
-             and Rafael J. Fernández-Moctezuma and Reuven Lax and Sam McVeety
-             and Daniel Mills and Frances Perry and Eric Schmidt and Sam Whittle},
-  title   = {The Dataflow Model: A Practical Approach to Balancing Correctness,
-             Latency, and Cost in Massive-Scale, Unbounded, Out-of-Order Data Processing},
-  journal = {Proceedings of the VLDB Endowment},
-  year    = {2015},
-  volume  = {8},
-  number  = {12},
-  pages   = {1792--1803},
+@article{VanDongen2020,
+  author  = {Giselle van Dongen and Dirk Van den Poel},
+  title   = {Evaluation of Stream Processing Frameworks},
+  journal = {IEEE Transactions on Parallel and Distributed Systems},
+  year    = {2020},
+  volume  = {31},
+  number  = {8},
+  pages   = {1845--1858},
+  doi     = {10.1109/TPDS.2020.2978480},
 }
 
-@misc{H3Uber2019,
-  author       = {Uber Technologies},
-  title        = {{H3}: A Hexagonal Hierarchical Geospatial Indexing System},
-  year         = {2019},
-  howpublished = {\url{https://h3geo.org}},
+@article{ShuklaEtAl2017,
+  author  = {Anshu Shukla and Shilpa Chaturvedi and Yogesh Simmhan},
+  title   = {{RIoTBench}: An {IoT} Benchmark for Distributed Stream Processing Systems},
+  journal = {Concurrency and Computation: Practice and Experience},
+  year    = {2017},
+  volume  = {29},
+  number  = {21},
+  pages   = {e4257},
+  doi     = {10.1002/cpe.4257},
 }
 
-@misc{ApacheKafka,
-  author       = {{Apache Software Foundation}},
-  title        = {Apache Kafka 4.1 Documentation},
-  year         = {2024},
-  howpublished = {\url{https://kafka.apache.org/documentation/}},
-}
-
-@misc{ApacheDoris,
-  author       = {{Apache Software Foundation}},
-  title        = {Apache Doris Documentation},
-  year         = {2024},
-  howpublished = {\url{https://doris.apache.org/docs/}},
-}
-
-@misc{SparkStreaming,
-  author       = {{Apache Software Foundation}},
-  title        = {Spark Structured Streaming Programming Guide},
-  year         = {2024},
-  howpublished = {\url{https://spark.apache.org/docs/3.5.0/structured-streaming-programming-guide.html}},
-}
+% ---------------------------------------------------------------------
+% Stream processing: benchmarking tools and harnesses
+% ---------------------------------------------------------------------
 
 @article{Ifath2025streamline,
   author  = {Md. Monzurul Amin Ifath and Tommaso Melodia and Israat Haque},
-  title   = {{streamline}: Accelerating Deployment and Assessment of Real-Time Big Data Systems},
+  title   = {{streamline}: Accelerating Deployment and Assessment of Real-Time
+             Big Data Systems},
   journal = {IEEE Transactions on Parallel and Distributed Systems},
   year    = {2025},
   volume  = {36},
@@ -92,20 +103,29 @@
 
 @inproceedings{Pagliari2020NAMB,
   author    = {Alessio Pagliari and Fabrice Huet and Guillaume Urvoy-Keller},
-  title     = {{NAMB}: A Quick and Flexible Stream Processing Application Prototype Generator},
-  booktitle = {Proceedings of the 20th IEEE/ACM International Symposium on Cluster, Cloud and Internet Computing (CCGRID)},
+  title     = {{NAMB}: A Quick and Flexible Stream Processing Application
+               Prototype Generator},
+  booktitle = {Proceedings of the 20th IEEE/ACM International Symposium on Cluster,
+               Cloud and Internet Computing (CCGRID)},
   year      = {2020},
   pages     = {61--70},
   publisher = {IEEE},
+  doi       = {10.1109/CCGRID49817.2020.00-87},
 }
 
+% CORRECTED 2026-09-02: title said "Distributed Streaming Frameworks"; the
+% published title is "Distributed Stream Processing Frameworks".
 @inproceedings{Henning2024ShuffleBench,
-  author    = {Sören Henning and Adriano Vogel and Michael Leichtfried and Otmar Ertl and Rick Rabiser},
-  title     = {{ShuffleBench}: A Benchmark for Large-Scale Data Shuffling Operations with Distributed Streaming Frameworks},
-  booktitle = {Proceedings of the 15th ACM/SPEC International Conference on Performance Engineering (ICPE)},
+  author    = {S{\"o}ren Henning and Adriano Vogel and Michael Leichtfried
+               and Otmar Ertl and Rick Rabiser},
+  title     = {{ShuffleBench}: A Benchmark for Large-Scale Data Shuffling Operations
+               with Distributed Stream Processing Frameworks},
+  booktitle = {Proceedings of the 15th ACM/SPEC International Conference on
+               Performance Engineering (ICPE)},
   year      = {2024},
   pages     = {2--13},
   publisher = {ACM},
+  doi       = {10.1145/3629526.3645036},
 }
 
 @article{Kallas2020DiffStream,
@@ -115,44 +135,49 @@
   year    = {2020},
   volume  = {4},
   number  = {OOPSLA},
-  pages   = {1--29},
+  pages   = {153:1--153:29},
+  doi     = {10.1145/3428221},
 }
 
 @inproceedings{Wu2019TRAK,
   author    = {Han Wu and Zhihao Shang and Katinka Wolter},
-  title     = {{TRAK}: A Testing Tool for Studying the Reliability of Data Delivery in Apache Kafka},
-  booktitle = {Proceedings of the 2019 IEEE International Symposium on Software Reliability Engineering Workshops (ISSREW)},
+  title     = {{TRAK}: A Testing Tool for Studying the Reliability of Data Delivery
+               in Apache Kafka},
+  booktitle = {Proceedings of the 2019 IEEE International Symposium on Software
+               Reliability Engineering Workshops (ISSREW)},
   year      = {2019},
   pages     = {394--397},
   publisher = {IEEE},
+  doi       = {10.1109/ISSREW.2019.00101},
 }
 
+% CORRECTED 2026-09-02: venue was recorded as DEBS 2022; the paper appeared at
+% EuroSys 2022.
 @inproceedings{Asyabi2022Gadget,
-  author    = {Esmail Asyabi and Yuanli Wang and John Liagouris and Vasiliki Kalavri and Azer Bestavros},
-  title     = {A New Benchmark Harness for Systematic and Robust Evaluation of Streaming State Stores},
-  booktitle = {Proceedings of the 16th ACM International Conference on Distributed and Event-Based Systems (DEBS)},
+  author    = {Esmail Asyabi and Yuanli Wang and John Liagouris and Vasiliki Kalavri
+               and Azer Bestavros},
+  title     = {A New Benchmark Harness for Systematic and Robust Evaluation of
+               Streaming State Stores},
+  booktitle = {Proceedings of the 17th European Conference on Computer Systems (EuroSys)},
   year      = {2022},
   pages     = {559--574},
   publisher = {ACM},
+  doi       = {10.1145/3492321.3519592},
 }
 
-@article{VanDongen2020,
-  author  = {Giselle van Dongen and Dirk van den Poel},
-  title   = {Evaluation of Stream Processing Frameworks},
-  journal = {IEEE Transactions on Parallel and Distributed Systems},
-  year    = {2020},
-  volume  = {31},
-  number  = {8},
-  pages   = {1845--1858},
-}
+% ---------------------------------------------------------------------
+% Benchmarking methodology
+% ---------------------------------------------------------------------
 
 @inproceedings{Raasveldt2018Fair,
-  author    = {Mark Raasveldt and Pedro Holanda and Tim Gubner and Hannes Mühleisen},
-  title     = {Fair Benchmarking Considered Difficult: Common Pitfalls in Database Performance Testing},
+  author    = {Mark Raasveldt and Pedro Holanda and Tim Gubner and Hannes M{\"u}hleisen},
+  title     = {Fair Benchmarking Considered Difficult: Common Pitfalls in Database
+               Performance Testing},
   booktitle = {Proceedings of the Workshop on Testing Database Systems (DBTest)},
   year      = {2018},
-  pages     = {1--6},
+  pages     = {2:1--2:6},
   publisher = {ACM},
+  doi       = {10.1145/3209950.3209955},
 }
 
 @inproceedings{YueRabl2024Survey,
@@ -162,94 +187,407 @@
   series    = {Lecture Notes in Computer Science},
   volume    = {15337},
   year      = {2024},
+  pages     = {24--43},
   publisher = {Springer},
+  doi       = {10.1007/978-3-031-93858-0_2},
 }
 
 @inproceedings{Hesse2021ESPBench,
-  author    = {Guenter Hesse and Christoph Matthies and Michael Perscheid and Matthias Uflacker and Hasso Plattner},
+  author    = {Guenter Hesse and Christoph Matthies and Michael Perscheid
+               and Matthias Uflacker and Hasso Plattner},
   title     = {{ESPBench}: The Enterprise Stream Processing Benchmark},
-  booktitle = {Proceedings of the ACM/SPEC International Conference on Performance Engineering (ICPE)},
+  booktitle = {Proceedings of the ACM/SPEC International Conference on Performance
+               Engineering (ICPE)},
   year      = {2021},
+  pages     = {201--212},
   publisher = {ACM},
+  doi       = {10.1145/3427921.3450242},
 }
 
 @article{Bordin2020DSPBench,
-  author  = {Maycon Viana Bordin and Dalvan Griebler and Gabriele Mencagli and Cláudio F. R. Geyer and Luiz Gustavo Fernandes},
-  title   = {{DSPBench}: A Suite of Benchmark Applications for Distributed Data Stream Processing Systems},
+  author  = {Maycon Viana Bordin and Dalvan Griebler and Gabriele Mencagli
+             and Cl{\'a}udio F. R. Geyer and Luiz Gustavo Le{\~a}o Fernandes},
+  title   = {{DSPBench}: A Suite of Benchmark Applications for Distributed Data
+             Stream Processing Systems},
   journal = {IEEE Access},
   year    = {2020},
   volume  = {8},
   pages   = {222900--222917},
+  doi     = {10.1109/ACCESS.2020.3043948},
 }
 
 @article{HenningHasselbring2024Scalability,
-  author  = {Sören Henning and Wilhelm Hasselbring},
-  title   = {Benchmarking Scalability of Stream Processing Frameworks Deployed as Microservices in the Cloud},
+  author  = {S{\"o}ren Henning and Wilhelm Hasselbring},
+  title   = {Benchmarking Scalability of Stream Processing Frameworks Deployed as
+             Microservices in the Cloud},
   journal = {Journal of Systems and Software},
   year    = {2024},
   volume  = {208},
+  pages   = {111879},
+  doi     = {10.1016/j.jss.2023.111879},
+}
+
+% ---------------------------------------------------------------------
+% Streaming foundations and architecture patterns
+% ---------------------------------------------------------------------
+
+@article{StonebrakerEtAl2005,
+  author  = {Michael Stonebraker and Ugur {\c{C}}etintemel and Stanley B. Zdonik},
+  title   = {The 8 Requirements of Real-Time Stream Processing},
+  journal = {ACM SIGMOD Record},
+  year    = {2005},
+  volume  = {34},
+  number  = {4},
+  pages   = {42--47},
+  doi     = {10.1145/1107499.1107504},
+}
+
+@article{AkidauEtAl2015,
+  author  = {Tyler Akidau and Robert Bradshaw and Craig Chambers and Slava Chernyak
+             and Rafael J. Fern{\'a}ndez-Moctezuma and Reuven Lax and Sam McVeety
+             and Daniel Mills and Frances Perry and Eric Schmidt and Sam Whittle},
+  title   = {The Dataflow Model: A Practical Approach to Balancing Correctness,
+             Latency, and Cost in Massive-Scale, Unbounded, Out-of-Order Data Processing},
+  journal = {Proceedings of the VLDB Endowment},
+  year    = {2015},
+  volume  = {8},
+  number  = {12},
+  pages   = {1792--1803},
+  doi     = {10.14778/2824032.2824076},
+}
+
+@inproceedings{ArmbrustEtAl2018StructuredStreaming,
+  author    = {Michael Armbrust and Tathagata Das and Joseph Torres and Burak Yavuz
+               and Shixiong Zhu and Reynold Xin and Ali Ghodsi and Ion Stoica
+               and Matei Zaharia},
+  title     = {Structured Streaming: A Declarative {API} for Real-Time Applications
+               in Apache Spark},
+  booktitle = {Proceedings of the 2018 International Conference on Management of
+               Data (SIGMOD)},
+  year      = {2018},
+  pages     = {601--613},
+  publisher = {ACM},
+  doi       = {10.1145/3183713.3190664},
+}
+
+@inproceedings{KrepsEtAl2011Kafka,
+  author    = {Jay Kreps and Neha Narkhede and Jun Rao},
+  title     = {Kafka: A Distributed Messaging System for Log Processing},
+  booktitle = {Proceedings of the 6th International Workshop on Networking Meets
+               Databases (NetDB)},
+  year      = {2011},
+  address   = {Athens, Greece},
+}
+
+@misc{Kreps2014Kappa,
+  author       = {Jay Kreps},
+  title        = {Questioning the Lambda Architecture},
+  year         = {2014},
+  howpublished = {\url{https://www.oreilly.com/radar/questioning-the-lambda-architecture/}},
+  urldate      = {2026-09-02},
+}
+
+@book{MarzWarren2015,
+  author    = {Nathan Marz and James Warren},
+  title     = {Big Data: Principles and Best Practices of Scalable Real-Time
+               Data Systems},
+  publisher = {Manning Publications},
+  year      = {2015},
+  isbn      = {9781617290343},
 }
 
 @inproceedings{FuSoman2021Uber,
   author    = {Yupeng Fu and Chinmay Soman},
   title     = {Real-Time Data Infrastructure at Uber},
-  booktitle = {Proceedings of the 2021 International Conference on Management of Data (SIGMOD)},
+  booktitle = {Proceedings of the 2021 International Conference on Management of
+               Data (SIGMOD)},
   year      = {2021},
   pages     = {2503--2516},
   publisher = {ACM},
+  doi       = {10.1145/3448016.3457552},
 }
+
+% ---------------------------------------------------------------------
+% Lakehouse, table formats and their benchmarks
+% ---------------------------------------------------------------------
 
 @inproceedings{Armbrust2021Lakehouse,
   author    = {Michael Armbrust and Ali Ghodsi and Reynold Xin and Matei Zaharia},
-  title     = {Lakehouse: A New Generation of Open Platforms that Unify Data Warehousing and Advanced Analytics},
+  title     = {Lakehouse: A New Generation of Open Platforms that Unify Data
+               Warehousing and Advanced Analytics},
   booktitle = {Proceedings of the Conference on Innovative Data Systems Research (CIDR)},
   year      = {2021},
 }
 
-% --- Related-work survey: streaming data-platform benchmarks (see docs/related_work.md) ---
+@article{ArmbrustEtAl2020DeltaLake,
+  author  = {Michael Armbrust and Tathagata Das and Sameer Paranjpye and Reynold Xin
+             and Shixiong Zhu and Ali Ghodsi and Burak Yavuz and Mukul Murthy
+             and Joseph Torres and Liwen Sun and Peter Boncz and Mostafa Mokhtar
+             and Herman Van Hovell and Adrian Ionescu and Alicja {\L}uszczak
+             and Micha{\l} {\'S}witakowski and Micha{\l} Szafra{\'n}ski and Xiao Li
+             and Takuya Ueshin and Pieter Senster and Matei Zaharia},
+  title   = {Delta Lake: High-Performance {ACID} Table Storage over Cloud Object Stores},
+  journal = {Proceedings of the VLDB Endowment},
+  year    = {2020},
+  volume  = {13},
+  number  = {12},
+  pages   = {3411--3424},
+  doi     = {10.14778/3415478.3415560},
+}
 
 @inproceedings{JainEtAl2023,
-  author    = {Paras Jain and Peter Kraft and Conor Power and Tathagata Das and Ion Stoica and Matei Zaharia},
+  author    = {Paras Jain and Peter Kraft and Conor Power and Tathagata Das
+               and Ion Stoica and Matei Zaharia},
   title     = {Analyzing and Comparing Lakehouse Storage Systems},
-  booktitle = {Conference on Innovative Data Systems Research (CIDR)},
+  booktitle = {Proceedings of the Conference on Innovative Data Systems Research (CIDR)},
   year      = {2023},
+}
+
+@article{CamachoRodriguez2024LSTBench,
+  author  = {Jes{\'u}s Camacho-Rodr{\'i}guez and Ashvin Agrawal and Anja Gruenheid
+             and Ashit Gosalia and Cristian Petculescu and Josep Aguilar-Saborit
+             and Avrilia Floratou and Carlo Curino and Raghu Ramakrishnan},
+  title   = {{LST-Bench}: Benchmarking Log-Structured Tables in the Cloud},
+  journal = {Proceedings of the ACM on Management of Data},
+  year    = {2024},
+  volume  = {2},
+  number  = {1},
+  pages   = {59:1--59:26},
+  doi     = {10.1145/3639314},
+}
+
+@article{HarbyZulkernine2025LakehouseSurvey,
+  author  = {Ahmed A. Harby and Farhana H. Zulkernine},
+  title   = {Data Lakehouse: A Survey and Experimental Study},
+  journal = {Information Systems},
+  year    = {2025},
+  volume  = {127},
+  pages   = {102460},
+  doi     = {10.1016/j.is.2024.102460},
+}
+
+@misc{ApacheIceberg,
+  author       = {{Apache Software Foundation}},
+  title        = {Apache Iceberg Table Spec},
+  year         = {2025},
+  howpublished = {\url{https://iceberg.apache.org/spec/}},
+  urldate      = {2026-09-02},
+}
+
+% ---------------------------------------------------------------------
+% Real-time OLAP warehouses and serving benchmarks
+% ---------------------------------------------------------------------
+
+@inproceedings{YangEtAl2014Druid,
+  author    = {Fangjin Yang and Eric Tschetter and Xavier L{\'e}aut{\'e} and Nelson Ray
+               and Gian Merlino and Deep Ganguli},
+  title     = {Druid: A Real-Time Analytical Data Store},
+  booktitle = {Proceedings of the 2014 ACM SIGMOD International Conference on
+               Management of Data (SIGMOD)},
+  year      = {2014},
+  pages     = {157--168},
+  publisher = {ACM},
+  doi       = {10.1145/2588555.2595631},
+}
+
+@inproceedings{ImEtAl2018Pinot,
+  author    = {Jean-Fran{\c{c}}ois Im and Kishore Gopalakrishna and Subbu Subramaniam
+               and Mayank Shrivastava and Adwait Tumbde and Xiaotian Jiang
+               and Jennifer Dai and Seunghyun Lee and Neha Pawar and Jialiang Li
+               and Ravi Aringunram},
+  title     = {Pinot: Realtime {OLAP} for 530 Million Users},
+  booktitle = {Proceedings of the 2018 International Conference on Management of
+               Data (SIGMOD)},
+  year      = {2018},
+  pages     = {583--594},
+  publisher = {ACM},
+  doi       = {10.1145/3183713.3190661},
+}
+
+@article{SchulzeEtAl2024ClickHouse,
+  author  = {Robert Schulze and Tom Schreiber and Ilya Yatsishin and Ryadh Dahimene
+             and Alexey Milovidov},
+  title   = {{ClickHouse}: Lightning Fast Analytics for Everyone},
+  journal = {Proceedings of the VLDB Endowment},
+  year    = {2024},
+  volume  = {17},
+  number  = {12},
+  pages   = {3731--3744},
+  doi     = {10.14778/3685800.3685802},
+}
+
+@misc{ClickBench,
+  author       = {{ClickHouse, Inc.}},
+  title        = {{ClickBench}: A Benchmark for Analytical Databases},
+  year         = {2022},
+  howpublished = {\url{https://benchmark.clickhouse.com/}},
+  urldate      = {2026-09-02},
 }
 
 @misc{TPCDS,
   author       = {{Transaction Processing Performance Council}},
   title        = {{TPC-DS}: Decision Support Benchmark},
-  howpublished = {\url{https://www.tpc.org/tpcds/}},
   year         = {2021},
+  howpublished = {\url{https://www.tpc.org/tpcds/}},
+  urldate      = {2026-09-02},
 }
 
 @inproceedings{NambiarPoess2006,
   author    = {Raghunath Othayoth Nambiar and Meikel Poess},
   title     = {The Making of {TPC-DS}},
-  booktitle = {Proceedings of the 32nd International Conference on Very Large Data Bases (VLDB)},
+  booktitle = {Proceedings of the 32nd International Conference on Very Large Data
+               Bases (VLDB)},
   year      = {2006},
   pages     = {1049--1058},
-}
-
-@misc{DatabricksTPCDSKit,
-  author       = {{Databricks}},
-  title        = {{tpcds-kit}: {TPC-DS} Data Generation Tools},
-  howpublished = {\url{https://github.com/databricks/tpcds-kit}},
-  note         = {Based on the {TPC-DS} specification v2.4},
-  year         = {2023},
+  publisher = {VLDB Endowment},
 }
 
 @misc{CanaliTPCDSPySpark,
   author       = {Luca Canali},
   title        = {{TPCDS\_PySpark}: A {TPC-DS} Workload Generator for {Apache Spark}},
+  year         = {2024},
   howpublished = {\url{https://github.com/LucaCanali/Miscellaneous/tree/master/Performance_Testing/TPCDS_PySpark}},
   note         = {Version 1.0.5},
-  year         = {2024},
+  urldate      = {2026-09-02},
+}
+
+% ---------------------------------------------------------------------
+% Natural-language interfaces to databases
+% ---------------------------------------------------------------------
+
+@inproceedings{YuEtAl2018Spider,
+  author    = {Tao Yu and Rui Zhang and Kai Yang and Michihiro Yasunaga and Dongxu Wang
+               and Zifan Li and James Ma and Irene Li and Qingning Yao
+               and Shanelle Roman and Zilin Zhang and Dragomir R. Radev},
+  title     = {{Spider}: A Large-Scale Human-Labeled Dataset for Complex and
+               Cross-Domain Semantic Parsing and Text-to-{SQL} Task},
+  booktitle = {Proceedings of the 2018 Conference on Empirical Methods in Natural
+               Language Processing (EMNLP)},
+  year      = {2018},
+  pages     = {3911--3921},
+  publisher = {Association for Computational Linguistics},
+  doi       = {10.18653/v1/D18-1425},
+}
+
+@inproceedings{LiEtAl2023BIRD,
+  author    = {Jinyang Li and Binyuan Hui and Ge Qu and Jiaxi Yang and Binhua Li
+               and Bowen Li and Bailin Wang and Bowen Qin and Ruiying Geng
+               and Nan Huo and Xuanhe Zhou and Chenhao Ma and Guoliang Li
+               and Kevin Chen-Chuan Chang and Fei Huang and Reynold Cheng
+               and Yongbin Li},
+  title     = {Can {LLM} Already Serve as a Database Interface? A Big Bench for
+               Large-Scale Database Grounded Text-to-{SQL}s},
+  booktitle = {Advances in Neural Information Processing Systems 36 (NeurIPS)},
+  year      = {2023},
+}
+
+@inproceedings{PourrezaRafiei2023DINSQL,
+  author    = {Mohammadreza Pourreza and Davood Rafiei},
+  title     = {{DIN-SQL}: Decomposed In-Context Learning of Text-to-{SQL} with
+               Self-Correction},
+  booktitle = {Advances in Neural Information Processing Systems 36 (NeurIPS)},
+  year      = {2023},
+}
+
+@article{GaoEtAl2024DAILSQL,
+  author  = {Dawei Gao and Haibin Wang and Yaliang Li and Xiuyu Sun and Yichen Qian
+             and Bolin Ding and Jingren Zhou},
+  title   = {Text-to-{SQL} Empowered by Large Language Models: A Benchmark Evaluation},
+  journal = {Proceedings of the VLDB Endowment},
+  year    = {2024},
+  volume  = {17},
+  number  = {5},
+  pages   = {1132--1145},
+  doi     = {10.14778/3641204.3641221},
+}
+
+@article{HongEtAl2025TextToSQLSurvey,
+  author  = {Zijin Hong and Zheng Yuan and Qinggang Zhang and Hao Chen and Junnan Dong
+             and Feiran Huang and Xiao Huang},
+  title   = {Next-Generation Database Interfaces: A Survey of {LLM}-Based Text-to-{SQL}},
+  journal = {IEEE Transactions on Knowledge and Data Engineering},
+  year    = {2025},
+  volume  = {37},
+  number  = {12},
+  pages   = {7328--7345},
+  doi     = {10.1109/TKDE.2025.3609486},
+}
+
+% ---------------------------------------------------------------------
+% Transit telemetry, geospatial indexing and dimensional modelling
+% ---------------------------------------------------------------------
+
+@misc{GTFSReference,
+  author       = {{MobilityData}},
+  title        = {{GTFS} Schedule Reference: The General Transit Feed Specification},
+  year         = {2025},
+  howpublished = {\url{https://gtfs.org/documentation/schedule/reference/}},
+  urldate      = {2026-09-02},
+}
+
+@inproceedings{NewsonKrumm2009,
+  author    = {Paul Newson and John Krumm},
+  title     = {Hidden Markov Map Matching Through Noise and Sparseness},
+  booktitle = {Proceedings of the 17th ACM SIGSPATIAL International Conference on
+               Advances in Geographic Information Systems (GIS)},
+  year      = {2009},
+  pages     = {336--343},
+  publisher = {ACM},
+  doi       = {10.1145/1653771.1653818},
+}
+
+@book{KimballRoss2013,
+  author    = {Ralph Kimball and Margy Ross},
+  title     = {The Data Warehouse Toolkit: The Definitive Guide to Dimensional
+               Modeling},
+  edition   = {3},
+  publisher = {John Wiley \& Sons},
+  year      = {2013},
+  isbn      = {9781118530801},
+}
+
+@misc{H3Uber2019,
+  author       = {Uber Technologies},
+  title        = {{H3}: A Hexagonal Hierarchical Geospatial Indexing System},
+  year         = {2019},
+  howpublished = {\url{https://h3geo.org}},
+  urldate      = {2026-09-02},
+}
+
+% ---------------------------------------------------------------------
+% System documentation for the deployed stack
+% ---------------------------------------------------------------------
+
+@misc{ApacheKafka,
+  author       = {{Apache Software Foundation}},
+  title        = {Apache Kafka 4.1 Documentation},
+  year         = {2025},
+  howpublished = {\url{https://kafka.apache.org/documentation/}},
+  urldate      = {2026-09-02},
+}
+
+@misc{ApacheDoris,
+  author       = {{Apache Software Foundation}},
+  title        = {Apache Doris Documentation},
+  year         = {2025},
+  howpublished = {\url{https://doris.apache.org/docs/}},
+  urldate      = {2026-09-02},
+}
+
+% CORRECTED 2026-09-02: the recorded 3.5.0 URL returns HTTP 404.  Now points at
+% the 3.5.8 guide, which is also the Spark version this thesis deploys.
+@misc{SparkStreaming,
+  author       = {{Apache Software Foundation}},
+  title        = {Spark Structured Streaming Programming Guide},
+  year         = {2025},
+  howpublished = {\url{https://spark.apache.org/docs/3.5.8/structured-streaming-programming-guide.html}},
+  urldate      = {2026-09-02},
 }
 
 @misc{BrownC4Model,
   author       = {Simon Brown},
   title        = {The {C4} Model for Visualising Software Architecture},
-  howpublished = {\url{https://c4model.com}},
   year         = {2024},
+  howpublished = {\url{https://c4model.com}},
+  urldate      = {2026-09-02},
 }
-

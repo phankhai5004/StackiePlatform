@@ -3,19 +3,17 @@
 
 This chapter lays out the terminology the rest of the thesis is built on. None of it is
 original; it exists so that later chapters can name a mechanism once, precisely, and refer
-back to it instead of re-explaining it every time it matters. \Cref{sec:tb-streaming}
-defines the vocabulary of a continuous data stream itself, event time versus processing
-time, the micro-batch, and the commit, the operation the two architectures under
-comparison turn out to disagree about most. \Cref{sec:tb-storage} breaks an analytical
-store down into the four layers a warehouse fuses and a lakehouse keeps separate, and
-names the two architectures, two-tier and lakehouse, that the rest of the thesis
-benchmarks against each other. \Cref{sec:tb-lakehouse}
-opens the lakehouse side specifically, the snapshot, the manifest, partitioning,
-compaction, and the small-files problem, the mechanisms a table format has to manage that
-a warehouse does not expose. \Cref{sec:tb-metrics} defines the handful of metrics, commit
-rate, freshness, and storage density, that the benchmark chapters report every result
-against. \Cref{sec:tb-llm} closes the chapter with the large language model and text-to-SQL,
-the two terms the AI bot's design in \Cref{ch:sysdesign-c4} depends on.
+back to it instead of re-explaining it every time it matters. It first defines the
+vocabulary of a continuous data stream itself, event time versus processing time, the
+micro-batch, and the commit, the operation the two architectures under comparison turn out
+to disagree about most. It then breaks an analytical store down into the four layers a
+warehouse fuses and a lakehouse keeps separate, and names the two architectures, two-tier
+and lakehouse, that the rest of the thesis benchmarks against each other. The lakehouse
+side follows specifically, the snapshot, the manifest, partitioning, compaction, and the
+small-files problem, the mechanisms a table format has to manage that a warehouse does not
+expose. Next come the handful of metrics, commit rate, freshness, and storage density,
+that the benchmark chapters report every result against. The chapter closes with the large
+language model and text-to-SQL, the two terms the AI bot's design depends on.
 
 \section{Data streaming}
 \label{sec:tb-streaming}
@@ -31,23 +29,27 @@ constraint rather than after reading all of its input~\cite{StonebrakerEtAl2005}
 \label{def:event-time}
 The timestamp embedded in a record, recording when the measurement it carries
 occurred. Written $t_e$. In this telemetry stream, $t_e$ is the epoch-second timestamp taken by the
-vehicle's GPS receiver (\Cref{tab:domain-params}).
+vehicle's GPS receiver.
 \end{definition}
 
 \begin{definition}[Processing time]
 \label{def:processing-time}
 The wall-clock time at which a record arrives at the processing engine,
 written $t_p$. The difference $t_p - t_e$ is the ingestion lag: how far behind the
-physical event the system is running.
+physical event the system is running. The consequences of separating the two, in
+particular what a system owes records that arrive late with respect to event time, are set
+out in full by Akidau et al.~\cite{AkidauEtAl2015}.
 \end{definition}
 
 \begin{definition}[Micro-batch and trigger interval]
 \label{def:micro-batch}
 A micro-batch is the group of records a streaming engine accumulates and
-processes as one unit; the trigger interval is the period at which it does so. Because each
+processes as one unit; the trigger interval is the period at which it does so. It is the
+execution model of Spark Structured Streaming~\cite{ArmbrustEtAl2018StructuredStreaming,SparkStreaming},
+the engine used throughout this thesis. Because each
 micro-batch ends in one write to the serving store, the trigger interval sets the commit
 cadence, and this thesis holds it identical across the two architectures within any measurement so it
-can never favour either sink\protocolonly{ (\Cref{sec:protocol})}.
+can never favour either sink\protocolonly{ under the measurement protocol}.
 \end{definition}
 
 \begin{definition}[Commit]
@@ -55,7 +57,7 @@ can never favour either sink\protocolonly{ (\Cref{sec:protocol})}.
 The operation that makes written data visible to readers, and the unit of
 atomicity: before it, a reader sees none of the batch; after it, all of it. The two
 architectures compared here differ chiefly in what a commit costs and how visibility is
-established, which is the thread running through \Cref{ch:platform}.
+established, which is what the streaming storage comparison turns on.
 \end{definition}
 
 \section{Data Storage}
@@ -71,8 +73,7 @@ separable and lets any engine assemble them.
 A storage system exposing a flat namespace of keys mapped to immutable
 blobs over an HTTP API, typically the S3 API. It offers no directories, no in-place append,
 and no cheap rename, so writers create whole objects and systems built on it must express
-mutation as new objects plus a metadata change. This thesis uses RustFS
-(\Cref{sec:plat-env}).
+mutation as new objects plus a metadata change. This thesis uses RustFS.
 \end{definition}
 
 \begin{definition}[File format]
@@ -80,7 +81,7 @@ mutation as new objects plus a metadata change. This thesis uses RustFS
 The encoding of a single data file. A columnar file format stores
 values column by column rather than row by row, so a query reads only the columns it
 references and the encoder compresses runs of similar values within one column. This thesis
-uses Apache Parquet (\Cref{sec:iceberg-internals}).
+uses Apache Parquet.
 \end{definition}
 
 \begin{definition}[Table format]
@@ -88,8 +89,8 @@ uses Apache Parquet (\Cref{sec:iceberg-internals}).
 A metadata layer over a set of data files that presents them as a single
 table. It records which files currently constitute the table and supplies the guarantees a
 bare directory of files cannot: atomic commits, snapshot isolation, and schema and partition
-evolution. Apache Iceberg is the representative used here
-(\Cref{sec:iceberg-internals}); Delta Lake and Apache Hudi are the main
+evolution. Apache Iceberg~\cite{ApacheIceberg} is the representative used
+here; Delta Lake~\cite{ArmbrustEtAl2020DeltaLake} and Apache Hudi are the main
 alternatives.
 \end{definition}
 
@@ -98,7 +99,7 @@ alternatives.
 The service that resolves a table name to the location of its current
 metadata file, and the point at which a commit is made atomic: writing a table format's new
 metadata is not a commit until the catalog's pointer is swapped to it. This thesis uses Apache
-Gravitino through its Iceberg REST interface (\Cref{sec:iceberg-internals}).
+Gravitino through the Iceberg REST catalog interface~\cite{ApacheIceberg}.
 \end{definition}
 
 \begin{definition}[OLTP versus OLAP]
@@ -108,10 +109,9 @@ processing) is built for many small reads and writes that each touch a
 handful of rows, the shape a live operational system's own records are
 naturally in; OLAP (online analytical processing) is built for the
 opposite, a few queries that each scan and aggregate many rows at once, the
-shape a dashboard or a report needs. GTFS, the schema
-\Cref{sec:sysexp-pipeline-gps} produces, is OLTP-shaped, organized around
-individual trip records; the star schema \Cref{sec:sysexp-pipeline-star}
-builds from that same data exists because an OLTP-shaped table answers an
+shape a dashboard or a report needs. GTFS, the schema this thesis's first
+pipeline produces, is OLTP-shaped, organized around individual trip records; the star
+schema its second pipeline builds from that same data exists because an OLTP-shaped table answers an
 aggregate question, such as a route's on-time rate over a week, far less
 efficiently than a table organized for exactly that kind of scan.
 \end{definition}
@@ -124,8 +124,9 @@ tuned for its own on-disk format, indexes data on arrival, and serves low-latenc
 resident daemons. The four layers above are internal to it and are not separately addressable,
 which is the source of both its strength and its cost: a tightly coupled, operationally simple
 system whose data is bound to one engine's proprietary format and cannot be read by another
-engine except through the warehouse. This thesis uses Apache Doris
-(\Cref{sec:doris-internals}); Apache Druid and ClickHouse are comparable systems.
+engine except through the warehouse. This thesis uses Apache Doris~\cite{ApacheDoris}; Apache
+Druid~\cite{YangEtAl2014Druid}, Apache Pinot~\cite{ImEtAl2018Pinot}, and
+ClickHouse~\cite{SchulzeEtAl2024ClickHouse} are comparable systems.
 \end{definition}
 
 \begin{definition}[Two-tier architecture]
@@ -141,7 +142,7 @@ engine and the warehouse.
 The design in which the streaming engine writes into a table format
 (\Cref{def:table-format}) layered over columnar files (\Cref{def:file-format}) on object
 storage (\Cref{def:object-storage}), with a catalog (\Cref{def:catalog}) tracking table
-metadata. Storage is decoupled from compute, so any engine that understands the table format,
+metadata~\cite{Armbrust2021Lakehouse}. Storage is decoupled from compute, so any engine that understands the table format,
 Spark, Trino, or a warehouse acting as an external reader, can query the same files in place
 and query capacity is brought to the data rather than provisioned with it. The cost is a
 higher query latency and the operational surface of managing an object store, table metadata,
@@ -150,7 +151,7 @@ and compaction explicitly, rather than receiving them inside one system.
 
 The choice between them trades serving latency and operational simplicity, which favour the
 warehouse, against open multi-engine access over cheap storage, which favours the lakehouse;
-\Cref{ch:serving} and \Cref{ch:platform} measure which way it falls here.
+the query-side and streaming benchmarks measure which way it falls here.
 
 \section{Lakehouse}
 \label{sec:tb-lakehouse}
@@ -159,7 +160,8 @@ warehouse, against open multi-engine access over cheap storage, which favours th
 \label{def:snapshot}
 The complete state of a table at one point in time, that is, the exact set of
 data files constituting it after a given commit. A table format keeps a lineage of snapshots,
-which is what makes time travel and rollback possible, and each commit appends a new one.
+which is what makes time travel and rollback possible, and each commit appends a new
+one~\cite{ArmbrustEtAl2020DeltaLake}.
 \end{definition}
 
 \begin{definition}[Snapshot isolation]
@@ -172,10 +174,9 @@ observes a partially written batch.
 \begin{definition}[Manifest and metadata file]
 \label{def:manifest}
 The layers by which a table format tracks its data files. A manifest
-lists data files together with per-column statistics used for pruning; a manifest list
+lists data files together with per-column statistics used for pruning~\cite{ApacheIceberg}; a manifest list
 groups the manifests belonging to one snapshot; the metadata file sits above both and
-records the schema, the partition specification, and which snapshot is current
-(\Cref{fig:iceberg}).
+records the schema, the partition specification, and which snapshot is current.
 \end{definition}
 
 \begin{definition}[Partitioning and partition pruning]
@@ -184,7 +185,7 @@ Partitioning physically divides a table by the value of one or more columns,
 here by day of the event timestamp. Pruning is the resulting optimisation: a query whose
 filter constrains the partition column can skip whole partitions at planning time without
 reading them. It only applies when the filter is a literal at plan time, which is why the
-query suite of \Cref{sec:plat-query} resolves its time cutoff to a constant before running.
+query suite used here resolves its time cutoff to a constant before running.
 \end{definition}
 
 \begin{definition}[Sort order]
@@ -193,8 +194,8 @@ The order in which rows are physically laid out inside a partition. It
 governs both how quickly a lookup on the leading columns can be served and how well the data
 compresses, since sorting brings equal values into contiguous runs that a columnar encoder can
 collapse. Both stores here are given the same sort order, (vehicle, event\_t), so
-neither wins by physical design; \Cref{sec:plat-footprint} measures what that order is worth
-on this workload, where idle vehicles repeat the previous position often enough for those runs
+neither wins by physical design; the footprint comparison measures what that order is
+worth on this workload, where idle vehicles repeat the previous position often enough for those runs
 to dominate the encoding.
 \end{definition}
 
@@ -204,15 +205,16 @@ Streaming ingest commits often, and each commit writes files far smaller
 than the size a scan is efficient at, so their number grows linearly with time. Compaction is
 the maintenance operation that rewrites many small files into fewer large ones. The two
 architectures differ in who runs it: the warehouse compacts continuously in the background,
-whereas the lakehouse requires an explicitly scheduled job (\Cref{sec:plat-longevity}).
+whereas the lakehouse requires an explicitly scheduled job.
+The performance a table loses as those commits accumulate is the longevity axis
+Camacho-Rodr\'iguez et al.~\cite{CamachoRodriguez2024LSTBench} isolate.
 \end{definition}
 
 \begin{definition}[Schema evolution]
 \label{def:schema-evolution}
 Changing a table's schema, here adding a nullable column, on a table that
 already holds data. It is online when readers and writers continue uninterrupted
-through the change, and metadata-only when no existing data file has to be rewritten
-(\Cref{sec:plat-schema}).
+through the change, and metadata-only when no existing data file has to be rewritten.
 \end{definition}
 
 \begin{definition}[Tablet, rowset, and Stream Load]
@@ -221,8 +223,7 @@ The warehouse-side counterparts of the above. A tablet is the unit of
 data distribution and replication across the cluster's backend nodes; a rowset is the
 immutable sorted run produced by one write transaction, which background compaction later
 folds into larger segments; Stream Load is Doris's synchronous HTTP ingestion protocol,
-under which a write is durable and visible when its request returns
-(\Cref{sec:doris-internals}).
+under which a write is durable and visible when its request returns.
 \end{definition}
 
 \section{Benchmark Metrics}
@@ -233,7 +234,8 @@ under which a write is durable and visible when its request returns
 The sustained rate, in rows per second, at which a store commits records
 during the steady-state measurement window, reported against the offered input rate the
 producer generates. The two are distinct: a store at its ceiling commits well below what is
-offered.
+offered, which is the distinction Karimov et al.~\cite{KarimovEtAl2018} formalise as
+sustainable throughput.
 \end{definition}
 
 \begin{definition}[Freshness]
@@ -249,7 +251,7 @@ percentiles) rather than a single number.
 \label{def:density}
 On-disk bytes per stored row, compared only at an explicitly fixed
 compression codec on both stores, so that the number measures the storage engines rather than
-two different compressors (\Cref{sec:plat-footprint}).
+two different compressors.
 \end{definition}
 
 \section{Large Language Models}
@@ -259,21 +261,22 @@ two different compressors (\Cref{sec:plat-footprint}).
 \label{def:llm}
 A neural network trained on very large amounts of text, able to take an
 instruction written in ordinary language and produce a response that
-follows it, rather than requiring a fixed query syntax. This thesis uses
+follows it, rather than requiring a fixed query syntax. Applying one to
+databases in the way this thesis does is the subject of a literature Hong et
+al.~\cite{HongEtAl2025TextToSQLSurvey} survey. This thesis uses
 one only as a translator between a plain-language question and a
 structured query: the model decides what to ask the database, but the
-database, not the model, is what actually answers
-(\Cref{sec:c4-code-aibot}).
+database, not the model, is what actually answers.
 \end{definition}
 
 \begin{definition}[Text-to-SQL]
 \label{def:text-to-sql}
 The task of turning a natural-language question into a SQL query that
 answers it against a specific schema, one of the things the large language
-model in \Cref{def:llm} is used for here. Getting the query right is not
-enough on its own: \Cref{sec:c4-code-aibot} also runs every generated query
-past a check that it is both valid and actually about the domain the
-platform covers, since a model asked to produce a query will otherwise
+model in \Cref{def:llm} is used for here. It is measured against labelled benchmarks such
+as Spider~\cite{YuEtAl2018Spider} and BIRD~\cite{LiEtAl2023BIRD}. Getting the query right
+is not enough on its own: this thesis's bot also runs every generated query past a check
+that it is both valid and actually about the domain the platform covers, since a model asked to produce a query will otherwise
 attempt to answer anything, on topic or not.
 \end{definition}
 

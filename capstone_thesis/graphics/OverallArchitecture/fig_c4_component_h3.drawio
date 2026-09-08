@@ -1,0 +1,27 @@
+<mxfile host="app.diagrams.net" agent="claude-code" version="24.7.0">
+  <diagram name="5.3.3 H3 Density Component" id="h3_component">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="950" pageHeight="350" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="n1" value="Raw telemetry&lt;br&gt;&lt;br&gt;[Apache Kafka]" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#999999;strokeColor=#ffffff;strokeWidth=1;fontColor=#ffffff;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;spacing=6;" vertex="1" parent="1"><mxGeometry x="10.0" y="140.0" width="200.0" height="110.0" as="geometry"/></mxCell>
+
+        <mxCell id="n2" value="H3 counting job&lt;br&gt;&lt;br&gt;[Spark]" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#1168bd;strokeColor=#ffffff;strokeWidth=1;fontColor=#ffffff;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;spacing=6;" vertex="1" parent="1"><mxGeometry x="250.0" y="140.0" width="200.0" height="110.0" as="geometry"/></mxCell>
+
+        <mxCell id="n3" value="Live cell tables&lt;br&gt;&lt;br&gt;[Apache Doris]" style="shape=cylinder;whiteSpace=wrap;html=1;fillColor=#1168bd;strokeColor=#ffffff;strokeWidth=1;fontColor=#ffffff;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;spacing=6;" vertex="1" parent="1"><mxGeometry x="490.0" y="120.0" width="200.0" height="150.0" as="geometry"/></mxCell>
+
+        <mxCell id="n4" value="Density map&lt;br&gt;&lt;br&gt;[Streamlit]" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fillColor=#1168bd;strokeColor=#ffffff;strokeWidth=1;fontColor=#ffffff;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;spacing=6;" vertex="1" parent="1"><mxGeometry x="730.0" y="140.0" width="200.0" height="110.0" as="geometry"/></mxCell>
+
+        <mxCell id="n5" value="Analyst&lt;br&gt;&lt;br&gt;[Person]" style="rounded=1;whiteSpace=wrap;html=1;arcSize=30;fillColor=#08427b;strokeColor=#ffffff;strokeWidth=1;fontColor=#ffffff;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;spacing=6;" vertex="1" parent="1"><mxGeometry x="730.0" y="10.0" width="200.0" height="90.0" as="geometry"/></mxCell>
+
+        <mxCell id="note" value="Reads the stream directly, never the pipelines' output" style="text;html=1;align=center;verticalAlign=middle;fontSize=15;fontStyle=3;fontColor=#5a5a5a" vertex="1" parent="1"><mxGeometry x="60.0" y="300.0" width="640.0" height="34.0" as="geometry"/></mxCell>
+
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6b6b6b;strokeWidth=1;endArrow=block;" edge="1" parent="1" source="n1" target="n2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6b6b6b;strokeWidth=1;endArrow=block;" edge="1" parent="1" source="n2" target="n3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6b6b6b;strokeWidth=1;endArrow=block;" edge="1" parent="1" source="n3" target="n4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6b6b6b;strokeWidth=1;endArrow=block;" edge="1" parent="1" source="n4" target="n5"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

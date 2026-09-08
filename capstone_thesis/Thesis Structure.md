@@ -30,7 +30,7 @@
     * Setup vps, setup local cho phần ai bot  
     * Nêu cách benchmark cho từng phase (về latency, về pipeline metrics, dashboard metrics for alert)  
 * Results and Discussion  
-  * Ingestion Results (chapter 6\)  
+  * Ingestion Benchmark (chapter 6\)  
   * Pipeline Processing Results  
   * Dashboard & AI-bot Results     
 * Conclusion and Future Works  

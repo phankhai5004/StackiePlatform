@@ -3,10 +3,9 @@
 
 This chapter runs the industry's standard decision-support benchmark, TPC-DS, on the
 two-tier warehouse and the lakehouse to fix their query-side ranking on neutral ground
-before \Cref{ch:platform} turns to the write path. \Cref{sec:ab-experimental-setup}
-describes the cluster and the benchmark plan both stores are measured under.
-\Cref{sec:olap:dataset} lays out the scale-factor-100 TPC-DS dataset each store loads.
-\Cref{sec:olap:results} reports the resulting query-latency and footprint comparison and
+before the write path is put under test. It first describes the cluster and the
+methodology both stores are measured under, then lays out the scale-factor-100 TPC-DS dataset
+each store loads. It closes with the resulting query-latency and footprint comparison and
 what it does and does not settle about the wider streaming-platform question.
 
 \section{Experimental Setup}
@@ -17,7 +16,7 @@ what it does and does not settle about the wider streaming-platform question.
 \label{sec:olap:env}
 
 Every number in this chapter was measured on one machine, and that machine is
-not the streaming cluster of \Cref{sec:plat-env}. The cluster gives three nodes
+not the streaming cluster used for the ingest benchmark. That cluster gives three nodes
 of 8\,vCPU and 15\,GiB, and the first attempts to run TPC-DS on it did not
 complete: scale factor 100 exhausted memory and Iceberg metadata grew faster
 than the nodes could hold. The suite was therefore moved to the single large
@@ -25,8 +24,10 @@ host described in \Cref{tab:olap:env}.
 
 Both engines were installed on that one host, each as a single-node deployment,
 and exercised one at a time so that neither competed with the other for cores or
-page cache during its own run. CPU, memory, and disk are therefore identical
-across the two engine configurations of \Cref{sec:olap:method}, which is what makes the ranking
+page cache during its own run. Holding the hardware and the run conditions fixed this way,
+and disclosing them, is the discipline Raasveldt et al.~\cite{Raasveldt2018Fair} argue a
+fair comparison requires. CPU, memory, and disk are therefore identical
+across the two engine configurations compared here, which is what makes the ranking
 meaningful. Both stores also read from the same local filesystem: the Iceberg
 warehouse is a directory on the host's SSD, not an object store, so the storage
 medium is held constant and cannot account for any difference between the two.
@@ -34,8 +35,8 @@ It also fixes the scope of the result: nothing here is distributed, so this
 chapter reports how the two storage and execution layers behave on equal
 hardware, not how they scale out across nodes.
 
-The engine builds are the same ones the streaming campaign of
-\Cref{ch:platform} runs on (\Cref{tab:plat:env}): Doris 4.0.5, Spark 3.5.8 with
+The engine builds are the same ones the streaming campaign runs
+on: Doris 4.0.5, Spark 3.5.8 with
 the Iceberg 1.11.0 runtime, all on Java 17. Only the hardware differs between
 the two studies, so a difference in behaviour between this chapter and that one
 cannot be blamed on a version skew in the engines themselves. The runs were measured in
@@ -59,52 +60,55 @@ Operating system   & Fedora Linux 41 \\
 \end{tabular}
 \end{table}
 
-\subsection{Benchmark Plan}
+\subsection{Methodology}
 \label{sec:ab-plan}
 \label{sec:olap:method}
 
 This study is the query-side instance of the thesis's central comparison: it
 puts the open-table-format serving path and the
-two-tier warehouse head to head on identical decision-support queries. Two
+two-tier warehouse head to head on identical decision-support queries. Running TPC-DS over
+a table format is the established way to evaluate one: Jain et al.~\cite{JainEtAl2023} and
+Camacho-Rodr\'iguez et al.~\cite{CamachoRodriguez2024LSTBench} both do so. The difference
+here is the comparison point, a real-time warehouse rather than a rival table format
+(\Cref{sec:rw-storage}). Two
 engines are compared. Both are loaded from the same source Parquet snapshot
 ($\sim$32\,GiB) and both are built under one compression codec, lz4, fixed
-to match the streaming footprint comparison of \Cref{ch:platform} so that the two
-chapters' storage figures are comparable in kind. The lakehouse leg, Iceberg/Spark,
+to match the streaming footprint comparison so that the two studies' storage figures are
+comparable in kind. The lakehouse leg, Iceberg/Spark,
 is Apache Iceberg tables queried by Spark SQL, the open-table-format serving path; the
-two-tier leg, Doris, is the MPP store already used as the streaming sink
-(\Cref{sec:plat-env}), here as a stand-alone query engine.
+two-tier leg, Doris, is the MPP store also used as the streaming sink, here as a
+stand-alone query engine.
 
 One qualification follows from that naming. A lakehouse as this thesis defines it
 (\Cref{def:lakehouse}) is a table format over columnar files on object storage,
 and the Iceberg leg here reads from the host's local filesystem instead
 (\Cref{sec:olap:env}). This chapter therefore isolates the format and its query engine,
-not the full lakehouse stack; \Cref{ch:platform} measures that stack, object store and
-catalog included. The narrowing strengthens rather than weakens what follows: with both
+not the full lakehouse stack; the streaming benchmark measures that stack, object store
+and catalog included. The narrowing strengthens rather than weakens what follows: with both
 engines reading the same local disk, no part of the gap reported below can be attributed to
 object-store round trips, so what remains is the cost of the format and the engine
 themselves.
 
-The same 99 TPC-DS queries (\Cref{sec:olap:dataset}) were executed on each
+The same 99 TPC-DS queries were executed on each
 engine/codec configuration, translated only where a dialect required it. Every
 statement was run three times and its median wall time taken, so a single slow first
 execution or a transient on the host cannot move a query's reported number; the suite
 totals below are sums over those per-query medians.
 
-\subsubsection{Meaning}
+\paragraph{Meaning.}
 \label{sec:olap:meaning}
-
 The question this study answers is narrow and practical: at analytical scale, does the
 choice of serving-layer store change what a decision-support workload costs, and by how
-much? The thesis's own query set (\Cref{sec:plat-query}) is three fleet-operations access
+much? The thesis's own query set is three fleet-operations access
 patterns over one wide telemetry table. That is what the platform actually serves, but the
-source-of-truth table gps\_raw (\Cref{sec:domain-params}) is a single flat
+source-of-truth table gps\_raw is a single flat
 relation whose queries scan, filter by time, and aggregate and never join, so it cannot
 rank two stores as query engines. TPC-DS is the standard instrument for that job: 24 tables
 in a snowflake, 99 queries that join up to a dozen relations, nest correlated subqueries
 and roll up over skewed dimensions, and a published scale factor, so the result is
 comparable outside this thesis. An engine can be fast on the flat shape and slow on the
-snowflake, which is why a ranking on the streaming-ingest workload of \Cref{ch:platform}
-would not by itself predict the ranking here.
+snowflake, which is why a ranking on the streaming-ingest workload would not by itself
+predict the ranking here.
 
 Each reported metric decides something different. Total suite wall time is serving
 latency, how long an analyst waits summed over a workload neither store can shortcut.
@@ -116,18 +120,17 @@ compressors.
 
 No one of these metrics settles the choice on its own. Together they say whether the
 lakehouse's openness is bought at a price worth paying on the read side, which is the
-question \Cref{ch:platform} then asks again from the write side.
+question the streaming benchmark then asks again from the write side.
 
-\subsubsection{Expectation}
+\paragraph{Expectation.}
 \label{sec:olap:expectation}
-
 The two designs predict different outcomes before a single query runs, and the predictions
 follow from mechanism rather than from preference. On query time the warehouse should win,
 and by a wide margin: Doris is a vectorised MPP engine with a resident process on every
 backend, so a query costs a plan and a scan over key-sorted, indexed segments, whereas
 Spark starts from a session, plans against catalog metadata, and launches tasks, paying
 that fixed cost on every one of the 99 statements no matter how little data the statement
-touches (\Cref{sec:iceberg-internals}). Peak memory should follow the same direction for
+touches. Peak memory should follow the same direction for
 the same kind of reason, since a shuffle-based engine materialises join and sort state in
 executor memory while an MPP store pushes aggregation down into its storage layer, so the
 heaviest query should be far heavier on the lakehouse side.
@@ -135,10 +138,10 @@ heaviest query should be far heavier on the lakehouse side.
 Footprint is the one metric where the prediction is a tie rather than a win. Both stores
 are columnar, both compress, and both were loaded from the same Parquet, so their encodings
 are close relatives and no large gap should open, certainly nothing on the scale the first
-two predict. \Cref{sec:olap:results} bears out all three, and the size of the gap on each
-is what the rest of the chapter reports.
+two predict. All three are borne out, and the size of the gap on each is what the rest of
+the chapter reports.
 
-\section{Dataset}
+\subsection{Dataset}
 
 \label{sec:olap:dataset}
 
@@ -252,7 +255,7 @@ Doris         &  114 &  1.2 &  22 & 26.8 \\
 \end{table}
 
 \Cref{tab:olap} collects the totals, and this section takes the metrics of
-\Cref{sec:olap:meaning} in turn: query time first, then peak memory and on-disk footprint.
+\Cref{sec:olap:method} in turn: query time first, then peak memory and on-disk footprint.
 Its query-time column sums the per-query medians over the 99 queries and its memory column
 is the largest single-query peak, with lz4 set on both engines over the $959$\,M rows.
 \Cref{fig:olap:query} plots total query wall time (log scale).
@@ -265,7 +268,7 @@ JVM, and task startup on every one of the 99 statements. Both engines read the
 same local SSD here (\Cref{tab:olap:env}), so none of this is a storage-medium
 effect; it is the fixed per-query pipeline, session, planning, and metadata round
 trips before the first data byte, that also flattens the lakehouse's latency in
-the streaming head-to-head (\Cref{sec:iceberg-internals}), where object-store
+the streaming head-to-head, where object-store
 round trips are added on top of it. TPC-DS merely multiplies that fixed cost by
 99 queries.
 
@@ -351,10 +354,10 @@ margin is not the same on every metric. It wins decisively on query time
 ($\sim$40$\times$) and on worst-case query memory ($\sim$10$\times$), while on
 disk the gap is $17\%$, an order of magnitude smaller. The separation is in execution, not
 in storage efficiency. This independently corroborates the decision to use Doris
-as the streaming sink (\Cref{sec:plat-env}): the same store that ingests the
+as the streaming sink: the same store that ingests the
 stream also serves historical analytics efficiently, avoiding a second
 analytical system. The lakehouse pays an order-of-magnitude query-latency premium
-for that openness\tradeoffsonly{, the trade-off summarised in \Cref{tab:arch-tradeoffs}}. The
+for that openness\tradeoffsonly{, a trade-off summarised in the appendix}. The
 second caveat is hardware: this study used
 a single large host, whereas the streaming results use the small 3-node
 cluster, so the two sets of numbers must not be compared directly.

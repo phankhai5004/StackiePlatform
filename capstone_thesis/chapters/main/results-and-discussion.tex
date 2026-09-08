@@ -1,9 +1,9 @@
 % Continuation of the merged chapter begun in system-evaluation.tex (2026-08-31):
-% this file now holds only 6.3 "Ingestion Results", the former standalone
+% this file now holds only 6.3 "Ingestion Benchmark", the former standalone
 % Chapter 7. The \chapter declaration and its labels live in
 % system-evaluation.tex.
 
-\section{Ingestion Results}
+\section{Ingestion Benchmark}
 \label{ch:platform}
 
 The storage and serving stage of the platform admits the two dominant designs defined in
@@ -11,8 +11,8 @@ The storage and serving stage of the platform admits the two dominant designs de
 engine writes directly into a tightly coupled real-time OLAP warehouse (here Apache Doris),
 and the lakehouse, in which it writes into an open table format (Apache Iceberg over
 Apache Parquet) on RustFS object storage, catalogued by Apache Gravitino. The mechanisms
-inside each store, which the results below repeatedly appeal to, are opened in
-\Cref{ch:internals}.
+inside each store, which the results below repeatedly appeal to, are opened in an
+appendix.
 
 \subsection{Environment}
 \label{sec:ir-env}
@@ -37,8 +37,8 @@ hand-rolled load path, so neither sink is handicapped by an ad hoc integration. 
 builds are the same ones the serving-layer study of \Cref{ch:serving} used, so no version
 skew separates the two chapters; only the hardware differs: Doris 4.0.5, Spark 3.5.8 and
 Iceberg 1.11.0 on Java 17, fed by Kafka 4.1.2 in KRaft mode. Every run replays the same
-production stream of $1.002$\,G GPS events from $3{,}077$ buses, in the grid slices of
-\Cref{tab:scale-datasets}.
+production stream of $1.002$\,G GPS events from $3{,}077$ buses, in the grid slices the
+workload defines.
 
 \Cref{tab:plat:env} collects the hardware, as of the baseline snapshot of 2026-05-30.
 
@@ -66,11 +66,11 @@ legs and therefore cannot favour either sink, but it does mean the two architect
 never resident together, and no result in this chapter should be read as a co-tenancy
 measurement.
 
-\subsection{Benchmark Plan}
+\subsection{Methodology}
 \label{sec:ir-plan}
 \label{sec:protocol}
 
-The producer replays one grid dataset (\Cref{sec:workload}) into the shared Kafka topic at
+The producer replays one grid dataset into the shared Kafka topic at
 a fixed offered rate, 20\,K rows/s as the sustained setting and 100\,K as a saturation
 ceiling, and both stores are fed from that one topic by symmetric PySpark jobs that differ
 only in the sink. A run takes a 60\,s warm-up, then measures over a 300\,s steady-state
@@ -89,8 +89,8 @@ established stream-benchmarking practice~\cite{Ifath2025streamline, KarimovEtAl2
 services of the architecture under test run during a measurement, since the 15\,GiB nodes
 cannot host Doris, Spark, and Gravitino simultaneously. Iceberg stands in for the open table
 formats: Delta Lake and Apache Hudi were brought up but proved fragile to commit reliably
-against the RustFS endpoint, and a one-format lakehouse leg keeps the comparison clean
-(\Cref{sec:future-lakehouse-bench}). Every dataset-sensitive metric, the static ones (query
+against the RustFS endpoint, and a one-format lakehouse leg keeps the comparison clean, with re-testing the
+other two formats left as future work. Every dataset-sensitive metric, the static ones (query
 latency, storage footprint, schema evolution) and the streaming ones (throughput, freshness,
 read-under-write), is reported across the size$\,\times\,$cadence grid, each cell loading or
 replaying identical rows into both stores, so any difference is the store, not the data.
@@ -131,9 +131,8 @@ physical-layout parity that holds across them.
 \end{figure}
 \end{protocol}
 
-\subsubsection{Meaning}
+\paragraph{Meaning.}
 \label{sec:plat-meaning}
-
 This chapter benchmarks
 the two architectures head to head under streaming ingest, where the write path,
 not the read path, is under test; the serving-layer TPC-DS study of \Cref{ch:serving}
@@ -161,11 +160,10 @@ production feed is a matter of when rather than whether. Longevity asks whether 
 lakehouse's accumulating files and snapshots are a degradation, which would show up as falling
 freshness or throughput, or an operational cost that someone has to schedule and pay.
 
-\subsubsection{Expectation}
+\paragraph{Expectation.}
 \label{sec:plat-expectation}
-
 The two designs make different predictions on each metric before any run, and the
-predictions follow from the write and read mechanisms opened in \Cref{ch:internals}.
+predictions follow from the write and read mechanisms of the two stores.
 Stating them here is what makes the results falsifiable rather than merely descriptive.
 Throughput should tie, because both legs run the identical PySpark pipeline up to the sink
 and at a high offered rate that shared stage is expected to saturate before either commit
@@ -193,12 +191,10 @@ in one cell and reverses in another would not be a verdict at all.
 \label{sec:ir-dataset}
 \label{sec:workload}
 
-The workload is a real production dataset of 1.002 billion GPS events from 3{,}077 Ho Chi
-Minh City (HCMC) buses collected from 12 March to 30 June 2025 by an on-board telematics
-system, stored in Doris as a single wide table. Each event carries (JSON, $\sim$300 bytes) a
-vehicle id, an epoch-second timestamp, speed, heading,
-longitude/latitude, and a set of booleans; the producer stamps a wall-clock emit\_t
-at send time for freshness measurement.
+The workload is carved out of the gps\_raw table of \Cref{sec:domain-params}: the derived
+event\_date and the five near-constant columns are dropped, and the remaining eleven are
+replayed as one JSON event per row ($\sim$300 bytes), to which the producer adds a
+wall-clock emit\_t at send time for freshness measurement.
 
 The benchmark workload is a size$\,\times\,$cadence 2$\times$2 grid of whole-vehicle band
 slices drawn from this stream: dense ($\sim$10\,s reporting cadence) and sparse ($\sim$30\,s)
@@ -219,7 +215,7 @@ cadence), a sparse one $\leq$3{,}200 ($\sim$30\,s), with the ambiguous middle ba
 dropped so the two compositions stay clean. Whole vehicles are drawn in a deterministic order until the
 target row count is met, so each vehicle's native sampling density is preserved; random
 row-sampling would flatten the very property under test. \Cref{tab:scale-datasets} lists the
-four resulting datasets, each carrying the same five telemetry columns, and the
+four resulting datasets, each carrying the same eleven telemetry columns, and the
 $\sim$9$\times$ size step at fixed composition tests scale directly.
 
 \begin{table}[ht]
@@ -238,14 +234,14 @@ sparse-10M & 10{,}006{,}063 & 292 & 30\,s \\
 \end{tabular}
 \end{table}
 
-\subsection{Result}
+\subsection{Scope of the Comparison}
 \label{sec:ir-result}
 \label{sec:plat-result}The remainder of the chapter reports the head-to-head results. They are organised by
 metric on the raw event pass-through shape (one committed row per input event), the
 master data that grows with the fleet and dominates disk at scale; the workload is defined
 in \Cref{sec:workload}\protocolonly{ and the measurement protocol in \Cref{sec:protocol}}. Each
 section closes with an analysis paragraph that traces the outcome back to the write and
-read mechanisms of the two stores (\Cref{sec:doris-internals,sec:iceberg-internals}).
+read mechanisms of the two stores.
 
 
 \paragraph{What this benchmark measures that TPC-DS cannot.} The serving-layer study of \Cref{ch:serving} and this chapter are complementary rather than
@@ -262,11 +258,12 @@ footprint result are properties of how a real fleet reports, not of a data gener
 
 It puts the write path under test. TPC-DS measures an already-loaded, static table;
 here the table is being written to throughout, which is the only state a streaming platform
-is ever in. Freshness, read-under-write interference, and maintenance debt exist only in
+is ever in. The published lakehouse comparisons inherit that same limitation, since they
+run TPC-DS over the formats they compare~\cite{JainEtAl2023,CamachoRodriguez2024LSTBench}. Freshness, read-under-write interference, and maintenance debt exist only in
 that state, and the first of them is where the two architectures differ
 structurally rather than by degree.
 
-Its query set is domain-derived. The three queries of \Cref{sec:plat-query} are
+Its query set is domain-derived. The three queries used here are
 fleet-operations access patterns, not templates chosen for variety, so a latency
 number here is a number an operator waits on, not an average over templates most
 deployments would never issue.
@@ -287,7 +284,7 @@ cluster, against three executions of each query on a single host.
 The two studies agree on the metric they share, which is query latency, and this chapter adds
 the five that only a live system has.
 
-\subsubsection{Ingest Throughput}
+\subsection{Ingest Throughput}
 
 With one committed row per event, replayed per dataset across the size$\,\times\,$cadence
 2$\times$2 grid (\Cref{tab:scale-datasets}; \Cref{fig:eval:plat-grid-throughput}), the two
@@ -321,17 +318,17 @@ same PySpark micro-batch pipeline (Kafka read, JSON parse, bounding-box filter,
 foreachBatch hand-off), and at the 100\,K offered rate that shared stage saturates
 in the 25--29\,K rows/s band before either commit path does. The sinks then absorb whatever
 the stage delivers: Doris appends each batch into an in-memory write buffer that flushes to
-sorted rowsets (\Cref{sec:doris-internals}), and Iceberg's writer tasks stream Parquet
+sorted rowsets, and Iceberg's writer tasks stream Parquet
 files to the object store in parallel, and neither path is the bottleneck at these rates.
 The cost that does differ between the stores, the commit itself (a Stream Load transaction
-publish versus the snapshot commit chain of \Cref{sec:iceberg-internals}), is paid once per
+publish versus the lakehouse snapshot commit chain), is paid once per
 10\,s batch on these runs\protocolonly{ (\Cref{sec:protocol})} and overlaps the next batch's read, so it does not subtract from sustained
 rows/s; it surfaces on freshness instead. The dense-1M dip is consistent with this
 reading: with only 9 vehicles, the range shuffle that Iceberg's table write order mandates
 concentrates each batch on few writer tasks, while Doris's hash-bucketed append is less
 sensitive to the same skew.
 
-\subsubsection{Freshness}
+\subsection{Freshness}
 
 Freshness is the emit-to-query-visible delay, the metric that structurally separates a
 warehouse from a lakehouse: Doris makes rows visible when a Stream Load transaction commits,
@@ -389,12 +386,11 @@ freshness is where the two stores separate most, and composition sets how far.
 
 \paragraph{Why Doris is fresher.} The gap is the structural difference between the two commit protocols. A Doris row becomes
 queryable when its batch's Stream Load transaction publishes a new tablet version, one
-synchronous step per micro-batch against an always-on backend
-(\Cref{sec:doris-internals}); p50 freshness is therefore batch execution plus a short
+synchronous step per micro-batch against an always-on backend; p50 freshness is therefore batch execution plus a short
 commit, and it stays in single-digit seconds at both rates. An Iceberg row becomes
 queryable only when the whole snapshot chain completes: every data file of the batch
 written to the object store, manifests written, and a new metadata file committed through
-the catalog's atomic pointer swap (\Cref{sec:iceberg-internals}). Layout parity adds a
+the catalog's atomic pointer swap. Layout parity adds a
 sort and range shuffle in front of that chain on every micro-batch. Because a snapshot
 commit is all-or-nothing, the slowest writer task gates visibility of the entire batch,
 which is why the 9-vehicle key skew of dense-1M produces Iceberg's 40.6\,s worst case at
@@ -403,7 +399,7 @@ predecessors under backpressure, and every queued batch delays the single visibi
 that would expose its rows. Doris pays the same skew inside batch execution, but its
 visibility is not gated on a global chain, so the effect stays within a few seconds.
 
-\subsubsection{Query Latency}
+\subsection{Query Latency}
 \label{sec:plat-query}
 
 The serving query set is three queries over the raw telemetry table (vehicle,
@@ -517,14 +513,12 @@ probe artifact this measurement eliminates).
 
 \paragraph{Why Doris wins queries, and why the margin narrows.} The two stores answer the same SQL through structurally different serving paths. A Doris
 query arrives over the MySQL wire at resident MPP daemons and runs against key-sorted
-segments with a prefix index on (vehicle, event\_t) and per-column zone maps
-(\Cref{sec:doris-internals}), so Q1 resolves to an index-guided read of a few segments
+segments with a prefix index on (vehicle, event\_t) and per-column zone maps, so Q1 resolves to an index-guided read of a few segments
 (38--65\,ms), and only Q3, whose per-vehicle LAG demands a full partition and
 sort, grows with the table; that one scaling query is the entire reason the suite gap
 narrows from 41$\times$ at 1\,M to 7$\times$ at 10\,M. An Iceberg query pays a fixed
 pipeline before the first data byte: a Spark SQL session, query planning, a catalog round
-trip, then metadata-file, manifest-list, and manifest reads against the object store
-(\Cref{sec:iceberg-internals}). That is why its latency is flat at $\sim$5--7.5\,s across
+trip, then metadata-file, manifest-list, and manifest reads against the object store. That is why its latency is flat at $\sim$5--7.5\,s across
 the 9$\times$ size step and even improves slightly at 10\,M: the floor is session and
 planning overhead, not scan volume, and no amount of partition pruning can remove it. The
 read-under-write asymmetry follows from the same structure. A Doris reader serves the
@@ -533,7 +527,7 @@ to $+$114\,ms); an Iceberg reader must re-plan against the newest snapshot, and 
 commit adds data files and manifests to plan over, so the penalty tracks the file and
 partition count and peaks on sparse-10M ($+$4.2\,s), the table with the most partitions.
 
-\subsubsection{Storage Footprint}
+\subsection{Storage Footprint}
 \label{sec:plat-footprint}
 
 Footprint is compared at one explicitly fixed codec on both stores, lz4 (Doris tables
@@ -612,14 +606,13 @@ Parquet overtakes at scale; it is stable across an order of magnitude of growth.
 
 \paragraph{Why the warehouse is denser.} Both stores compress the same rows with the same codec, so the difference is what each
 storage engine feeds the compressor. Doris's DUPLICATE KEY storage physically
-orders every segment by (vehicle, event\_t) (\Cref{sec:doris-internals}); on
+orders every segment by (vehicle, event\_t); on
 idle-heavy telemetry, where a third to a half of consecutive rows repeat the previous
 position outright, that ordering turns entire column stretches
 into runs of identical values, which its run-collapsing columnar encodings reduce to near
 nothing. Parquet's
 general-purpose encodings capture some of the same repetition, but the lakehouse fragments
-its row groups across many streaming-committed files and 7--30 day partitions
-(\Cref{sec:iceberg-internals}), and smaller compression units encode less efficiently, so
+its row groups across many streaming-committed files and 7--30 day partitions, and smaller compression units encode less efficiently, so
 it stays near a stable $\sim$17\,B/row while Doris moves with the repetitiveness of the
 data. Notably, the small-files debt does not act through metadata volume: Iceberg's
 table-format metadata is 0.03--0.14\% of data bytes, so the debt costs planning and
@@ -628,7 +621,7 @@ which is why the 1.6--1.8$\times$ ratio holds across the 9$\times$ size step ins
 closing.
 
 \begin{resilience}
-\subsubsection{Resilience}
+\subsection{Resilience}
 
 Two process faults are injected mid-stream while the raw pass-through sink ingests a grid
 dataset at a sustained 20\,K\,events/s, a Spark worker kill and a Kafka broker kill ($n{=}3$
@@ -677,9 +670,9 @@ tolerance of the commit path is not a differentiator.
 Spark's checkpointed replay. After a fault, Spark re-executes from its last checkpoint. On
 the Doris leg each replayed batch carries the same Stream Load transaction label, and the
 frontend rejects a label it has already committed, so a replayed batch either commits once
-or is deduplicated (\Cref{sec:doris-internals}). On the Iceberg leg a batch's snapshot
+or is deduplicated. On the Iceberg leg a batch's snapshot
 commit is a single atomic catalog pointer swap, so a replayed batch either re-commits in
-full or was already in the table (\Cref{sec:iceberg-internals}). With correctness
+full or was already in the table. With correctness
 identical by construction, what remains is recovery time, and that is backlog drain: the
 fault window times the input rate, divided by the drain rate of the shared Spark stage.
 Neither store's commit path enters that arithmetic, which is why both legs recover in
@@ -689,7 +682,7 @@ more skewed backlog that drains more slowly on both legs.
 \end{resilience}
 
 % the generated figure and its caption carry the same label.
-\subsubsection{Schema Evolution}
+\subsection{Schema Evolution}
 \label{sec:plat-schema}
 
 Adding a nullable column is online on both stores, the identical statement applied to
@@ -728,21 +721,23 @@ orders of magnitude quicker.
 both designs, which is why neither latency tracks table size and reader downtime is zero
 on both. The one to two orders of magnitude between them is the machinery around that
 metadata write. Doris's light schema change is executed by the already-running frontend
-over an open MySQL connection, an in-process catalog update (\Cref{sec:doris-internals}),
+over an open MySQL connection, an in-process catalog update,
 so it completes in tens of milliseconds. Iceberg's evolution is itself only one new
-metadata file and a catalog pointer swap (\Cref{sec:iceberg-internals}), but the measured
+metadata file and a catalog pointer swap, but the measured
 path to issue it pays a fresh spark-submit JVM, a Spark SQL session start, and a
 Gravitino REST round trip per ALTER; the 0.35--1.9\,s spread is that tooling cold
 start, not the format, as the largest table landing the fastest cell shows. A long-lived
 engine session would shrink Iceberg's number substantially, but a resident serving daemon
 is exactly what the two-tier design ships by default and the lakehouse must add.
 
-\subsubsection{Longevity: Maintenance Debt under Sustained Ingest}
+\subsection{Longevity: Maintenance Debt under Sustained Ingest}
 \label{sec:plat-longevity}
 
 The 300\,s steady-state windows above cannot show the property operators fear most in a
 streaming lakehouse: the accumulation of small files and snapshots over hours of continuous
-commits. A 90-minute sustained run over the dense-10M feed measures it directly: each store
+commits. This is the longevity axis LST-Bench~\cite{CamachoRodriguez2024LSTBench}
+introduces, measured here under a streaming writer rather than a batch one, which is the
+condition that generates the debt fastest. A 90-minute sustained run over the dense-10M feed measures it directly: each store
 ingests the raw stream at a committed $\sim$9.8\,K\,rows/s ($\sim$53\,M rows), sampled every
 minute (\Cref{fig:eval:plat-longevity}). Iceberg accrues debt linearly, one snapshot per 5\,s
 micro-batch commit and roughly twelve data files per commit, reaching 12{,}668 data files and
@@ -800,7 +795,7 @@ density comparison is drawn only from the codec-controlled lz4 datasets above.)
 
 \paragraph{Why the debt accrues, and where its cost lands.} The arithmetic is the commit cadence. Streaming ingest gives Iceberg one snapshot per
 5\,s micro-batch (1{,}064 of them in 90 minutes) and roughly a dozen data files per
-commit, one per writer task and touched day partition (\Cref{sec:iceberg-internals}); at
+commit, one per writer task and touched day partition; at
 that cadence a single batch carries far less than the 128\,MiB target file size, so the
 small files are not a tuning failure but the structural product of committing often, and
 the file count grows linearly for as long as ingest runs. The writer-side mitigations in
@@ -811,12 +806,12 @@ cannot do for itself is rewrite the data files; that is a scheduled maintenance 
 real compute and object-store I/O, and on this run the job itself failed against the
 accumulated debt. Doris faces the same physics, its 5\,s batches also land as small
 sorted rowsets, but its background cumulative and base compaction folds them continuously
-into larger segments with no operator action (\Cref{sec:doris-internals}): the same debt
+into larger segments with no operator action: the same debt
 exists only momentarily and is repaid as it accrues, which is precisely the operational
 difference this measurement captures.
 
 \begin{bdcluster}
-\subsubsection{Replication on a Second, Shared Cluster (bd)}
+\subsection{Replication on a Second, Shared Cluster (bd)}
 \label{sec:plat-bd}
 
 To test how far the verdict travels, the entire Chapter's protocol was re-run end to end on
@@ -901,8 +896,7 @@ batch in flight when a worker or broker is killed is dropped when Spark replays 
 checkpoint, while an Iceberg commit is an atomic snapshot swap that either lands whole or not
 at all. The primary cluster's fault measurement did not surface this because it never lost the race;
 on contended hardware the window is wide enough to hit repeatedly. Enabling the connector's
-two-phase-commit path is the obvious remedy and is left as future work
-(\Cref{sec:future-lakehouse-bench}).}
+two-phase-commit path is the obvious remedy and is left as future work.}
 
 \end{bdcluster}
 
@@ -1329,7 +1323,7 @@ are fixed to a 16 to 22 March 2025 week rather than to the day each report
 was actually posted; the platform was exercised here against that
 historical week rather than against a live feed.}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.8\linewidth]{graphics/Pipeline/7.2/fig_alert_daily.png}
 \caption{Alert service, daily report}
@@ -1341,7 +1335,7 @@ with an up, down, or flat arrow against the previous day and a warning or a
 check mark against a threshold, and each linking straight back to the
 Metabase question behind it.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.8\linewidth]{graphics/Pipeline/7.2/fig_alert_issues.png}
 \caption{Alert service, issues to check}
@@ -1354,7 +1348,7 @@ or a driver whose number is well off the network's usual range, each with
 the figure that triggered it and a suggested next step such as reviewing a
 timetable or coaching a driver.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \begin{minipage}{0.48\linewidth}
 \centering
@@ -1389,7 +1383,7 @@ the production database; every link in this section pointing to
 \texttt{127.0.0.1} is a localhost address for that reason, though the
 setup is otherwise the same as the deployed one.}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.6\linewidth]{graphics/Pipeline/7.2/fig_aibot_example.png}
 \caption{AI bot, a normal query and a refused one}
@@ -1409,7 +1403,7 @@ exactly that for whatever it is asked, so the same check that validates a
 query also has to decide whether the question behind it belongs to this
 platform at all.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.75\linewidth]{graphics/Pipeline/7.2/fig_aibot_sheet.png}
 \caption{AI bot, the same two questions logged in the Google Sheet}
@@ -1426,3 +1420,58 @@ these two views, from the sheet to the chart link that ends up back in the
 chat.
 
 \clearpage
+
+\subsection{H3 Density Map}
+\label{sec:results-h3}
+
+The last piece of the consumption layer is the live density map from
+\Cref{sec:c4-component-h3}, and unlike the three services above it leaves nothing
+behind to show after the fact: there is no saved report and no logged exchange,
+because the map exists only while the stream is running. Reproducing it is a
+replay rather than a query, so the setup for this section is its own. The medium
+slice of \Cref{sec:domain-params} is replayed in event order at 3{,}000 events
+per second with the producer rewriting each event time to the instant it sends,
+so the platform sees a live stream rather than a historical table; the counting
+job of \Cref{sec:c4-code-h3} consumes it on a five second trigger; and the
+renderer serves the map from the same node as Metabase.\footnote{The capture in
+\Cref{fig:h3-density-map} was taken from a local replay on the author's workstation
+rather than from the bd deployment, which was unreachable at the time of writing. The
+dashboard, the H3 indexing and the source telemetry are the same; only the transport
+differs, the counting running in a single process instead of through Kafka and Spark.
+The throughput, vehicle and lag counters of that particular run therefore measure the
+local harness rather than the deployed pipeline, and are not reported as results.}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/Pipeline/7.2/fig_h3_density_map.png}
+\caption{Live H3 density map of the fleet across Ho Chi Minh City}
+\label{fig:h3-density-map}
+\end{figure}
+
+\Cref{fig:h3-density-map} shows the map mid-replay. Each hexagon is one H3
+resolution~8 cell that received at least one position inside the smoothing
+window, drawn as the cell's true hexagon and not as a point or a square, and
+shaded by the rate of events falling in it. The hexagons
+trace the bus network rather than the city: they follow the corridors buses
+actually run, thinning to single-cell chains along the outer routes and thickening
+into a saturated core across the centre and out towards Thu Duc, with the quietest
+occupied cells sitting some three decades below the busiest on the same scale.
+Across the replay the count settled at a median of 203 occupied cells per five
+second batch, within three per cent of the 208 a full Kafka and Spark run over the
+same slice recorded. Two independent implementations of the same H3 aggregation
+therefore agree on how much of the city the fleet occupies at any moment. A frozen
+map and a quiet city look identical, so it is the ingestion lag counter above the
+map, not the map itself, that tells a viewer whether the thing is live at all.
+
+The colour scale went through two corrections before it settled. Cell density
+spans roughly
+three and a half decades between the quietest occupied cell and the busiest
+junction, so a linear ramp puts almost every cell at the bottom of the scale and
+reserves the visible range for a handful of outliers, which is why the scale is
+logarithmic. It is also pinned to a fixed range instead of being renormalised on each
+refresh. A scale recomputed from each refresh's own minimum and maximum made a
+colour mean something different every five seconds: cells whose count had not
+changed changed colour anyway, and the legend relabelled itself underneath them,
+which broke the one comparison a density map exists to support, between one
+moment and the next. Fixing the range costs some detail when the whole city is quiet, which matters
+less than being able to compare one moment with the next.
