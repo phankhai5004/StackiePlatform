@@ -1,0 +1,135 @@
+\chapter{System Design}
+\label{ch:design}
+
+A streaming data platform is a pipeline of three stages: ingest (Apache Kafka),
+process (a streaming engine such as Spark Structured Streaming), and serve
+(a queryable store that downstream analytics read). This chapter describes the system built
+for this thesis across all three. The first two stages are shared by every architecture
+studied here and are fixed once and for all. What
+distinguishes the architectures is the third stage, the storage and serving layer; the
+mechanisms inside each of the two stores are opened in \Cref{ch:internals}, after the
+measurements those mechanisms explain.
+
+The benchmark system implements a complete streaming pipeline from
+raw GPS data to a queryable serving store.
+\Cref{fig:arch-overview} shows the high-level architecture: stages 1 to 3 are shared by both
+architectures and only stage 4, the sink, varies, with both legs storing rows under the same
+physical layout.
+
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}
+    \node[anchor=south west,inner sep=0] (img)
+      {\includegraphics[width=\linewidth]{graphics/OverallArchitecture/system_design_platform.pdf}};
+    \begin{scope}[x={(img.south east)},y={(img.north west)}]
+      \fill[white] (0.327,0.160) rectangle (0.399,0.200);
+      \node[inner sep=0,font=\sffamily\fontsize{6.6}{8}\selectfont] at (0.363,0.1801) {RF 3};
+    \end{scope}
+  \end{tikzpicture}
+  \caption{System design across the four pipeline stages}
+  \label{fig:arch-overview}
+\end{figure}
+
+The pipeline has four stages. The source is the production telemetry table in Apache
+Doris (1.002B rows, Jan to Jun 2025), whose schema and column conventions are given in
+\Cref{tab:domain-params} and whose workload is drawn in \Cref{sec:workload}. Transport
+is a single Apache Kafka topic of 12 partitions at RF=3. Processing is a Spark
+Structured Streaming job that reads the stream and drives the storage write path. The
+sink writes those events into the serving store under test, either the Doris two-tier
+warehouse or the lakehouse variant, along with per-run metrics into the results table.
+
+Two properties of the shared stages matter for what the benchmark can claim, and both are
+held fixed across the two legs. Kafka is a replayable, partitioned buffer between the
+producer and the sink, which decouples the rate at which events are offered from the rate at
+which a store commits them: a slow sink falls behind in the log rather than pushing back on
+the producer, so an offered input rate and a committed rate are separately observable
+quantities (\Cref{def:commit-rate}). Messages are keyed by vehicle, so all of a vehicle's
+reports land on one partition and its event order is preserved end to end, which is what
+makes the per-vehicle queries of \Cref{sec:domain-queries} well defined on the result. Spark
+Structured Streaming is the processing stage, and it is deliberately stateless here: it
+neither windows nor aggregates, so each input event becomes exactly one committed row. Its
+micro-batch trigger (\Cref{def:micro-batch}) is what sets the commit cadence on both legs,
+and it is always identical across the two stores within a given measurement, so it can never
+either sink.
+
+\begin{deployment}
+\section{Shared Pipeline Stages}
+\label{sec:shared-stages}
+
+\subsection{Topic Configuration}
+
+In this thesis Kafka carries the event stream between the producer and the streaming
+engine, deployed in the KRaft consensus mode (no ZooKeeper dependency) with three
+brokers, one per node.
+The topic is configured with 12 partitions (matching both
+the CSV export partition count and the target engine parallelism of
+12 = 3 nodes $\times$ 4 partitions per node), replication factor 3 (all partitions
+replicated to all three brokers, for fault tolerance), compression enabled
+($\approx 3\times$ over raw JSON, reducing network I/O), and
+min.insync.replicas=1. Measured separately from the GPS benchmark runs,
+the cluster sustains 115{,}000 synthetic messages per second at 300 bytes per
+message with acks=1 and compression enabled.
+
+\subsection{Message Format}
+
+Each message is a JSON object with fields:
+vehicle, event\_t (epoch seconds), emit\_t
+(producer wall-clock time, for latency measurement), x, y,
+speed, heading, and boolean telemetry flags.
+Key: vehicle ID string (ensures same vehicle always lands on same partition,
+preserving per-vehicle event ordering).
+
+\subsection{Producer Design}
+
+The benchmark producer reads from pre-exported
+CSV files (not live Doris) for reproducibility and rate accuracy.
+One thread per CSV partition file enables multi-threaded production up to
+the target rate. Rate control uses a global token counter with a target
+timestamp calculation:
+\[
+  t_{\text{target}} = t_0 + n_{\text{global}} / \text{rate\_rps},
+\]
+sleeping when ahead of schedule. Producer-side batching uses a 20\,ms linger and a
+128\,KB batch size, which balances producer throughput against latency.
+\end{deployment}
+
+\begin{deployment}
+\subsection{Structured Streaming: the Write Path}
+
+Spark Structured Streaming~\cite{SparkStreaming} provides micro-batch stream
+processing via DataStreamReader and foreachBatch. The Spark
+cluster runs in standalone mode, so the master itself acts as the cluster manager
+rather than YARN or Kubernetes: one master on the coordinator and workers
+on all three nodes, providing 3 $\times$ 7 cores = 21 cores and $\approx$31 GB
+total executor memory.
+
+The storage comparison is driven by this single streaming engine, so that the two
+architectures differ only in the sink and not in how events are read or processed.
+The job consumes the topic from the earliest offset
+(auto.offset.reset=earliest) under a per-run consumer group, and its
+foreachBatch callback, which runs on the driver, gives a single place to
+hand each micro-batch to the sink connector under test. For the storage comparison
+the job is a stateless pass-through: it reads, parses, filters to the HCMC bounding
+box, and writes. The same job binary therefore feeds both stores by switching only
+the sink connector, so the read, parse, and filter stages are shared and any
+measured difference is attributable to the storage layer\protocolonly{ (\Cref{sec:protocol})}.
+
+\section{Sink Design}
+
+\subsection{Two-Tier Stream Load Sink}
+
+In the two-tier architecture each micro-batch is written to Doris through its native Spark
+connector, which uses HTTP Stream Load under the hood: rows are
+posted in batches with a short flush interval, and each load is a transaction that
+publishes a new tablet version atomically (\Cref{sec:doris-internals}). The raw benchmark table is a
+DUPLICATE KEY pass-through; an aggregated serving variant instead targets a
+UNIQUE KEY table with Merge-on-Write so re-runs overwrite cleanly.
+
+\subsection{Lakehouse Append Sink}
+
+In the lakehouse variant the same micro-batches are appended to an Apache Iceberg
+table on object storage through the Iceberg Spark runtime;
+each batch becomes a snapshot commit
+(\Cref{sec:iceberg-internals}). The streaming-ingest head-to-head between the two
+sinks is the subject of \Cref{ch:platform}.
+\end{deployment}

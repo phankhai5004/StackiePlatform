@@ -47,6 +47,8 @@ jobs/flink/classes/
 *.fls
 *.fdb_latexmk
 *.synctex.gz
+*.bcf
+*.run.xml
 comment.cut
 
 # ── Secrets / forensic backups (never commit) ───────────

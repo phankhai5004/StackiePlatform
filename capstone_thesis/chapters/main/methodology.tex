@@ -1,0 +1,359 @@
+\chapter{Preliminaries}
+\label{ch:prelim}
+
+This chapter establishes both halves of the setup the rest of the thesis rests on.
+\Cref{sec:domain-params} to \Cref{sec:domain-queries} characterise the workload that is
+benchmarked: the telemetry schema read as the storage problem it poses, and the queries fleet
+operations ask the serving layer for. \Cref{sec:prelim-defs} then fixes the vocabulary the
+comparison argues in: how time is reckoned in a stream, how the storage layers are assembled,
+what a commit costs, and what each measured metric means.
+
+\section{The Bus GPS System and Its Parameters}
+\label{sec:domain-params}
+
+Each vehicle in the HCMC fleet carries an on-board UFMS (Urban Fleet Management
+System) unit that emits a telemetry report at a fixed period $T$, measured across the
+fleet at roughly $10$--$30$\,s while a vehicle is in service. A report is a UFMS protobuf WayPoint/BusWayPoint
+message; after decoding and staging into the source-of-truth table
+gps\_raw ($\approx 1$ billion rows, Jan--Jun 2025) each record exposes
+the parameters in Table~\ref{tab:domain-params}. Four of them identify the record:
+vehicle is the fleet key, driver the assigned driver code, datetime
+the event time in epoch seconds, and event\_date the derived day that serves as the
+partition and slice key. Five carry position and motion: x and y hold
+longitude and latitude, z altitude, speed the instantaneous reading in km/h,
+and heading the bearing in degrees from $0$ to $360$. Six are discrete states of the
+vehicle: ignition for the engine, aircon for the air conditioning,
+door\_up and door\_down for the front and rear doors as passengers board and
+alight, sos for the emergency button, and working for the in-service flag.
+The remaining two, analog1 and analog2, are auxiliary sensor channels.
+
+\begin{table}[H]
+\centering
+\caption{Bus GPS telemetry parameters}
+\label{tab:domain-params}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Parameter} & \textbf{Type} \\
+\midrule
+vehicle        & VARCHAR \\
+event\_date    & DATE    \\
+datetime       & BIGINT  \\
+driver         & VARCHAR \\
+x              & DOUBLE  \\
+y              & DOUBLE  \\
+z              & DOUBLE  \\
+speed          & DOUBLE  \\
+heading        & DOUBLE  \\
+ignition       & BOOL    \\
+aircon         & BOOL    \\
+door\_up       & BOOL    \\
+door\_down     & BOOL    \\
+sos            & BOOL    \\
+working        & BOOL    \\
+analog1,2      & DOUBLE  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two conventions recur throughout. The spatial columns are stored as x~$=$~longitude and
+y~$=$~latitude, the reverse of the GIS standard order, so every spatial join, H3
+indexing call, and GIS export must remap accordingly; and datetime is an
+epoch-seconds integer rather than a SQL timestamp, from which the event-time column both
+serving stores partition on is derived.
+
+Read as a storage problem rather than as a data dictionary, the schema already fixes the
+physical layout the benchmark must give both stores alike. The vehicle column identifies a member
+of a fleet of a few thousand and datetime advances monotonically within each vehicle's
+own track; every access pattern in \Cref{sec:domain-queries} filters on one, the other, or both,
+so (vehicle, event\_t) is the sort order and event\_date the partition key
+under which the two stores are compared\protocolonly{ (the layout parity of
+\Cref{sec:protocol})}. The
+remaining columns are the bulk the storage engine has to encode, and how much of that bulk is
+literally repeated from one row to the next is a property of the domain, not of the store.
+
+\Cref{tab:domain-cardinality} measures that bulk on one representative day, 2025-06-20; the
+distinct counts there are approximate and no column carries nulls. Only the coordinate pair is
+genuinely high-cardinality, and it is the payload the fleet exists to report. The datetime
+column lands one distinct value per second of the day, which is what confirms it holds epoch
+seconds rather than milliseconds; vehicle counts the fleet active that day, and driver
+slightly fewer, since a driver can work more than one bus. The heading and speed columns
+are quantised to whole degrees and whole km/h. The five booleans change only at driver actions,
+and four further columns are constant across all $9.22$ million rows of the day, carried but
+unused. A columnar store therefore spends almost all of its bytes on two columns and the keys,
+which is why value repetition dominates the footprint comparison of \Cref{sec:plat-footprint}.
+
+\begin{table}[H]
+\centering
+\caption{Per-column cardinality on a single day}
+\label{tab:domain-cardinality}
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Column} & \textbf{Distinct values} \\
+\midrule
+y (latitude)   & 1{,}235{,}727 \\
+x (longitude)  & 809{,}374     \\
+datetime       & 86{,}446      \\
+vehicle        & 2{,}373       \\
+driver         & 1{,}862       \\
+heading        & 363           \\
+speed          & 119           \\
+ignition, aircon, door\_up, door\_down, working
+  & 2 each \\
+z, sos, analog1, analog2 & 1 each \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{What the Platform Must Serve}
+\label{sec:domain-queries}
+
+Fleet operations, not a benchmark suite, decide what the serving layer is asked for. Three
+access patterns cover the day-to-day work of a bus operator, and they are the three queries
+the storage comparison runs against both stores (\Cref{sec:plat-query}). The first is
+one vehicle, recent history: a dispatcher handling a complaint, a breakdown, or a
+schedule deviation pulls a single bus's track over the last hour, filtering on an equality on
+vehicle plus a short time range, which is exactly the leading edge of the sort order,
+so this is the query the serving store should answer from an index rather than a scan. The
+second, the whole fleet over one time window, is the opposite shape: the control-room
+view wants every vehicle over the last hour ordered by time, touching one or two day partitions
+but all keys inside them, so it measures how well the store prunes on the partition column and
+how cheaply it streams an ordered range. The third asks about per-vehicle behaviour over
+the full history: driver scoring and safety reporting want to know, over each vehicle's ordered
+track, how often the speed jumps between consecutive samples, which in SQL is a LAG
+window partitioned by vehicle, a full partition and sort rather than a hash aggregate, and it is
+the only one of the three whose cost grows with the table.
+
+These become Q1, Q2, and Q3 of \Cref{sec:plat-query} unchanged. They are not synthetic: the
+first two are the hot path a dispatcher waits on, and the third is the analytical shape that
+decides whether the streaming sink can double as the store the analysts query.
+
+Two further operational facts shape the benchmark. Freshness matters at the scale of a
+control-room refresh rather than a report deadline, since a dispatcher acting on a position tens
+of seconds stale is acting on a bus that has moved a block. And schema change is recurring rather
+than a one-off migration: the fleet's telematics units are not homogeneous, the payload arrives
+as two message types (WayPoint and BusWayPoint), and the
+analog1/analog2 channels exist precisely so that a retrofitted sensor can be
+carried without a new message. Adding a column to a live telemetry table is therefore something
+an operator does while ingest continues, which is why the comparison measures it online
+(\Cref{sec:plat-schema}).
+
+\section{Terminology and Definitions}
+\label{sec:prelim-defs}
+
+\subsection{The Streaming Layer}
+
+\begin{definition}[Data stream]
+\label{def:stream}
+An unbounded sequence of records arriving over time. Unlike a batch, it has no
+known end, so a system consuming it must produce results continuously and under a latency
+constraint rather than after reading all of its input~\cite{StonebrakerEtAl2005}.
+\end{definition}
+
+\begin{definition}[Event time]
+\label{def:event-time}
+The timestamp embedded in a record, recording when the measurement it carries
+occurred. Written $t_e$. In the UFMS stream, $t_e$ is the epoch-second timestamp taken by the
+vehicle's GPS receiver (\Cref{tab:domain-params}).
+\end{definition}
+
+\begin{definition}[Processing time]
+\label{def:processing-time}
+The wall-clock time at which a record arrives at the processing engine,
+written $t_p$. The difference $t_p - t_e$ is the ingestion lag: how far behind the
+physical event the system is running.
+\end{definition}
+
+\begin{definition}[Micro-batch and trigger interval]
+\label{def:micro-batch}
+A micro-batch is the group of records a streaming engine accumulates and
+processes as one unit; the trigger interval is the period at which it does so. Because each
+micro-batch ends in one write to the serving store, the trigger interval sets the commit
+cadence, and this thesis holds it identical across the two architectures within any measurement so it
+can never favour either sink\protocolonly{ (\Cref{sec:protocol})}.
+\end{definition}
+
+\begin{definition}[Commit]
+\label{def:commit}
+The operation that makes written data visible to readers, and the unit of
+atomicity: before it, a reader sees none of the batch; after it, all of it. The two
+architectures compared here differ chiefly in what a commit costs and how visibility is
+established, which is the thread running through \Cref{ch:platform}.
+\end{definition}
+
+\subsection{The Storage Layers}
+
+A modern analytical store is assembled from four layers. Naming them separately matters here,
+because the central question of this thesis is which layer owns which responsibility: the
+two-tier warehouse fuses all four behind one system, whereas the lakehouse keeps them
+separable and lets any engine assemble them.
+
+\begin{definition}[Object storage]
+\label{def:object-storage}
+A storage system exposing a flat namespace of keys mapped to immutable
+blobs over an HTTP API, typically the S3 API. It offers no directories, no in-place append,
+and no cheap rename, so writers create whole objects and systems built on it must express
+mutation as new objects plus a metadata change. This thesis uses RustFS
+(\Cref{sec:plat-env}).
+\end{definition}
+
+\begin{definition}[File format]
+\label{def:file-format}
+The encoding of a single data file. A columnar file format stores
+values column by column rather than row by row, so a query reads only the columns it
+references and the encoder compresses runs of similar values within one column. This thesis
+uses Apache Parquet (\Cref{sec:iceberg-internals}).
+\end{definition}
+
+\begin{definition}[Table format]
+\label{def:table-format}
+A metadata layer over a set of data files that presents them as a single
+table. It records which files currently constitute the table and supplies the guarantees a
+bare directory of files cannot: atomic commits, snapshot isolation, and schema and partition
+evolution. Apache Iceberg is the representative used here
+(\Cref{sec:iceberg-internals}); Delta Lake and Apache Hudi are the main
+alternatives.
+\end{definition}
+
+\begin{definition}[Catalog]
+\label{def:catalog}
+The service that resolves a table name to the location of its current
+metadata file, and the point at which a commit is made atomic: writing a table format's new
+metadata is not a commit until the catalog's pointer is swapped to it. This thesis uses Apache
+Gravitino through its Iceberg REST interface (\Cref{sec:iceberg-internals}).
+\end{definition}
+
+\begin{definition}[Data warehouse]
+\label{def:warehouse}
+A real-time analytical (OLAP) warehouse: a massively parallel (MPP)
+columnar database in which storage and compute are co-located. It ingests through a write path
+tuned for its own on-disk format, indexes data on arrival, and serves low-latency queries from
+resident daemons. The four layers above are internal to it and are not separately addressable,
+which is the source of both its strength and its cost: a tightly coupled, operationally simple
+system whose data is bound to one engine's proprietary format and cannot be read by another
+engine except through the warehouse. This thesis uses Apache Doris
+(\Cref{sec:doris-internals}); Apache Druid and ClickHouse are comparable systems.
+\end{definition}
+
+\begin{definition}[Two-tier architecture]
+\label{def:two-tier}
+The design in which the streaming engine writes directly into a data
+warehouse (\Cref{def:warehouse}), so that the system that stores the stream is also the system
+that serves it. The name refers to the two stages a record passes through, the streaming
+engine and the warehouse.
+\end{definition}
+
+\begin{definition}[Data lakehouse]
+\label{def:lakehouse}
+The design in which the streaming engine writes into a table format
+(\Cref{def:table-format}) layered over columnar files (\Cref{def:file-format}) on object
+storage (\Cref{def:object-storage}), with a catalog (\Cref{def:catalog}) tracking table
+metadata. Storage is decoupled from compute, so any engine that understands the table format,
+Spark, Trino, or a warehouse acting as an external reader, can query the same files in place
+and query capacity is brought to the data rather than provisioned with it. The cost is a
+higher query latency and the operational surface of managing an object store, table metadata,
+and compaction explicitly, rather than receiving them inside one system.
+\end{definition}
+
+The choice between them trades serving latency and operational simplicity, which favour the
+warehouse, against open multi-engine access over cheap storage, which favours the lakehouse;
+\Cref{ch:serving} and \Cref{ch:platform} measure which way it falls here.
+
+\subsection{Table and Commit Mechanics}
+
+\begin{definition}[Snapshot]
+\label{def:snapshot}
+The complete state of a table at one point in time, that is, the exact set of
+data files constituting it after a given commit. A table format keeps a lineage of snapshots,
+which is what makes time travel and rollback possible, and each commit appends a new one.
+\end{definition}
+
+\begin{definition}[Snapshot isolation]
+\label{def:snapshot-isolation}
+The guarantee that a reader sees the table as of one snapshot for the whole
+duration of its query, unaffected by commits landing meanwhile. A reader therefore never
+observes a partially written batch.
+\end{definition}
+
+\begin{definition}[Manifest and metadata file]
+\label{def:manifest}
+The layers by which a table format tracks its data files. A manifest
+lists data files together with per-column statistics used for pruning; a manifest list
+groups the manifests belonging to one snapshot; the metadata file sits above both and
+records the schema, the partition specification, and which snapshot is current
+(\Cref{fig:iceberg}).
+\end{definition}
+
+\begin{definition}[Partitioning and partition pruning]
+\label{def:partitioning}
+Partitioning physically divides a table by the value of one or more columns,
+here by day of the event timestamp. Pruning is the resulting optimisation: a query whose
+filter constrains the partition column can skip whole partitions at planning time without
+reading them. It only applies when the filter is a literal at plan time, which is why the
+query suite of \Cref{sec:plat-query} resolves its time cutoff to a constant before running.
+\end{definition}
+
+\begin{definition}[Sort order]
+\label{def:sort-order}
+The order in which rows are physically laid out inside a partition. It
+governs both how quickly a lookup on the leading columns can be served and how well the data
+compresses, since sorting brings equal values into contiguous runs that a columnar encoder can
+collapse. Both stores here are given the same sort order, (vehicle, event\_t), so
+neither wins by physical design; \Cref{sec:plat-footprint} measures what that order is worth
+on this workload, where idle vehicles repeat the previous position often enough for those runs
+to dominate the encoding.
+\end{definition}
+
+\begin{definition}[Compaction and the small-files problem]
+\label{def:compaction}
+Streaming ingest commits often, and each commit writes files far smaller
+than the size a scan is efficient at, so their number grows linearly with time. Compaction is
+the maintenance operation that rewrites many small files into fewer large ones. The two
+architectures differ in who runs it: the warehouse compacts continuously in the background,
+whereas the lakehouse requires an explicitly scheduled job (\Cref{sec:plat-longevity}).
+\end{definition}
+
+\begin{definition}[Schema evolution]
+\label{def:schema-evolution}
+Changing a table's schema, here adding a nullable column, on a table that
+already holds data. It is online when readers and writers continue uninterrupted
+through the change, and metadata-only when no existing data file has to be rewritten
+(\Cref{sec:plat-schema}).
+\end{definition}
+
+\begin{definition}[Tablet, rowset, and Stream Load]
+\label{def:doris-terms}
+The warehouse-side counterparts of the above. A tablet is the unit of
+data distribution and replication across the cluster's backend nodes; a rowset is the
+immutable sorted run produced by one write transaction, which background compaction later
+folds into larger segments; Stream Load is Doris's synchronous HTTP ingestion protocol,
+under which a write is durable and visible when its request returns
+(\Cref{sec:doris-internals}).
+\end{definition}
+
+\subsection{What the Benchmark Measures}
+
+\begin{definition}[Commit rate]
+\label{def:commit-rate}
+The sustained rate, in rows per second, at which a store commits records
+during the steady-state measurement window, reported against the offered input rate the
+producer generates. The two are distinct: a store at its ceiling commits well below what is
+offered.
+\end{definition}
+
+\begin{definition}[Freshness]
+\label{def:freshness}
+The visibility age of the newest committed row: the interval between the
+moment a record is sent and the moment a reader can see it in the serving store. It is
+measured end to end from the producer's own emit\_t send stamp, so it captures the
+whole path and not one stage of it, and it is reported as a distribution (median and upper
+percentiles) rather than a single number.
+\end{definition}
+
+\begin{definition}[Storage density]
+\label{def:density}
+On-disk bytes per stored row, compared only at an explicitly fixed
+compression codec on both stores, so that the number measures the storage engines rather than
+two different compressors (\Cref{sec:plat-footprint}).
+\end{definition}

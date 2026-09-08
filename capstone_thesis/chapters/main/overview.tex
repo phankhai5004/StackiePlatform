@@ -1,0 +1,70 @@
+\chapter{Introduction}
+\label{ch:intro}
+
+\section{Motivation}
+
+The Ho Chi Minh City (HCMC) public bus network operates more than 3{,}000 vehicles
+across hundreds of routes, each vehicle reporting its GPS position every 10 to 30
+seconds while in service via the UFMS (Urban Fleet Management System) telematics platform.
+This generates a continuous stream of roughly 9.2 million GPS events per day that a
+fleet operator must ingest, process, and make queryable in near real-time. This is a
+canonical streaming data platform problem: a high-velocity event stream has to be
+carried by a message bus, transformed by a streaming engine, and landed in a store from
+which dashboards and analytics read.
+
+The architecture of that store is the central design decision, and the industry offers two
+competing answers. In the two-tier architecture the streaming engine writes into a
+real-time OLAP warehouse: storage and compute are co-located inside one system tuned for
+low-latency serving, at the cost of a proprietary format and storage that only the
+warehouse can read. In the lakehouse architecture the engine writes into an open
+table format (Apache Iceberg, Delta Lake, or Apache Hudi) over columnar files on cheap
+object storage, with a catalog tracking metadata: storage and compute are decoupled and any
+engine can query the same files in place, at the cost of higher query latency and a larger
+operational surface. Which architecture a streaming platform should adopt, and what each
+costs in throughput, latency\resilonly{, storage, and resilience}\noresilonly{ and storage}, is the question this thesis sets out
+to benchmark on a real workload.
+
+The obvious way to settle a question between two analytical stores is to run the industry's
+decision-support benchmark on both, and for this class of system that benchmark is
+TPC-DS~\cite{TPCDS}. It is a genuine test and this thesis runs it (\Cref{ch:serving}), but it
+answers a narrower question than the one just posed. Its data is synthetic, and it is bulk-loaded
+once before any query is issued; its workload is read-only; and its schema is a 24-table snowflake
+whose queries join a dozen relations and nest correlated subqueries. What TPC-DS measures, then, is
+a query engine over data already at rest.
+
+For a streaming platform that is the wrong half of the problem. Every metric on which the two
+architectures actually diverge sits on the write path, or in the interaction between writing and
+reading: the commit rate a store sustains under continuous ingest, the visibility age of the newest
+committed row, query latency while a writer is committing into the same table, the on-disk density
+of data that arrived one micro-batch at a time,\resilonly{ recovery after a fault mid-stream,} the
+cost of a schema change on a live table, and what accumulates over hours of uninterrupted commits.
+A TPC-DS ranking is silent on all of these, because loading the data once up front is exactly what a
+streaming platform never gets to do, so the mechanisms that separate a synchronous warehouse commit
+from a snapshot commit chain never engage. The workload shape differs as well: the source telemetry
+(\Cref{sec:domain-params}) is one wide flat table that is scanned, filtered by time, and aggregated
+but never joined, and an engine can rank well on that shape and badly on a snowflake, or the
+reverse.
+
+TPC-DS is therefore treated here as one input rather than as the verdict. \Cref{ch:serving} uses it
+to fix the query-side ranking on neutral, standard ground, and \Cref{ch:platform} supplies the
+measurement it cannot give: a head-to-head streaming-ingest benchmark of the same two architectures,
+built for this thesis and run on real HCMC bus telemetry over a size$\,\times\,$cadence grid of GPS
+slices. Neither study alone decides which architecture a streaming platform should adopt; read
+together, they do.
+
+\section{Problem Statement}
+\label{sec:problem}
+
+Given a continuous stream of bus GPS events arriving through Apache Kafka at up to $R$
+events per second and processed by a streaming engine, the platform must land those events
+in a serving store. The thesis evaluates two storage architectures for that serving stage.
+In the two-tier architecture the engine writes into Apache Doris, a real-time MPP OLAP
+warehouse, through its native Stream Load path. In the lakehouse architecture it writes
+instead into an open table format (Iceberg, Delta or Hudi) over Apache Parquet on RustFS object
+storage, catalogued by Apache Gravitino and queried by Spark.
+
+The \textbf{anchor question} of this thesis is: For a streaming telemetry workload on a fixed cluster, how do a two-tier
+OLAP-warehouse architecture and an open-table-format lakehouse compare on ingest
+throughput and freshness, query performance, storage footprint,\resilonly{ resilience,} schema
+evolution, and long-duration maintenance behaviour?
+% \end{quote}

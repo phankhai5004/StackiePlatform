@@ -1,0 +1,122 @@
+\chapter{Conclusion and Future Works}
+\label{ch:conclusion-new}
+
+% Migrated from thesis_report/chapters/main/discussion.tex (2026-08-30).
+% Written for the two-tier-vs-lakehouse storage benchmark only; predates
+% and does not mention the GPS-to-GTFS/star-schema pipelines, dashboard,
+% alert service, or AI bot added later in this rewrite. Flagged IN-REVIEW
+% pending a rewrite that covers the platform's full, current scope.
+%
+% Restructured 2026-08-31 per user request: the old "Findings and Outlook"
+% section (a results recap that duplicated Ch. 5/6) is removed, and the
+% single combined "Limitations and Future Work" section is split into two
+% sections, each ordered storage/ingestion limits first and platform
+% (pipeline/dashboard/alert/bot) limits second, in that order in both
+% sections. Numbers were later stripped from both sections per user
+% request; every limitation and extension is stated qualitatively. All
+% \Cref cross-references to other chapters/sections were then removed
+% from this chapter per user request; only this chapter's own \label
+% anchors remain, since other chapters still point back to them.
+
+Beyond the storage question, this thesis set out to build and evaluate a working
+platform end to end, and five things came out of that work. It showed the chosen
+two-tier infrastructure fits the problem by benchmarking it directly against an
+alternative architecture rather than by assertion. It designed an infrastructure that
+takes the GPS stream in, processes it, and puts it in front of the people who need it,
+through the two pipelines and the dashboard. It designed the pipeline schemas
+specifically for storage and query efficiency, GTFS for the transactional shape the first
+pipeline writes and a star schema for the aggregate shape the dashboard reads. It designed
+the alert service and the AI bot to close two gaps a plain dashboard leaves open, an
+administrator who is not looking at it and a question no saved chart already answers. And
+it optimized the Spark pipelines to hold a steady per-record cost as the daily data volume
+grows, rather than slowing down as the fleet's history accumulates.
+
+That work is bounded in ways worth stating plainly rather than leaving implicit. The rest
+of this chapter states those bounds first, then the extension that would lift each one.
+
+\section{Limitations}
+\label{sec:limitations}
+\label{sec:future-lakehouse-bench}
+
+The results measure two particular systems on one workload and one cluster, and a handful
+of limits bound that comparison. Some bound its scope. Iceberg stands alone for the lakehouse, since Delta Lake and Apache
+Hudi did not commit reliably against the object-storage endpoint used here, so reporting
+them would have measured the endpoint rather than the format; the underlying mechanisms are
+shared across all three table formats, so the direction of the result should transfer even
+though the exact margins might not. Spark is likewise the only streaming engine used, and
+the tie between the two stores on ingest rate comes from that shared stage saturating before
+either sink, which is a property of this engine rather than necessarily of the stores
+themselves. Only the raw, unaggregated table shape is reported, since the aggregated shape
+predates the layout used for the rest of the comparison.
+
+Others bound its resolution rather than its scope. Where exactly either store's ingest
+saturates is bracketed rather than pinpointed, and the maintenance cost a lakehouse accrues
+over sustained ingest is identified rather than measured, since the maintenance pass itself
+did not run to completion; that is the weakest claim this thesis makes on the storage
+question. The separate query-latency study also ran under a thinner protocol, on smaller
+infrastructure, than the streaming comparison, so its ranking is corroborated rather than
+reproduced at the same scale. The cluster's own size and network capacity cap the throughput
+analysis as a whole.
+
+Beyond the storage benchmark, the platform built on top of it carries its own bounds. Its
+infrastructure was designed to prove it can take in, process, and serve data at the scale
+this thesis measures; it was not extended to features a production deployment would
+eventually need, such as access control or governance. Governance matters concretely here
+because the raw stream carries driver identifiers alongside vehicle telemetry, and a
+production deployment would need to mask or restrict that column so that a query cannot
+casually surface which specific driver was behind the wheel at a given time, a need this
+thesis's own dashboard and AI bot do not yet enforce. Tuning each component for its
+best-possible throughput and latency is a separate limitation from governance, not a
+variant of it: this thesis runs Kafka, Spark, and Doris at reasonable but not exhaustively
+tuned settings. Both are left as open problems rather than as gaps to close inside this
+thesis, because neither has one right answer; what a fleet operator needs from access
+control and what a given workload needs from component tuning both vary by deployment, and
+settling either one here would fix a value that the next deployment would just have to
+change again.
+
+The dashboard cannot show every insight the underlying data supports, because Metabase,
+the visualization layer chosen for this platform, only ships a fixed set of chart types. Some relationships in this workload, a geographic heat map
+alongside a delay trend, or a chart shape simply not in Metabase's library, have no
+existing question that can render them, so they either survive as a differently-shaped
+approximation or the metabase list of questions goes without them entirely, in either
+case reflecting a tool limitation rather than a data or design one.
+
+The platform work was also evaluated piece by piece rather than as a single head-to-head
+comparison: the GPS-to-GTFS and GTFS-to-star-schema pipelines, the Bus Ops dashboard, the
+alert service, and the AI bot are each measured on their own terms, not against one
+another.
+
+\section{Future Work}
+
+The storage-benchmark limitations point to matching extensions. Re-testing Delta Lake and
+Apache Hudi on a better-supported object-storage implementation would settle whether their
+different commit mechanisms change the measured margins rather than just confirm the shared
+direction, and repeating the ingest comparison with a streaming engine other than Spark
+could move the ingest bottleneck from the shared ingest stage onto the sinks themselves,
+separating the two stores on the one metric where they currently tie.
+
+A finer sweep of the ingest rate, and a maintenance window extended toward longer horizons
+and run to completion, would turn the bracketed saturation point and the identified but
+unmeasured repayment cost into measured ones.
+
+Scaling the cluster past its current size and network ceiling would extend the throughput
+analysis and give curves comparable with published results. The more portable direction is
+to report scalability directly, the resource demand needed to sustain a rising load, which
+is hardware-relative rather than absolute~\cite{HenningHasselbring2024Scalability}.
+
+Two future-work directions follow directly from the platform-level limitations above.
+Adding a governance layer, at minimum column-level masking on identifiers such as
+\texttt{driver} and \texttt{driver\_license}, gated by role, is the natural next step
+before the platform's dashboard or AI bot could be handed to a real fleet operator; it
+would also need its own study of what performance that masking costs at query time.
+Separately, a tuning pass across Kafka, Spark, and Doris, run as its own controlled
+benchmark rather than folded into this one, would turn ``reasonable settings'' into a
+measured operating point, and would need its own workload and hardware assumptions stated
+up front the way this thesis's own benchmark protocol does. On the visualization side, evaluating a
+charting layer with a wider vocabulary than Metabase's, or a custom-built one for the
+specific chart shapes this workload calls for, is the natural next step, weighed against
+what it would cost in operational simplicity against the packaged BI tool used today.
+
+Beyond the storage benchmark, a natural next step is to fold the pipeline, dashboard, alert
+service, and AI bot results into the same kind of head-to-head comparison this chapter draws
+for storage, rather than continuing to evaluate each piece on its own terms.

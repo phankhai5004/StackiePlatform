@@ -30,7 +30,8 @@ cluster/            # ops + IR: cluster.env (source of truth), provision.sh, bri
                     #   install_gravitino.sh, install_metabase.sh, migrate_doris_db.py,
                     #   stackie-metabase.service, live_demo.sh, check_infection.sh,
                     #   grafana_*.json, templates/, chrony/
-thesis_report/      # LaTeX thesis (pdflatex; chapters/main/)
+capstone_thesis/    # LaTeX thesis, current build (xelatex+biber; template migration, see below)
+thesis_report/      # pre-migration LaTeX build (pdflatex+bibtex), left untouched, still builds
 docs/               # planning docs + cluster runbooks (BD_CLUSTER.md = live infra,
                     #   CLUSTER.md + migration/ = the retired stackie cluster,
                     #   4_angles.md, *_PLAN.md, thesis_req.md …)
@@ -127,7 +128,7 @@ Central config + shared helpers live in `common.py`: `KAFKA_BOOTSTRAP`, `KAFKA_T
 - `bench/oracle_build.py` → `topk_oracle`; `bench/compute_metrics.py` + `accuracy.sql` → P@K / ARE / Kendall-τ vs oracle → `bench_results`.
 - `bench/domain_stats.py` — the **thesis Ch. 2** workload characterisation: per-vehicle cadence, consecutive-row repetition, daily growth, per-column cardinality → `graphics/Domain/domain_workload.pdf` + `results/domain_tables/*.csv`. Reuses the dense/sparse band thresholds from `build_shared_dataset.py` (do not retune them independently). `--from-csv` redraws without re-querying; `--host 10.1.11.6` for bd (the workstation's `stackie1` alias still points at the retired cluster). **Finding that corrected the thesis**: it is the *sparse* band that is idle-heavy and highly compressible (55% of consecutive rows repeat the previous position, vs 33% on dense), not the dense one; a rarely-reporting vehicle is mostly parked.
 - `bench/bus_domain_analysis.py` — builds the 4 domain Doris tables + 3 static map figures. Reads `topk_oracle`, i.e. the **retired** top-K axis; its figures were cut from the thesis in the Ch. 2 rewrite and `graphics/Domain/domain_{hotcells_routes,top_routes,bus_stops}.png` are now unreferenced. Kept for the Doris tables. NOTE: Doris counts VARCHAR length in **bytes**; Vietnamese UTF-8 is multibyte, so route/operator cols are `VARCHAR(512)` and strings truncated to `[:170]`.
-- `bench/viz_*.py` — figure generators; most read `bench_results`/`cost_results` from Doris and write to `thesis_report/graphics/`.
+- `bench/viz_*.py` — figure generators; most read `bench_results`/`cost_results` from Doris and write to `thesis_report/graphics/` (copy the ones the active thesis chapters use into `capstone_thesis/graphics/` too, see below).
 - pkill safety: never `pkill -f` on patterns that match the harness's own command line (`bench/run.sh`, `s1f s2fsafe`, pidfile names) — it kills the controlling shell. Kill by PID from pidfiles, or use a bracket trick (`[b]ench`).
 
 ## Live demo pipeline (Kafka→Spark→Doris→Streamlit, real-time)
@@ -156,9 +157,32 @@ Content: 127 questions / 17 dashboards / 6 collections, all reading the Doris DB
 
 Server on `stackie1:3000` (start: `systemctl start grafana-server`). **Admin user is `stackie` (configured `admin_user` in `/etc/grafana/grafana.ini`), NOT `admin`** — reset with `grafana-cli --homepath /usr/share/grafana --config /etc/grafana/grafana.ini admin reset-admin-password '<pw>'`, then log in as `stackie`. Doris is added as a **MySQL** datasource (uid `afovk56y8d62oe`, url `stackie1:9030`, db `ufms`, user `root`). Dashboard JSON checked in under `cluster/`: `grafana_bus_domain_dashboard.json` (uid `bus-domain-hcmc`, static domain maps) and `grafana_realtime_dashboard.json` (uid `bus-realtime`, 5 s auto-refresh off `live_cells`/`live_metrics`). Geomap panels use `markers` (sized circles), not `heatmap` — heatmap renders too faint at this zoom.
 
-## Thesis report (`thesis_report/`, LaTeX)
+## Thesis report (`capstone_thesis/`, LaTeX)
 
-`hcmut-thesis.cls`, root file `thesis.tex`, chapters under `chapters/main/` (`overview`, `domain`, `methodology`, `sys-design`, `architecture`, `technology_stack_main`, `explanation_main`, `eval` — the big 1.3k-line eval chapter — `discussion`). Build: `pdflatex thesis` → `bibtex thesis` → `pdflatex thesis` ×2 (run from inside `thesis_report/`). Figures live in `graphics/<Area>/`; reference as `graphics/Domain/foo.png`. Dask was removed from the study — three engines only (Spark, Flink, Python). House style after the humanizer pass: no em/en dashes in prose (a literal `---` only survives as a table "no data" cell), straight quotes only.
+Migrated 2026-08-28 onto the HCMUT "Capstone Project / Thesis Defense" official template, built in
+its own top-level directory, **`capstone_thesis/`** — not inside `thesis_report/`. Root file
+`main.tex` (plain `report` class + `fontspec`/Times New Roman + `biblatex`), front matter under
+`sections/` (`cover-page.tex`, `ins-signature.tex`, `decl-of-authen.tex`, `ack.tex`, `abstract.tex`,
+`table-of-glossary.tex`, `contents.tex`, `references.tex`, `ref.bib`, `appendixes/`). Body content
+is `\input` unchanged from `main.tex`: `overview` (Ch.1 Introduction), `methodology` (Ch.2
+Preliminaries), `sys-design` (Ch.3 Related Work), `architecture` (Ch.4 System Design),
+`serving-storage` (Ch.5 TPC-DS), `platform_intro`+`platform_results` (Ch.6 two-tier vs lakehouse),
+`storage-internals` (Ch.7), `discussion` (Ch.8 Conclusion). The content toggles (`bdcluster`,
+`deployment`, `tradeoffs`, `protocol`, `resilience`) were carried into `main.tex`'s preamble
+verbatim (all still OFF, same rendered output as `thesis_report/thesis.pdf`) since
+`chapters/main/*.tex` still uses `\resilonly`/`\protocolonly`/etc. inline. **Build requires XeLaTeX
+or LuaLaTeX + biber** (`fontspec`+`biblatex`), not pdflatex/bibtex: `make build` from inside
+`capstone_thesis/` runs `xelatex → biber → xelatex ×2`. Dask was removed from the study — three
+engines only (Spark, Flink, Python). House style after the humanizer pass: no em/en dashes in
+prose (a literal `---` only survives as a table "no data" cell), straight quotes only.
+
+**This is a copy, not a move**, by explicit request: `thesis_report/` (the old `hcmut-thesis.cls`/
+`thesis.tex` memoir-based build, `chapters/`, `graphics/`) is untouched, kept exactly as it was
+pre-migration, and is still independently buildable with `pdflatex`/`bibtex` there. `capstone_thesis/`
+duplicates the eight active chapter files and the `graphics/<Area>/` figures they reference
+(`Architecture`, `OLAP`, `OverallArchitecture`, `Platform`, one file from `Technology Stack`); the
+two copies will drift on future edits — when they disagree, treat `capstone_thesis/` as the live
+one, since `thesis_report/` is the pre-migration snapshot.
 
 ## Cluster ops & security
 

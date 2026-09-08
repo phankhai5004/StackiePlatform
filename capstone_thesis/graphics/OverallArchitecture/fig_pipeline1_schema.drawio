@@ -1,0 +1,401 @@
+<mxfile host="app.diagrams.net" agent="claude">
+  <diagram name="raw to GTFS schema" id="raw2gtfs">
+    <mxGraphModel dx="1338" dy="751" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1880" pageHeight="800" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c1" parent="1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=17;fontStyle=1;fontColor=#2b3a47;" value="Pipeline 1 — raw GPS schema  →  GTFS schema" vertex="1">
+          <mxGeometry height="24" width="1400" x="40" y="14" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" parent="1" style="rounded=0;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;fontColor=#23272b;align=left;spacingLeft=8;" value="Pipeline 1 reads  (inputs)" vertex="1">
+          <mxGeometry height="22" width="360" x="40" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" parent="1" style="rounded=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;fontColor=#23272b;align=left;spacingLeft=8;" value="Pipeline 1 writes  (outputs)" vertex="1">
+          <mxGeometry height="22" width="360" x="300" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" parent="1" style="rounded=0;html=1;fillColor=#eef0f2;strokeColor=#8c99a6;fontSize=11;fontColor=#23272b;align=left;spacingLeft=8;" value="GTFS reference, initial hardcode" vertex="1">
+          <mxGeometry height="22" width="360" x="560" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps" parent="1" style="swimlane;html=1;rounded=0;startSize=26;collapsible=0;fillColor=#ffe6cc;swimlaneFillColor=#ffffff;strokeColor=#d79b00;fontStyle=1;fontSize=13;fontColor=#23272b;align=center;verticalAlign=middle;" value="raw_gps" vertex="1">
+          <mxGeometry height="378" width="240" x="40" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_n0" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="vehicle" vertex="1">
+          <mxGeometry height="22" width="134" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_t0" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=4;fontSize=11;fontColor=#9aa0a6;fontStyle=0;strokeColor=none;fillColor=none;" value="VARCHAR" vertex="1">
+          <mxGeometry height="22" width="106" x="134" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_n1" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="event_date" vertex="1">
+          <mxGeometry height="22" width="134" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_t1" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=4;fontSize=11;fontColor=#9aa0a6;fontStyle=0;strokeColor=none;fillColor=none;" value="DATE" vertex="1">
+          <mxGeometry height="22" width="106" x="134" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_n2" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="datetime" vertex="1">
+          <mxGeometry height="22" width="134" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_t2" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=4;fontSize=11;fontColor=#9aa0a6;fontStyle=0;strokeColor=none;fillColor=none;" value="BIGINT" vertex="1">
+          <mxGeometry height="22" width="106" x="134" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_n3" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="driver" vertex="1">
+          <mxGeometry height="22" width="134" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_t3" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=4;fontSize=11;fontColor=#9aa0a6;fontStyle=0;strokeColor=none;fillColor=none;" value="VARCHAR" vertex="1">
+          <mxGeometry height="22" width="106" x="134" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_n4" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="x" vertex="1">
+          <mxGeometry height="22" width="134" y="114" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_t4" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=4;fontSize=11;fontColor=#9aa0a6;fontStyle=0;strokeColor=none;fillColor=none;" value="DOUBLE" vertex="1">
+          <mxGeometry height="22" width="106" x="134" y="114" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_n5" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="y" vertex="1">
+          <mxGeometry height="22" width="134" y="136" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_t5" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=4;fontSize=11;fontColor=#9aa0a6;fontStyle=0;strokeColor=none;fillColor=none;" value="DOUBLE" vertex="1">
+          <mxGeometry height="22" width="106" x="134" y="136" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_n6" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="z" vertex="1">
+          <mxGeometry height="22" width="134" y="158" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_t6" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=4;fontSize=11;fontColor=#9aa0a6;fontStyle=0;strokeColor=none;fillColor=none;" value="DOUBLE" vertex="1">
+          <mxGeometry height="22" width="106" x="134" y="158" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_n7" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="speed" vertex="1">
+          <mxGeometry height="22" width="134" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_t7" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=4;fontSize=11;fontColor=#9aa0a6;fontStyle=0;strokeColor=none;fillColor=none;" value="DOUBLE" vertex="1">
+          <mxGeometry height="22" width="106" x="134" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_n8" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="heading" vertex="1">
+          <mxGeometry height="22" width="134" y="202" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_t8" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=4;fontSize=11;fontColor=#9aa0a6;fontStyle=0;strokeColor=none;fillColor=none;" value="DOUBLE" vertex="1">
+          <mxGeometry height="22" width="106" x="134" y="202" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_n9" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="ignition" vertex="1">
+          <mxGeometry height="22" width="134" y="224" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_t9" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=4;fontSize=11;fontColor=#9aa0a6;fontStyle=0;strokeColor=none;fillColor=none;" value="BOOL" vertex="1">
+          <mxGeometry height="22" width="106" x="134" y="224" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_n10" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="aircon" vertex="1">
+          <mxGeometry height="22" width="134" y="246" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_t10" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=4;fontSize=11;fontColor=#9aa0a6;fontStyle=0;strokeColor=none;fillColor=none;" value="BOOL" vertex="1">
+          <mxGeometry height="22" width="106" x="134" y="246" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_n11" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="door_up" vertex="1">
+          <mxGeometry height="22" width="134" y="268" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_t11" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=4;fontSize=11;fontColor=#9aa0a6;fontStyle=0;strokeColor=none;fillColor=none;" value="BOOL" vertex="1">
+          <mxGeometry height="22" width="106" x="134" y="268" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_n12" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="door_down" vertex="1">
+          <mxGeometry height="22" width="134" y="290" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_t12" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=4;fontSize=11;fontColor=#9aa0a6;fontStyle=0;strokeColor=none;fillColor=none;" value="BOOL" vertex="1">
+          <mxGeometry height="22" width="106" x="134" y="290" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_n13" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="sos" vertex="1">
+          <mxGeometry height="22" width="134" y="312" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_t13" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=4;fontSize=11;fontColor=#9aa0a6;fontStyle=0;strokeColor=none;fillColor=none;" value="BOOL" vertex="1">
+          <mxGeometry height="22" width="106" x="134" y="312" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_n14" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="working" vertex="1">
+          <mxGeometry height="22" width="134" y="334" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_t14" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=4;fontSize=11;fontColor=#9aa0a6;fontStyle=0;strokeColor=none;fillColor=none;" value="BOOL" vertex="1">
+          <mxGeometry height="22" width="106" x="134" y="334" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_n15" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="analog1,2" vertex="1">
+          <mxGeometry height="22" width="134" y="356" as="geometry" />
+        </mxCell>
+        <mxCell id="raw_gps_t15" parent="raw_gps" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=4;fontSize=11;fontColor=#9aa0a6;fontStyle=0;strokeColor=none;fillColor=none;" value="DOUBLE" vertex="1">
+          <mxGeometry height="22" width="106" x="134" y="356" as="geometry" />
+        </mxCell>
+        <mxCell id="arrow" parent="1" style="shape=singleArrow;whiteSpace=wrap;html=1;fillColor=#dae7f2;strokeColor=#9aa7b4;arrowWidth=0.55;arrowSize=0.4;fontSize=12;fontStyle=1;fontColor=#43566a;" value="" vertex="1">
+          <mxGeometry height="110" width="185" x="300" y="215" as="geometry" />
+        </mxCell>
+        <mxCell id="t_schedules" parent="1" style="swimlane;html=1;rounded=0;startSize=26;collapsible=0;fillColor=#eef0f2;swimlaneFillColor=#ffffff;strokeColor=#8c99a6;fontStyle=1;fontSize=13;fontColor=#23272b;align=center;verticalAlign=middle;" value="schedules" vertex="1">
+          <mxGeometry height="246" width="210" x="510" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="t_schedules__route_id" parent="t_schedules" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="route_id" vertex="1">
+          <mxGeometry height="22" width="210" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_schedules__service_type" parent="t_schedules" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="service_type" vertex="1">
+          <mxGeometry height="22" width="210" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="t_schedules__valid_from" parent="t_schedules" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="valid_from" vertex="1">
+          <mxGeometry height="22" width="210" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="t_schedules__valid_to" parent="t_schedules" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="valid_to" vertex="1">
+          <mxGeometry height="22" width="210" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="t_schedules__direction" parent="t_schedules" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="direction" vertex="1">
+          <mxGeometry height="22" width="210" y="114" as="geometry" />
+        </mxCell>
+        <mxCell id="t_schedules__start_terminal_id" parent="t_schedules" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="start_terminal_id" vertex="1">
+          <mxGeometry height="22" width="210" y="136" as="geometry" />
+        </mxCell>
+        <mxCell id="t_schedules__end_terminal_id" parent="t_schedules" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="end_terminal_id" vertex="1">
+          <mxGeometry height="22" width="210" y="158" as="geometry" />
+        </mxCell>
+        <mxCell id="t_schedules__trip_no" parent="t_schedules" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="trip_no" vertex="1">
+          <mxGeometry height="22" width="210" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="t_schedules__departure_time" parent="t_schedules" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="departure_time" vertex="1">
+          <mxGeometry height="22" width="210" y="202" as="geometry" />
+        </mxCell>
+        <mxCell id="t_schedules__arrival_time" parent="t_schedules" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="arrival_time" vertex="1">
+          <mxGeometry height="22" width="210" y="224" as="geometry" />
+        </mxCell>
+        <mxCell id="t_routes" parent="1" style="swimlane;html=1;rounded=0;startSize=26;collapsible=0;fillColor=#eef0f2;swimlaneFillColor=#ffffff;strokeColor=#8c99a6;fontStyle=1;fontSize=13;fontColor=#23272b;align=center;verticalAlign=middle;" value="routes" vertex="1">
+          <mxGeometry height="268" width="220" x="850" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="t_routes__route_id*" parent="t_routes" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=5;strokeColor=none;fillColor=none;" value="route_id" vertex="1">
+          <mxGeometry height="22" width="220" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_routes__route_id_mcpt" parent="t_routes" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="route_id_mcpt" vertex="1">
+          <mxGeometry height="22" width="220" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="t_routes__route_no" parent="t_routes" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="route_no" vertex="1">
+          <mxGeometry height="22" width="220" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="t_routes__route_name" parent="t_routes" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="route_name" vertex="1">
+          <mxGeometry height="22" width="220" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="t_routes__type" parent="t_routes" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="type" vertex="1">
+          <mxGeometry height="22" width="220" y="114" as="geometry" />
+        </mxCell>
+        <mxCell id="t_routes__distance" parent="t_routes" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="distance" vertex="1">
+          <mxGeometry height="22" width="220" y="136" as="geometry" />
+        </mxCell>
+        <mxCell id="t_routes__operation_time" parent="t_routes" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="operation_time" vertex="1">
+          <mxGeometry height="22" width="220" y="158" as="geometry" />
+        </mxCell>
+        <mxCell id="t_routes__headway" parent="t_routes" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="headway" vertex="1">
+          <mxGeometry height="22" width="220" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="t_routes__total_trip" parent="t_routes" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="total_trip" vertex="1">
+          <mxGeometry height="22" width="220" y="202" as="geometry" />
+        </mxCell>
+        <mxCell id="t_routes__time_of_trip" parent="t_routes" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="time_of_trip" vertex="1">
+          <mxGeometry height="22" width="220" y="224" as="geometry" />
+        </mxCell>
+        <mxCell id="t_routes__company_id" parent="t_routes" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="company_id" vertex="1">
+          <mxGeometry height="22" width="220" y="246" as="geometry" />
+        </mxCell>
+        <mxCell id="t_trips" parent="1" style="swimlane;html=1;rounded=0;startSize=26;collapsible=0;fillColor=#d5e8d4;swimlaneFillColor=#ffffff;strokeColor=#82b366;fontStyle=1;fontSize=13;fontColor=#23272b;align=center;verticalAlign=middle;" value="trips" vertex="1">
+          <mxGeometry height="224" width="210" x="1240" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="t_trips__trip_id*" parent="t_trips" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=5;strokeColor=none;fillColor=none;" value="trip_id" vertex="1">
+          <mxGeometry height="22" width="210" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_trips__route_id" parent="t_trips" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="route_id" vertex="1">
+          <mxGeometry height="22" width="210" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="t_trips__direction" parent="t_trips" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="direction" vertex="1">
+          <mxGeometry height="22" width="210" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="t_trips__start_time" parent="t_trips" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="start_time" vertex="1">
+          <mxGeometry height="22" width="210" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="t_trips__end_time" parent="t_trips" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="end_time" vertex="1">
+          <mxGeometry height="22" width="210" y="114" as="geometry" />
+        </mxCell>
+        <mxCell id="t_trips__travel_time" parent="t_trips" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="travel_time" vertex="1">
+          <mxGeometry height="22" width="210" y="136" as="geometry" />
+        </mxCell>
+        <mxCell id="t_trips__date" parent="t_trips" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="date" vertex="1">
+          <mxGeometry height="22" width="210" y="158" as="geometry" />
+        </mxCell>
+        <mxCell id="t_trips__driver_id" parent="t_trips" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="driver_id" vertex="1">
+          <mxGeometry height="22" width="210" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="t_trips__vehicle_id" parent="t_trips" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="vehicle_id" vertex="1">
+          <mxGeometry height="22" width="210" y="202" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stoptimes" parent="1" style="swimlane;html=1;rounded=0;startSize=26;collapsible=0;fillColor=#d5e8d4;swimlaneFillColor=#ffffff;strokeColor=#82b366;fontStyle=1;fontSize=13;fontColor=#23272b;align=center;verticalAlign=middle;" value="stop_times" vertex="1">
+          <mxGeometry height="158" width="210" x="1600" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stoptimes__trip_id" parent="t_stoptimes" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="trip_id" vertex="1">
+          <mxGeometry height="22" width="210" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stoptimes__station_id" parent="t_stoptimes" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="station_id" vertex="1">
+          <mxGeometry height="22" width="210" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stoptimes__arrival_time" parent="t_stoptimes" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="arrival_time" vertex="1">
+          <mxGeometry height="22" width="210" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stoptimes__dwell_time" parent="t_stoptimes" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="dwell_time" vertex="1">
+          <mxGeometry height="22" width="210" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stoptimes__departure_time" parent="t_stoptimes" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="departure_time" vertex="1">
+          <mxGeometry height="22" width="210" y="114" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stoptimes__order" parent="t_stoptimes" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="order" vertex="1">
+          <mxGeometry height="22" width="210" y="136" as="geometry" />
+        </mxCell>
+        <mxCell id="t_route_vehicle" parent="1" style="swimlane;html=1;rounded=0;startSize=26;collapsible=0;fillColor=#ffe6cc;swimlaneFillColor=#ffffff;strokeColor=#d79b00;fontStyle=1;fontSize=13;fontColor=#23272b;align=center;verticalAlign=middle;" value="route_vehicle" vertex="1">
+          <mxGeometry height="92" width="210" x="510" y="392" as="geometry" />
+        </mxCell>
+        <mxCell id="t_route_vehicle__route_id" parent="t_route_vehicle" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="route_id" vertex="1">
+          <mxGeometry height="22" width="210" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_route_vehicle__route_no" parent="t_route_vehicle" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="route_no" vertex="1">
+          <mxGeometry height="22" width="210" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="t_route_vehicle__vehicle" parent="t_route_vehicle" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="vehicle" vertex="1">
+          <mxGeometry height="22" width="210" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="t_companies" parent="1" style="swimlane;html=1;rounded=0;startSize=26;collapsible=0;fillColor=#eef0f2;swimlaneFillColor=#ffffff;strokeColor=#8c99a6;fontStyle=1;fontSize=13;fontColor=#23272b;align=center;verticalAlign=middle;" value="companies" vertex="1">
+          <mxGeometry height="70" width="220" x="850" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="t_companies__company_id*" parent="t_companies" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=5;strokeColor=none;fillColor=none;" value="company_id" vertex="1">
+          <mxGeometry height="22" width="220" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_companies__company_name" parent="t_companies" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="company_name" vertex="1">
+          <mxGeometry height="22" width="220" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="t_drivers" parent="1" style="swimlane;html=1;rounded=0;startSize=26;collapsible=0;fillColor=#ffe6cc;swimlaneFillColor=#ffffff;strokeColor=#d79b00;fontStyle=1;fontSize=13;fontColor=#23272b;align=center;verticalAlign=middle;" value="drivers" vertex="1">
+          <mxGeometry height="92" width="200" x="1130" y="392" as="geometry" />
+        </mxCell>
+        <mxCell id="t_drivers__driver_id*" parent="t_drivers" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=5;strokeColor=none;fillColor=none;" value="driver_id" vertex="1">
+          <mxGeometry height="22" width="200" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_drivers__driver_license_number" parent="t_drivers" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="driver_license_number" vertex="1">
+          <mxGeometry height="22" width="200" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="t_drivers__driver_name" parent="t_drivers" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="driver_name" vertex="1">
+          <mxGeometry height="22" width="200" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="t_vehicles" parent="1" style="swimlane;html=1;rounded=0;startSize=26;collapsible=0;fillColor=#ffe6cc;swimlaneFillColor=#ffffff;strokeColor=#d79b00;fontStyle=1;fontSize=13;fontColor=#23272b;align=center;verticalAlign=middle;" value="vehicles" vertex="1">
+          <mxGeometry height="114" width="200" x="1345" y="392" as="geometry" />
+        </mxCell>
+        <mxCell id="t_vehicles__vehicle_id*" parent="t_vehicles" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=5;strokeColor=none;fillColor=none;" value="vehicle_id" vertex="1">
+          <mxGeometry height="22" width="200" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_vehicles__vehicle_number" parent="t_vehicles" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="vehicle_number" vertex="1">
+          <mxGeometry height="22" width="200" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="t_vehicles__capacity" parent="t_vehicles" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="capacity" vertex="1">
+          <mxGeometry height="22" width="200" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="t_vehicles__category" parent="t_vehicles" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="category" vertex="1">
+          <mxGeometry height="22" width="200" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stations" parent="1" style="swimlane;html=1;rounded=0;startSize=26;collapsible=0;fillColor=#eef0f2;swimlaneFillColor=#ffffff;strokeColor=#8c99a6;fontStyle=1;fontSize=13;fontColor=#23272b;align=center;verticalAlign=middle;" value="stations" vertex="1">
+          <mxGeometry height="224" width="210" x="1600" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stations__station_id*" parent="t_stations" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=5;strokeColor=none;fillColor=none;" value="station_id" vertex="1">
+          <mxGeometry height="22" width="210" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stations__code" parent="t_stations" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="code" vertex="1">
+          <mxGeometry height="22" width="210" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stations__station_name" parent="t_stations" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="station_name" vertex="1">
+          <mxGeometry height="22" width="210" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stations__type" parent="t_stations" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="type" vertex="1">
+          <mxGeometry height="22" width="210" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stations__zone" parent="t_stations" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="zone" vertex="1">
+          <mxGeometry height="22" width="210" y="114" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stations__address" parent="t_stations" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="address" vertex="1">
+          <mxGeometry height="22" width="210" y="136" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stations__lng" parent="t_stations" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="lng" vertex="1">
+          <mxGeometry height="22" width="210" y="158" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stations__lat" parent="t_stations" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="lat" vertex="1">
+          <mxGeometry height="22" width="210" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="t_stations__status" parent="t_stations" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="status" vertex="1">
+          <mxGeometry height="22" width="210" y="202" as="geometry" />
+        </mxCell>
+        <mxCell id="t_ccdr" parent="1" style="swimlane;html=1;rounded=0;startSize=26;collapsible=0;fillColor=#d5e8d4;swimlaneFillColor=#ffffff;strokeColor=#82b366;fontStyle=1;fontSize=13;fontColor=#23272b;align=center;verticalAlign=middle;" value="ccdr" vertex="1">
+          <mxGeometry height="180" width="255" x="510" y="570" as="geometry" />
+        </mxCell>
+        <mxCell id="t_ccdr__route_id" parent="t_ccdr" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="route_id" vertex="1">
+          <mxGeometry height="22" width="255" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_ccdr__date" parent="t_ccdr" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="date" vertex="1">
+          <mxGeometry height="22" width="255" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="t_ccdr__vehicle" parent="t_ccdr" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="vehicle" vertex="1">
+          <mxGeometry height="22" width="255" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="t_ccdr__route_no" parent="t_ccdr" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="route_no" vertex="1">
+          <mxGeometry height="22" width="255" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="t_ccdr__original_records" parent="t_ccdr" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="original_records" vertex="1">
+          <mxGeometry height="22" width="255" y="114" as="geometry" />
+        </mxCell>
+        <mxCell id="t_ccdr__after_cleaning_records" parent="t_ccdr" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="after_cleaning_records" vertex="1">
+          <mxGeometry height="22" width="255" y="136" as="geometry" />
+        </mxCell>
+        <mxCell id="t_ccdr__invalid_trip_records" parent="t_ccdr" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="invalid_trip_records" vertex="1">
+          <mxGeometry height="22" width="255" y="158" as="geometry" />
+        </mxCell>
+        <mxCell id="t_cts" parent="1" style="swimlane;html=1;rounded=0;startSize=26;collapsible=0;fillColor=#d5e8d4;swimlaneFillColor=#ffffff;strokeColor=#82b366;fontStyle=1;fontSize=13;fontColor=#23272b;align=center;verticalAlign=middle;" value="cts" vertex="1">
+          <mxGeometry height="180" width="255" x="800" y="570" as="geometry" />
+        </mxCell>
+        <mxCell id="t_cts__route_id" parent="t_cts" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="route_id" vertex="1">
+          <mxGeometry height="22" width="255" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="t_cts__date" parent="t_cts" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="date" vertex="1">
+          <mxGeometry height="22" width="255" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="t_cts__vehicle" parent="t_cts" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="vehicle" vertex="1">
+          <mxGeometry height="22" width="255" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="t_cts__route_no" parent="t_cts" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="route_no" vertex="1">
+          <mxGeometry height="22" width="255" y="92" as="geometry" />
+        </mxCell>
+        <mxCell id="t_cts__total_segmented_trips" parent="t_cts" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="total_segmented_trips" vertex="1">
+          <mxGeometry height="22" width="255" y="114" as="geometry" />
+        </mxCell>
+        <mxCell id="t_cts__group_segmented_trips" parent="t_cts" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="group_segmented_trips" vertex="1">
+          <mxGeometry height="22" width="255" y="136" as="geometry" />
+        </mxCell>
+        <mxCell id="t_cts__valid_extracted_trips" parent="t_cts" style="text;html=0;align=left;verticalAlign=middle;spacingLeft=10;fontSize=12;fontColor=#23272b;fontStyle=0;strokeColor=none;fillColor=none;" value="valid_extracted_trips" vertex="1">
+          <mxGeometry height="22" width="255" y="158" as="geometry" />
+        </mxCell>
+        <mxCell id="c7" edge="1" parent="1" source="t_routes__route_id*" style="edgeStyle=entityRelationEdgeStyle;html=1;rounded=0;fontSize=11;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#5a6672;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="t_schedules__route_id">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c8" edge="1" parent="1" source="t_routes__route_id*" style="edgeStyle=entityRelationEdgeStyle;html=1;rounded=0;fontSize=11;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#5a6672;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="t_route_vehicle__route_id">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c9" edge="1" parent="1" source="t_routes__route_id*" style="edgeStyle=entityRelationEdgeStyle;html=1;rounded=0;fontSize=11;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#5a6672;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="t_trips__route_id">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c10" edge="1" parent="1" source="t_companies__company_id*" style="html=1;rounded=0;fontSize=11;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#5a6672;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;edgeStyle=orthogonalEdgeStyle;" target="t_routes__company_id">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="830" y="437" />
+              <mxPoint x="830" y="347" />
+            </Array>
+            <mxPoint x="820" y="480" as="sourcePoint" />
+            <mxPoint x="820" y="367.9999999999998" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c11" edge="1" parent="1" source="t_drivers__driver_id*" style="edgeStyle=orthogonalEdgeStyle;html=1;rounded=0;fontSize=11;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#5a6672;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="t_trips__driver_id">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c12" edge="1" parent="1" source="t_vehicles__vehicle_id*" style="edgeStyle=orthogonalEdgeStyle;html=1;rounded=0;fontSize=11;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#5a6672;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="t_trips__vehicle_id">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c13" edge="1" parent="1" source="t_trips__trip_id*" style="edgeStyle=entityRelationEdgeStyle;html=1;rounded=0;fontSize=11;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#5a6672;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="t_stoptimes__trip_id">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c14" edge="1" parent="1" source="t_stations__station_id*" style="edgeStyle=orthogonalEdgeStyle;html=1;rounded=0;fontSize=11;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeColor=#5a6672;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="t_stoptimes__station_id">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

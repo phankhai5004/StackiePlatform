@@ -1,0 +1,378 @@
+\chapter{System Design}
+\label{ch:sysdesign-c4}
+
+% Follows the C4 model. No source reference was cited for this chapter; the
+% diagrams below are original, redrawn from the platform's overall
+% architecture sketch to separate it into the C4 abstraction levels. The
+% Code level is added for the four components whose internal flow is
+% involved enough to warrant it -- the two processing pipelines, the
+% alert service and the AI bot; every other component stops at Component.
+
+This chapter describes the platform this thesis builds and benchmarks, Stackie, at four
+levels of zoom. We follow the C4 model~\cite{BrownC4Model}, a way of documenting software
+architecture as a set of nested diagrams, Context, Container, Component, and Code, each
+one zooming in on a part of the last without repeating what the wider view already
+showed. Adopting it here is meant to give a clear picture of how Stackie serves each kind
+of user, and, underneath that, of what each of its components is and how it actually
+operates. \Cref{sec:c4-context} is the widest view, the platform as one box and who sits
+on its boundary. \Cref{sec:c4-container} opens that box into the deployable services
+inside it, Kafka, Spark, Doris, and the rest. \Cref{sec:c4-component} zooms in again on two
+of those containers, the two data-processing pipelines and the consumption layer serving
+dashboards, alerts, and the AI bot, breaking each into its internal parts.
+\Cref{sec:c4-code} goes one level further still, tracing the four components whose internal
+flow is involved enough to be worth following step by step: the two pipelines, the alert
+service, and the AI bot.
+
+\section{Context}
+\label{sec:c4-context}
+
+At the widest zoom level, the platform is treated as a single black box, and
+\Cref{fig:c4-context} only records who sits on its boundary and what flows in
+and out, not how any of it is built.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/OverallArchitecture/fig_c4_context.pdf}
+\caption{Stackie's role in the data flow to each type of user}
+\label{fig:c4-context}
+\end{figure}
+
+Read left to right, the diagram traces how one input turns into four
+different outputs. The only data Stackie takes in is the real-time GPS
+telemetry the bus fleet reports through its on-board telematics units;
+everything downstream, for every consumer, is derived from that one
+stream. For a data analyst, Stackie's processed, ready-to-use tables feed the
+dashboards that support the decision makers running the bus system. A data
+scientist draws on the same processed tables, or on the raw telemetry
+underneath them when a model calls for more than an aggregate, to build the
+ML models behind whatever prediction or insight a given decision needs. A
+separate path exists for the bus administrator, the person actually
+operating the fleet day to day: Stackie raises an alert whenever a route, a
+trip, a specific vehicle, or a specific driver runs into a problem, so a
+fault does not have to wait to be noticed on a dashboard. Last, citizens
+riding the system are served through an AI bot that looks up and confirms
+information about the bus system on their behalf, so checking a route, a
+stop, or a schedule does not require navigating a dashboard built for an
+administrator rather than a rider.
+
+\clearpage
+
+\section{Container}
+\label{sec:c4-container}
+
+One level in, \Cref{fig:c4-container} opens up that single box into the
+independently deployable pieces, the containers, that make it up.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/OverallArchitecture/fig_c4_container.png}
+\caption{Stackie's internal architecture}
+\label{fig:c4-container}
+\end{figure}
+
+Apache Kafka anchors the streaming layer. It is the connection point to the
+source systems, receiving and buffering the raw GPS events as they arrive
+and holding them so that whatever component needs them downstream can read
+them independently. Apache Spark, the compute engine inside the compute
+layer, sits on that same queue as a consumer: it picks up the buffered
+events and cleans, parses, and reshapes them into the schema the rest of the
+platform expects.
+
+Spark writes what it produces in two ways at once, not just one. The fast way writes
+straight into Apache Doris, the platform's main store, the OLAP warehouse defined in
+\Cref{def:warehouse}, so a record can be queried almost as soon as it arrives. The other
+way writes the same raw events, unprocessed, as Parquet files into a data lake on RustFS;
+a separate Spark job then runs on a schedule, reads that lake back, and writes a
+corrected, more accurate version of the same data into Doris. Doris ends up holding both:
+a fast but not-quite-final copy from the first path, and a slower but correct copy from
+the second. This two-path setup is called a Lambda architecture. The data lake here is
+not a separate destination for users to query; it is just a helper piece inside the
+warehouse, used to fix up the fast copy later.
+
+Once the corrected data is in Doris, every other part of the platform reads from it to
+serve the users described in \Cref{sec:c4-context}. Metabase builds the BI dashboards a
+data analyst or a fleet administrator looks at. The alert service and the AI bot, grouped
+together as the consumption layer, also read from Doris: one to flag a problem before a
+person notices it, the other to answer a rider's question in plain language. A separate
+app also reads Doris directly to do map-based analysis using H3 grid cells, something a
+normal BI dashboard cannot easily show.
+
+\clearpage
+
+\section{Component}
+\label{sec:c4-component}
+
+The last level zooms into two exchanges this thesis actually puts under
+test: how the compute layer and the storage layer talk to each other while
+running the platform's two data pipelines, and how the consumption layer
+turns what lands in storage into something an actor actually sees.
+
+\subsection{Processing Pipelines}
+\label{sec:c4-component-pipelines}
+
+\Cref{fig:c4-component} traces the first exchange step by step.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/OverallArchitecture/fig_c4_component.pdf}
+\caption{The two pipelines exchanging data between Spark and Doris}
+\label{fig:c4-component}
+\end{figure}
+
+Both pipelines run as Spark jobs against the same Doris store, one feeding
+the other. The first, the raw-GPS-to-GTFS pipeline, triggers on Spark (1)
+and writes its output, GTFS-formatted trip records, into Doris (2). The
+second pipeline only starts once that GTFS data exists: it triggers on
+Spark in turn (3), reads the GTFS tables back out of Doris (4), and writes
+the star schema it builds from them back into Doris (5). Nothing
+in this diagram enforces that ordering by itself; the second pipeline reads
+exactly what the first one writes, so whatever schedules the two has to
+guarantee step (2) commits before step (4) runs, not merely that both
+happen to fire at some point the same day.
+
+Doris plays both roles in this exchange on purpose, the landing zone for one
+pipeline's output and the source for the next pipeline's input, and that is
+only possible because of the two-tier choice \Cref{sec:c4-container}
+justified: storage and compute sit inside the same engine
+(\Cref{def:warehouse}), so the second pipeline reads back a result the first
+one just committed without waiting on a separate catalog or object store to
+catch up. The two also run as separate Spark applications rather than as
+stages inside one job, each with its own driver and its own executors,
+which is what the two separate boxes in \Cref{fig:c4-component} stand for;
+that separation means either one can be re-run, rescheduled, or debugged on
+its own without disturbing the other, at the cost of one extra round trip
+through Doris between them instead of passing data directly in memory.
+\Cref{sec:pipeline-gps-gtfs} and \Cref{sec:pipeline-gtfs-star} report how
+each one performs.
+
+The two pipelines exist rather than one job going straight from raw GPS to
+star schema for two reasons. GTFS is OLTP-shaped (\Cref{def:oltp-olap}),
+organized around individual trip records, which is exactly what makes it a
+poor fit for the aggregate, whole-network queries a dashboard runs; the
+star schema exists because that second shape answers those queries far
+more efficiently. GTFS is also kept as its own standard intermediate
+rather than folded into the star-schema job so that other teams building
+something other than this dashboard, a different aggregation or a
+different downstream system entirely, have a stable schema to build
+against, rather than every future use of this data having to start over
+from the raw pings.
+
+\subsection{Consumption Layer}
+\label{sec:c4-component-consumption}
+
+\Cref{fig:c4-component-consumption} follows the second exchange, how that
+same Doris data turns into something an actor actually sees.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/OverallArchitecture/fig_c4_component_consumption.pdf}
+\caption{The consumption layer serving dashboards, alerts, and the AI bot}
+\label{fig:c4-component-consumption}
+\end{figure}
+
+Metabase queries Doris directly to build its dashboards, but the alert
+service and the AI bot service do not query Doris themselves: both fetch
+their results from Metabase's dashboards instead, reusing the same
+aggregates rather than issuing a second, separate query for the same
+numbers. That choice trades a small amount of freshness, an alert or an
+answer is only as current as the dashboard's own last refresh, for one
+fewer query path to maintain and one fewer place a number can drift out of
+sync with what an analyst is already looking at on screen. The AI bot
+service is the one triggered by a user, answering whatever a citizen or
+administrator asks; the alert service runs on its own, watching for the
+fault conditions described in \Cref{sec:c4-context}. That asymmetry is a
+pull-versus-push distinction: the AI bot is pulled, a user asks and gets an
+answer back within that same exchange, while the alert service is pushed,
+it never waits to be asked and instead posts the moment its own check
+fires. Both services deliver what they produce through the same channel
+regardless of which of the two triggered them, a Google Chat integration:
+the alert service posts an alert there, and the AI bot service returns its
+answer there too, so from Stackie's side an alert and an answer end at the
+identical last step, posting a message to a chat room, rather than each
+needing its own delivery mechanism. Routing both through one chat client
+rather than a bespoke dashboard or a mobile app means the bus administrator
+and the citizen end user, two very different actors with two very different
+needs, both reach Stackie through an interface neither of them had to
+install anything new to use.
+
+\section{Code}
+\label{sec:c4-code}
+
+\subsection{Raw GPS to GTFS Pipeline}
+\label{sec:c4-code-pipeline-gps}
+
+The first of the two pipelines from \Cref{sec:c4-component-pipelines} is the
+one this thesis optimizes and benchmarks, and its internal flow is involved
+enough to warrant tracing at the code level;
+\Cref{fig:c4-code-pipeline-gps} follows one run of it from configuration
+through to the tables it writes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\linewidth]{graphics/OverallArchitecture/fig_c4_code_pipeline_gps.pdf}
+\caption{Code-level flow of the raw-GPS-to-GTFS pipeline}
+\label{fig:c4-code-pipeline-gps}
+\end{figure}
+
+\Cref{fig:c4-code-pipeline-gps} names each step but leaves what it actually
+does to the surrounding text, which this paragraph now supplies, step by
+step in the same order. \textit{Load Spark} builds the Spark session from
+the run's configuration. \textit{Load Data} then loads everything that
+session needs: the raw GPS pings for the dates being processed, the static
+route geometry (each route's terminals and stop path), and a handful of
+small reference tables (which vehicle runs which route, drivers, vehicles).
+\textit{Clean} drops any ping whose timestamp will not parse, anything
+outside normal operating hours, and duplicate pings, while \textit{Filter}
+narrows what is left down to vehicles on the routes being processed.
+\textit{Stage 1 --- Extract} segments each of those vehicles' pings into
+discrete trips by detecting when it enters and leaves a route terminal.
+\textit{Stage 2 --- Map Match \& Decode} then map-matches every point in a
+trip onto the route's path and runs a Hidden Markov Model over the matched
+points to decode which ones fall at a stop versus in transit between stops,
+from which each trip's per-stop arrival and departure times are derived.
+\textit{Write Out} closes the pipeline by writing the resulting trips and
+stop-times tables, along with two data-quality scorecards, back to the
+warehouse.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/OverallArchitecture/fig_pipeline1_schema.pdf}
+\caption{Schema reshaped by the pipeline, raw GPS to GTFS}
+\label{fig:pipeline1-schema}
+\end{figure}
+
+\Cref{fig:pipeline1-schema} shows the shape of that reshaping: the raw GPS
+columns on the left collapse into the GTFS trip and stop-time tables on the
+right, keyed against the static route reference data seeded separately. The
+raw schema itself, every column gps\_raw carries and what each one
+means, is described in full in \Cref{sec:domain-params}; this figure only
+tracks where those columns end up.
+
+\clearpage
+
+\subsection{GTFS to Dimensional Schema Pipeline}
+\label{sec:c4-code-pipeline-star}
+
+The second pipeline from \Cref{sec:c4-component-pipelines} reads back what
+the first one wrote and reshapes it into the dimensional model the dashboards
+query; \Cref{fig:c4-code-pipeline-star} follows one run of it end to end.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\linewidth]{graphics/OverallArchitecture/fig_c4_code_pipeline_star.pdf}
+\caption{Code-level flow of the GTFS-to-dimensional-schema pipeline}
+\label{fig:c4-code-pipeline-star}
+\end{figure}
+
+As with the first pipeline, \Cref{fig:c4-code-pipeline-star} names the
+steps and this paragraph explains them, in the same order. \textit{Load
+Spark} builds the Spark session; unlike the first pipeline, this one is a
+single module with no split into stages. \textit{Load Data} then loads the
+GTFS tables the first pipeline writes, plus the static reference tables
+around them (routes, stations, drivers, vehicles, companies, schedules),
+from the warehouse. \textit{Build Dimensions} derives the date,
+time-of-day, direction, and operator dimensions, which are cheap to
+recompute in full on every run because they hold no history of their own.
+\textit{Build Tracked Dimensions} builds the remaining four, route, driver,
+vehicle, and station, differently: each is a slowly changing dimension
+(type 2), so an unchanged row is left alone while a changed one closes its
+old version and opens a new one, and every dimension, generated or
+tracked, ends with its natural key turned into a surrogate key.
+\textit{Match Schedule} then matches every trip against its closest
+scheduled departure to work out how far it ran from schedule, and
+\textit{Build Fact: Trips} uses that match together with the dimension
+keys to build one row per trip, carrying its delay and on-time flags.
+\textit{Build Fact: Stop Events} builds the second fact table the same
+way, one row per stop visit joined to seven of the same dimensions, with
+its own arrival, departure, and dwell time. \textit{Write Out} closes the
+pipeline by writing all ten dimension and fact tables back to the
+warehouse.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/OverallArchitecture/fig_pipeline2_schema.pdf}
+\caption{Schema reshaped by the pipeline, GTFS to star schema}
+\label{fig:pipeline2-schema}
+\end{figure}
+
+\Cref{fig:pipeline2-schema} shows the same reshaping for this pipeline: the
+GTFS tables on the left fan out into the conformed dimensions in the
+middle and the two fact tables on the right, one at trip grain and one at
+stop-visit grain.
+
+\clearpage
+
+\subsection{Alert Service}
+\label{sec:c4-code-alert}
+
+The alert service from \Cref{sec:c4-component-consumption} has the
+simpler of the two consumption-layer flows in this section, since nothing in it
+waits on a person to ask anything; \Cref{fig:c4-code-alert} follows one
+run of it end to end.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/OverallArchitecture/fig_c4_code_alert.pdf}
+\caption{Code-level flow of one alert-service run}
+\label{fig:c4-code-alert}
+\end{figure}
+
+A scheduler starts everything, unattended, firing on a fixed timetable
+rather than in response to anything happening on the platform: daily every
+morning, and weekly for a Monday recap. Each firing triggers the same
+Python script, which asks Metabase for the pre-built operational metrics,
+on-time performance, delays, speed, fleet size, drivers, the same ones
+behind the dashboard in \Cref{sec:dashboard-busops}, and Metabase in turn
+queries the bus operations database for the numbers behind them. Once the
+latest numbers come back, a threshold check inside that same script
+compares each one to its own normal level and to yesterday's value; that
+comparison is exactly what shows up as the warning and check-mark icons in
+\Cref{sec:results-alert}. Whatever comes out abnormal is handed to a
+report builder, which turns those anomalies and trends into the
+plain-language summary \Cref{fig:alert-daily,fig:alert-issues,fig:alert-weekly}
+show, written so that reading it requires no SQL of its own, before Google
+Chat posts the finished report to the supervisor's space.
+
+\subsection{AI Bot}
+\label{sec:c4-code-aibot}
+
+The AI bot service from \Cref{sec:c4-component-consumption} is the other
+consumption-layer component whose internal flow is worth tracing down
+to the code level; \Cref{fig:c4-code-aibot} follows a question through it end
+to end.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/OverallArchitecture/fig_c4_code_aibot.pdf}
+\caption{Code-level flow of a question through the AI bot}
+\label{fig:c4-code-aibot}
+\end{figure}
+
+A question starts in a Google Sheet, typed in plain language by a
+supervisor; this is the text-to-SQL (\Cref{def:text-to-sql}) side of the
+platform. A Google Apps Script watches that sheet, notices the new row,
+and forwards the question out; since the bot itself runs behind no public
+address, the question reaches it through a Cloudflare tunnel rather than a
+direct connection. A Python script on the other end receives it and
+coordinates everything that follows, handing it to a Docker container that
+holds the actual bot implementation. Inside that container, an LLM
+(\Cref{def:llm}), Groq by default, with Gemini and Claude available as
+alternatives, turns the question into a database query and picks a chart
+type to render it as. That query then goes through a safety check, also
+written in Python and the same check behind the refusal in
+\Cref{fig:aibot-example}: it test-runs the query against the bus
+operations database to confirm it is valid, and it rejects anything not
+actually about bus operations, since a model asked to produce a query will
+otherwise attempt to answer whatever it is asked, on topic or not, and
+that is exactly the failure mode this check exists to close off. Once
+approved, the query runs again, this time through Metabase, which builds
+the chart and adds it to a shared dashboard. From there the answer travels
+back two ways: a link to that chart is posted into Google Chat with a
+prompt for a thumbs-up or a thumbs-down, the reactions
+\Cref{sec:results-aibot} describes being collected to improve future
+answers, and the container's result is also written back through the
+script into the same row of the sheet, a status and the chart link filled
+into that row's Result and Reference chart columns, which is what
+\Cref{fig:aibot-sheet} shows.
+
+\clearpage

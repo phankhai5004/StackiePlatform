@@ -1,0 +1,202 @@
+\chapter{Storage Engine Internals}
+\label{ch:internals}
+
+The two preceding chapters measured the storage and serving stage from the outside. The
+serving-layer comparison of \Cref{ch:serving} timed decision-support queries against the
+two stores, and the streaming-ingest head-to-head of \Cref{ch:platform} put them under a
+live write path and reported throughput, freshness, query latency, storage footprint,
+schema evolution, and maintenance debt. Both sets of results repeatedly trace back to a
+small number of mechanisms inside each store, and this chapter opens those mechanisms.
+\Cref{sec:doris-internals} fixes the warehouse side: the tablet model, the Stream Load
+write path, background compaction, and the serving path that follows from them.
+\Cref{sec:iceberg-internals} does the same for the lakehouse commit: the metadata chain a
+write must extend before any row is visible, where the small files come from, and why
+maintenance is an explicit, scheduled cost rather than an internal one.
+
+\section{Apache Doris: the Two-Tier Warehouse}
+\label{sec:doris-internals}
+
+Apache Doris~\cite{ApacheDoris} serves as both the GPS data source
+and the storage layer of the two-tier architecture. It is a
+columnar OLAP store, which is what enables fast analytical aggregation over the
+billion-row GPS table, and it ingests through an HTTP Stream Load API that accepts JSON
+Lines payloads; the streaming sinks reach that API through its native Spark
+connector, which issues one Stream Load transaction per micro-batch
+and per write task at the connector's default batching, so the commit cadence is set by
+the job's micro-batch trigger rather than by a separately tuned flush interval. A single
+frontend on the coordinator node exposes both interfaces, the MySQL protocol for queries and
+the HTTP Stream Load endpoint for ingest, and the two worker nodes run the backends that
+hold the data.
+
+\paragraph{Tablet model.} A Doris table is split first into partitions (in this thesis one range partition per day,
+created automatically from the event-time column) and each partition into tablets
+by hashing a distribution column (here HASH(vehicle) with 4 buckets). The tablet
+is the unit of replication, balancing, and compaction, and every backend daemon owns a set
+of tablets that it serves from local disk. Storage and compute are co-located by
+construction: the daemon that stores a tablet is the daemon that scans it.
+
+\paragraph{Write path: memtable, rowsets, and Stream Load transactions.} A load lands in an in-memory, key-sorted buffer (a memtable) and is flushed as an
+immutable, sorted rowset of columnar segments, an LSM-style design in which writes
+never modify existing files. Each Stream Load request is a transaction identified by a
+client-supplied label: the frontend coordinates the write across the involved tablets and,
+on commit, atomically publishes a new tablet version that makes the rows queryable. Two
+properties of this protocol matter for the benchmark. First, visibility is synchronous and
+per-batch: the moment the streaming connector's micro-batch load commits, its rows are
+queryable, so end-to-end freshness is batch time plus a short commit. Second, the label
+makes retries idempotent: a replayed batch re-presents the same label and the frontend
+refuses the duplicate, which is what lets the sink compose with Spark's checkpoint replay
+into exactly-once delivery.
+
+\paragraph{Background compaction.} Frequent small loads produce many small rowsets, the warehouse's version of the
+small-files problem. Doris repays this debt internally and continuously: cumulative
+compaction folds freshly written rowsets together, and base compaction merges the result
+into the tablet's base data, both running in the background on each backend with no
+operator action. The store an operator sees is therefore always near its maintained state,
+and the large key-sorted segments that compaction produces are what the read path and the
+storage footprint below depend on.
+
+\paragraph{Serving path.} Queries arrive over the MySQL wire protocol at daemons that are already running, so a
+point query pays no session or planning cold start. Within a tablet, segments are sorted
+by the table key, and three per-segment structures let a scan skip data: a sparse
+prefix (short-key) index over the sort order, per-column zone maps (min/max values), and
+the columnar encodings themselves. A predicate on the key prefix, such as one vehicle's
+time range, resolves to a few index-guided segment reads rather than a scan. The same
+sort order also drives density: runs of identical values in key order collapse under
+run-length and dictionary encodings before the general-purpose codec even runs.
+
+\paragraph{Schema change.} An added nullable column is a light schema change: the frontend records the new
+column in its catalog, and existing segments are read as if the column were null; no data
+file is rewritten. The operation is an in-process metadata update on an open connection,
+which is why it completes in tens of milliseconds.
+
+\Cref{fig:doris-internals} collects these mechanisms.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/Architecture/doris_write_read_path.pdf}
+\caption{The Doris write and read path}
+\label{fig:doris-internals}
+\end{figure}
+
+\paragraph{Key models: the warehouse's copy-on-write versus merge-on-read.} The raw benchmark tables use the DUPLICATE KEY model, a pure append: rows are
+key-sorted but never merged, matching the append-only Iceberg leg. For upsert workloads
+Doris offers a UNIQUE KEY model that faces the same design choice as the
+lakehouse formats: its merge-on-write variant resolves duplicate keys at load time
+(costlier writes, reads as fast as the append model), while the older merge-on-read
+variant defers resolution to every scan (cheap writes, costlier reads). The head-to-head
+in \Cref{ch:platform} deliberately benchmarks the append shape on both stores, so neither
+side pays a merge; the analogy matters for placing the results, since an upsert workload
+would re-open the same copy-on-write versus merge-on-read trade-off on both sides.
+
+
+\section{Inside the Lakehouse Commit: Snapshots, Small Files, and Maintenance}
+\label{sec:iceberg-internals}
+
+The lakehouse's behaviour under streaming ingest follows from how the table format tracks its
+files. \Cref{fig:iceberg} shows the layering: data files at the bottom, a manifest
+listing them with per-column statistics, a manifest list grouping the manifests of one
+snapshot, and a metadata file recording the schema, the partition specification, and
+which snapshot is current (\Cref{def:manifest}). Nothing in that structure is mutated in
+place; a write appends a new layer at every level and ends by repointing the catalog.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{graphics//Technology Stack/iceberg.png}
+\caption{How a table format tracks its data files}
+\label{fig:iceberg}
+\end{figure}
+
+\paragraph{The commit protocol as a visibility chain.} These metadata layers make every write an atomic, isolated snapshot, but
+they also fix the minimum work between rows being produced and rows being queryable. A
+streaming micro-batch that appends to the table must write its Parquet data files to the
+object store, write a manifest for the new files, write the manifest list of the new
+snapshot, write a new metadata file, and finally swap the catalog's pointer to that
+metadata file in one atomic, optimistically checked update (here a Gravitino REST call).
+Only the pointer swap makes any of it visible, and the chain is all-or-nothing: no row of
+the batch can be read until the slowest writer task has finished its file and the whole
+chain has committed. This is the structural freshness floor of the lakehouse that
+\Cref{ch:platform} measures, and its mirror image on the read side: a reader pays
+metadata-file, manifest-list, and manifest round trips against the object store before
+touching a data byte. \Cref{fig:iceberg-commit} lays the chain out step by step, together
+with the file arithmetic and the maintenance obligation that follow from it.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{graphics/Architecture/iceberg_commit_chain.pdf}
+\caption{The Iceberg commit chain}
+\label{fig:iceberg-commit}
+\end{figure}
+
+\paragraph{Copy-on-write versus merge-on-read, and what this thesis exercises.} For
+row-level changes Iceberg offers two strategies~\cite{JainEtAl2023}. Copy-on-write
+rewrites any data file touched by an update or delete, keeping reads simple at the cost of
+write amplification; merge-on-read instead writes delete files alongside the data and
+makes every subsequent scan merge them out, shifting the cost from the writer to every
+reader until a compaction folds the deletes in. The streaming path benchmarked in
+\Cref{ch:platform} is an append-only pass-through: each micro-batch only adds data files,
+so no delete files exist and no merge is ever paid, and the measured Iceberg leg runs the
+format at its best-case read configuration. The gaps reported there are therefore not
+merge-on-read artifacts; an upsert workload would add merge or rewrite costs on top of
+them.
+
+\paragraph{Where the small files come from.} Streaming commits set the file arithmetic, not the target file size. Every micro-batch is
+one snapshot, and each writer task writes at least one file per day partition it touches,
+so a 5-second commit cadence yields on the order of a dozen files per commit and hundreds
+of snapshots per hour, regardless of the 128\,MiB write.target-file-size-bytes
+setting that no 5-second batch ever approaches. The small-files problem of a streaming
+lakehouse is thus the structural product of committing often, not a tuning failure. The
+writer-side mitigations used in the benchmark DDL bound the metadata consequences, not
+the file count: commit.manifest-merge.enabled merges manifests on each commit so
+planning cost stays bounded, and write.metadata.delete-after-commit.enabled with
+a ten-version cap keeps the chain of metadata files from growing without bound.
+
+\paragraph{Maintenance as an explicit, scheduled cost.} What no table property can do is rewrite the data files themselves. Iceberg externalises
+that work as maintenance procedures, rewrite\_data\_files (bin-packing small
+files into large ones), rewrite\_manifests, and expire\_snapshots,
+which an operator must schedule on a compute engine, paying real compute and a full
+read-and-rewrite pass of object-store I/O. The warehouse performs the equivalent work
+continuously and internally (\Cref{sec:doris-internals}); the lakehouse converts it into
+a visible, deferrable, and, as the longevity study in \Cref{ch:platform} shows,
+occasionally failing batch job. This asymmetry is the mechanism behind the longevity
+study.
+
+\paragraph{Table-format alternatives.} Apache Iceberg is described above as the representative open table format. The two other
+formats in common use, \textbf{Delta Lake} and \textbf{Apache Hudi}, solve the same problem,
+ACID transactions, snapshot isolation, and schema/partition evolution over Parquet files on
+object storage, with different metadata layouts (Delta's JSON transaction log, Hudi's
+timeline and merge-on-read). The streaming-ingest comparison of
+\Cref{ch:platform} measures Iceberg only; \Cref{sec:future-lakehouse-bench} explains why,
+and how far its results should be expected to carry to the other two.
+
+
+\begin{tradeoffs}
+\section{Architectural Trade-offs}
+\label{sec:arch-tradeoffs}
+
+\Cref{tab:arch-tradeoffs} summarises the qualitative differences that the streaming-ingest
+head-to-head in \Cref{ch:platform} and the serving-layer study in \Cref{ch:serving} make
+concrete. The
+two-tier warehouse optimises for serving latency and operational simplicity; the lakehouse
+optimises for openness, storage cost, and schema flexibility. Which is preferable depends on
+whether the workload is dominated by low-latency serving (favouring two-tier) or by open,
+multi-engine access over cheap, evolving storage (favouring the lakehouse).
+
+\begin{table}[ht]
+\centering
+\caption{Warehouse and lakehouse trade-offs}
+\label{tab:arch-tradeoffs}
+\begin{tabular}{lll}
+\toprule
+Dimension & Two-tier (Doris) & Lakehouse (Iceberg/Delta/Hudi on RustFS) \\
+\midrule
+Storage--compute & coupled (inside warehouse) & decoupled (object store + any engine) \\
+On-disk format & proprietary columnar & open (Parquet + table format) \\
+Query latency & low (MPP, indexed) & higher (object-store reads) \\
+Storage cost & warehouse nodes & cheap object storage \\
+Schema evolution & light schema change & metadata evolution (snapshot) \\
+Multi-engine access & via the warehouse only & native (Spark, Trino, \ldots) \\
+Operational surface & one system & store + table format + catalog + compaction \\
+\bottomrule
+\end{tabular}
+\end{table}
+\end{tradeoffs}
