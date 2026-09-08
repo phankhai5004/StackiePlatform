@@ -39,8 +39,8 @@ and out, not how any of it is built.
 
 Read left to right, the diagram traces how one input turns into four
 different outputs. The only data Stackie takes in is the real-time GPS
-telemetry the bus fleet reports through UFMS (Urban Fleet Management
-System); everything downstream, for every consumer, is derived from that one
+telemetry the bus fleet reports through its on-board telematics units;
+everything downstream, for every consumer, is derived from that one
 stream. For a data analyst, Stackie's processed, ready-to-use tables feed the
 dashboards that support the decision makers running the bus system. A data
 scientist draws on the same processed tables, or on the raw telemetry
@@ -76,26 +76,26 @@ and holding them so that whatever component needs them downstream can read
 them independently. Apache Spark, the compute engine inside the compute
 layer, sits on that same queue as a consumer: it picks up the buffered
 events and cleans, parses, and reshapes them into the schema the rest of the
-platform expects. What Spark produces is written into the platform's
-persistent store, Apache Doris, the OLAP warehouse defined in
-\Cref{def:warehouse}. Once the cleaned data lands there, everything
-downstream, Metabase for BI dashboards and the other services built on top
-of that same store, such as the alert service and the AI bot, queries it to
-produce the insights and support behind each type of actor that
-\Cref{sec:c4-context} already described.
+platform expects.
 
-\Cref{fig:c4-container} reflects what actually runs inside the Stackie
-platform, and internally that is a two-tier system, one tightly coupled OLAP
-warehouse handling storage and compute together, rather than an open-table
-lakehouse. That is not an arbitrary pick: \Cref{ch:serving} already
-benchmarks Doris against an Iceberg/Spark lakehouse on the read side and
-finds Doris some $40\times$ faster on the standard TPC-DS suite with a
-leaner on-disk footprint, and \Cref{ch:platform} repeats the comparison from
-the write side, under the same streaming-ingest workload, reaching the same
-verdict: the two-tier shape wins on every metric that touches the store
-itself, freshness, query latency, footprint, and maintenance, tying only on
-throughput and schema evolution, both of which trace back to a shared Spark
-bottleneck rather than to either store.
+Spark writes what it produces in two ways at once, not just one. The fast way writes
+straight into Apache Doris, the platform's main store, the OLAP warehouse defined in
+\Cref{def:warehouse}, so a record can be queried almost as soon as it arrives. The other
+way writes the same raw events, unprocessed, as Parquet files into a data lake on RustFS;
+a separate Spark job then runs on a schedule, reads that lake back, and writes a
+corrected, more accurate version of the same data into Doris. Doris ends up holding both:
+a fast but not-quite-final copy from the first path, and a slower but correct copy from
+the second. This two-path setup is called a Lambda architecture. The data lake here is
+not a separate destination for users to query; it is just a helper piece inside the
+warehouse, used to fix up the fast copy later.
+
+Once the corrected data is in Doris, every other part of the platform reads from it to
+serve the users described in \Cref{sec:c4-context}. Metabase builds the BI dashboards a
+data analyst or a fleet administrator looks at. The alert service and the AI bot, grouped
+together as the consumption layer, also read from Doris: one to flag a problem before a
+person notices it, the other to answer a rider's question in plain language. A separate
+app also reads Doris directly to do map-based analysis using H3 grid cells, something a
+normal BI dashboard cannot easily show.
 
 \clearpage
 

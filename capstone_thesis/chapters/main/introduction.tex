@@ -11,9 +11,8 @@
 \section{Motivation}
 
 The Ho Chi Minh City (HCMC) public bus network operates more than 3{,}000 vehicles across
-hundreds of routes. Every vehicle in service carries an on-board unit from the UFMS
-(Urban Fleet Management System) telematics platform that reports its GPS position every
-10 to 30 seconds, so the network as a whole produces a continuous stream of roughly 9.2
+hundreds of routes. Every vehicle in service carries an on-board telematics unit that
+reports its GPS position every 10 to 30 seconds, so the network as a whole produces a continuous stream of roughly 9.2
 million GPS events per day (\Cref{sec:domain-params}). Somewhere, that stream has to be
 turned into something a fleet operator, a bus administrator, or a passenger can actually
 use: a dashboard that shows whether the network is running on time, an alert that catches
@@ -90,7 +89,7 @@ architecture, once chosen, can carry a full operational workload.
 
 The storage-architecture comparison runs on a three-node cluster (one coordinator, two
 workers) against one production dataset, 1.002 billion GPS events from 3{,}077 buses over
-January to June 2025, and evaluates exactly two storage designs, Apache Doris and Apache
+12 March to 30 June 2025, and evaluates exactly two storage designs, Apache Doris and Apache
 Iceberg, with Apache Spark as the fixed streaming engine on both legs. Beyond that
 comparison, other lakehouse table formats, other streaming engines, and cluster sizes
 beyond three nodes are outside what is measured; \Cref{sec:limitations} states in full

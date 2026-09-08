@@ -194,8 +194,8 @@ in one cell and reverses in another would not be a verdict at all.
 \label{sec:workload}
 
 The workload is a real production dataset of 1.002 billion GPS events from 3{,}077 Ho Chi
-Minh City (HCMC) buses collected over January--June 2025 by the UFMS telematics system,
-stored in Doris as a single wide table. Each event carries (JSON, $\sim$300 bytes) a
+Minh City (HCMC) buses collected from 12 March to 30 June 2025 by an on-board telematics
+system, stored in Doris as a single wide table. Each event carries (JSON, $\sim$300 bytes) a
 vehicle id, an epoch-second timestamp, speed, heading,
 longitude/latitude, and a set of booleans; the producer stamps a wall-clock emit\_t
 at send time for freshness measurement.
