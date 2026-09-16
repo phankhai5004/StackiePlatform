@@ -43,9 +43,13 @@ on commit, atomically publishes a new tablet version that makes the rows queryab
 properties of this protocol matter for the benchmark. First, visibility is synchronous and
 per-batch: the moment the streaming connector's micro-batch load commits, its rows are
 queryable, so end-to-end freshness is batch time plus a short commit. Second, the label
-makes retries idempotent: a replayed batch re-presents the same label and the frontend
-refuses the duplicate, which is what lets the sink compose with Spark's checkpoint replay
-into exactly-once delivery.
+is Doris's defence against duplicates: the frontend accepts a given label only
+once~\cite{DorisStreamLoad}, so a retry that re-presents the same label is refused rather
+than loaded twice. That protection holds only if a replay reuses the label. The Spark
+connector as deployed generates a new label for every load and runs without its two-phase
+commit~\cite{DorisSparkConnector}, so a batch that Spark replays after a failure reaches the
+frontend as a new load; \Cref{sec:c4-delivery} follows what that means for the platform's
+delivery guarantee.
 
 \paragraph{Background compaction.} Frequent small loads produce many small rowsets, the warehouse's version of the
 small-files problem. Doris repays this debt internally and continuously: cumulative
@@ -156,8 +160,8 @@ files into large ones), rewrite\_manifests, and expire\_snapshots,
 which an operator must schedule on a compute engine, paying real compute and a full
 read-and-rewrite pass of object-store I/O. The warehouse performs the equivalent work
 continuously and internally (\Cref{sec:doris-internals}); the lakehouse converts it into
-a visible, deferrable, and, as the longevity study in \Cref{ch:platform} shows,
-occasionally failing batch job. This asymmetry is the mechanism behind the longevity
+a visible, deferrable batch job whose compute and object-store I/O the operator must
+provision and schedule. This asymmetry is the mechanism behind the longevity
 study.
 
 \paragraph{Table-format alternatives.} Apache Iceberg is described above as the representative open table format. The two other

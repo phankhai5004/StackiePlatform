@@ -100,7 +100,9 @@ dashboard, the alert service, and the AI bot, rather than to the operational con
 production deployment would eventually add on top of it. Access control and data
 governance, along with a tuning pass on each component's configuration, are likewise
 explicitly out of scope and left as open problems, because both are deployment-specific
-rather than settled by a single answer. Along the same lines, the
+rather than settled by a single answer. Delivery semantics are analysed rather than
+hardened: the deployed streaming path gives at-least-once delivery at best, and the settings
+that would make it exactly-once are identified but not applied. Along the same lines, the
 visualization layer is scoped to what its chosen tool, Metabase, can render, not to every
 chart shape the underlying data could in principle support.
 

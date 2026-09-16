@@ -748,16 +748,27 @@ stays small (0.5\% of data bytes). Doris under the identical load accrues no suc
 internal compaction runs continuously (visibility age steady at $\sim$5\,s, no operator
 action, density $\sim$9.4\,B/row, no snapshots to expire).
 
-The debt is nonetheless real and must be repaid by an operator, and on this larger table that
-repayment is itself costly: the standard maintenance pass (rewrite\_data\_files,
-rewrite\_manifests, expire\_snapshots) did not complete, aborting on
-repeated RustFS read timeouts while rewriting the accumulated data files, so its repayment
-magnitude is not reported for this run. The finding is if anything sharper than a fixed
-compute cost: at a dense-10M data volume the lakehouse's accumulated debt can exceed a single
-rewrite job's object-store I/O budget, whereas Doris's built-in continuous compaction needs no
-such pass at all. The operational contrast, scheduled (and here unfinished) maintenance versus
-built-in continuous compaction, is thus the real cost of the lakehouse, rather than any
-measured freshness or metadata degradation at this timescale. (This run uses the sinks'
+The debt is nonetheless real, and the format leaves its repayment to an operator. On this run
+that repayment could not be measured. The standard maintenance pass did not complete; it
+consists of three procedures, rewrite\_data\_files, rewrite\_manifests, and
+expire\_snapshots, and the error it recorded was repeated RustFS read timeouts while it
+rewrote the accumulated data files. No repayment time,
+compute, or object-store I/O is therefore reported, and because the cause of the failure was
+not isolated, it is not taken as evidence that the lakehouse's debt cannot be repaid. Three
+candidate causes remain open. The first is the object store as deployed: a pre-release RustFS
+build, erasure-coded across the same three nodes that run Spark, which on this cluster was
+already known to struggle with prefixes holding thousands of small objects, to the point that
+listing one took over two minutes and the Iceberg measurements in this chapter were built to
+avoid prefix listing altogether. The maintenance procedures read their files by path from the
+table metadata rather than by listing, so that limit is context for the failure rather than a
+demonstrated cause of it. The second is timeout and network behaviour under many concurrent
+small reads. The third is the job's own configuration: it ran once, capped at eight cores,
+with no job-level retry and the object-store client's default timeouts. What the run does
+establish is the operational contrast. Iceberg needs a scheduled maintenance job, with its own
+compute and object-store I/O, before the accumulated debt is
+repaid~\cite{IcebergSparkStreaming}, whereas Doris's built-in continuous compaction needs no
+such job at all. That contrast, rather than any measured freshness or metadata degradation, is
+the lakehouse's cost at this timescale, and its size is left unmeasured. (This run uses the sinks'
 operational default codec and loops the dense-10M feed $\sim$5.3$\times$; the cross-store
 density comparison is drawn only from the codec-controlled lz4 datasets above.)
 
@@ -803,8 +814,7 @@ the table properties explain what does not degrade: per-commit manifest merging
 keeps planning cost bounded, which is why visibility age holds at $\sim$5\,s throughout,
 and metadata expiry keeps the metadata share at 0.5\% of data bytes. What the format
 cannot do for itself is rewrite the data files; that is a scheduled maintenance job with
-real compute and object-store I/O, and on this run the job itself failed against the
-accumulated debt. Doris faces the same physics, its 5\,s batches also land as small
+real compute and object-store I/O, whose cost this run could not measure. Doris faces the same physics, its 5\,s batches also land as small
 sorted rowsets, but its background cumulative and base compaction folds them continuously
 into larger segments with no operator action: the same debt
 exists only momentarily and is repaid as it accrues, which is precisely the operational
@@ -925,7 +935,7 @@ Query mean, 10\,M (ms)       & $\sim$895     & $\sim$6{,}300 & Doris (7$\times$)
 Read-under-write (ms)        & $-$24 to $+$114 & $-$140 to $+$4{,}200 & Doris \\
 Footprint (B/row, lz4)       & 9.4--11.3     & 16.7--20.5    & Doris (1.6--1.8$\times$) \\
 Schema change                & 15--32\,ms    & 0.35--1.9\,s  & tie \\
-Maintenance, 90 min          & auto-compacted & 12{,}668 files / 1{,}064 snapshots & Doris \\
+Maintenance, 90 min          & built in      & scheduled job & Doris (operational) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -933,10 +943,13 @@ Maintenance, 90 min          & auto-compacted & 12{,}668 files / 1{,}064 snapsho
 Read as a whole, the scoreboard has no cell in which the lakehouse wins and several in which
 it loses by an order of magnitude. Throughput ties, because the bottleneck is the Spark stage
 both legs share rather than either sink. Schema change ties, because both formats treat an
-added nullable column as metadata. On every metric that touches the store itself, freshness,
-query latency, read-under-write, footprint, and maintenance, the two-tier warehouse is ahead,
+added nullable column as metadata. On every measured metric that touches the store itself,
+freshness, query latency, read-under-write, and footprint, the two-tier warehouse is ahead,
 and the margins do not narrow across a $\sim$9$\times$ size step or a change of reporting
-cadence, so none of them is an artefact of one grid cell.
+cadence, so none of them is an artefact of one grid cell. Maintenance is scored only as an
+operational difference: Doris compacts continuously with no operator job, while Iceberg needs
+a scheduled job whose cost was not measured, so the row records a requirement rather than a
+measured loss.
 
 This is the same verdict the serving-layer study reached from the read side
 (\Cref{sec:olap:summary}), reached on different hardware, a different dataset, and four metrics

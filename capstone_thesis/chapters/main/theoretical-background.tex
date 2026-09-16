@@ -6,7 +6,8 @@ original; it exists so that later chapters can name a mechanism once, precisely,
 back to it instead of re-explaining it every time it matters. It first defines the
 vocabulary of a continuous data stream itself, event time versus processing time, the
 micro-batch, and the commit, the operation the two architectures under comparison turn out
-to disagree about most. It then breaks an analytical store down into the four layers a
+to disagree about most, together with the delivery semantics that bound what a failure can
+do to a record on its way into storage. It then breaks an analytical store down into the four layers a
 warehouse fuses and a lakehouse keeps separate, and names the two architectures, two-tier
 and lakehouse, that the rest of the thesis benchmarks against each other. The lakehouse
 side follows specifically, the snapshot, the manifest, partitioning, compaction, and the
@@ -59,6 +60,29 @@ atomicity: before it, a reader sees none of the batch; after it, all of it. The 
 architectures compared here differ chiefly in what a commit costs and how visibility is
 established, which is what the streaming storage comparison turns on.
 \end{definition}
+
+\begin{definition}[Delivery semantics]
+\label{def:delivery}
+The guarantee a pipeline gives about how many times each input record takes effect in its
+output when a component fails and work is retried or replayed. Under \emph{at-most-once}
+delivery a record is never retried, so a failure can lose it but never duplicate it. Under
+\emph{at-least-once} delivery a record is retried or replayed until its write is
+acknowledged, so a failure can duplicate it but never lose it. Under \emph{exactly-once}
+delivery each record takes effect once and only once, even across failures.
+\end{definition}
+
+Exactly-once is rarely a property of any single component. A distributed pipeline cannot
+avoid re-sending or re-processing work after a failure, and the original Kafka design itself
+guaranteed only at-least-once delivery~\cite{KrepsEtAl2011Kafka}, so what is achievable in
+practice is exactly-once \emph{effect}: at-least-once processing whose repeats the output
+absorbs. End to end, that takes three things
+together~\cite{ArmbrustEtAl2018StructuredStreaming,SparkStreaming}: a replayable source that
+can be re-read from a recorded position, such as a Kafka offset~\cite{ApacheKafka}; an engine
+that records exactly which input each unit of work covered, so that a replay repeats the same
+work; and a sink that is either idempotent, so a repeated write changes nothing, or
+transactional, so a partial write is never visible and a repeated one is refused. A pipeline
+is only as strong as its weakest hop: one at-least-once sink makes the whole path
+at-least-once, however strong the other hops are.
 
 \section{Data Storage}
 \label{sec:tb-storage}
