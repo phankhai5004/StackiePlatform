@@ -40,8 +40,8 @@ on: Doris 4.0.5, Spark 3.5.8 with
 the Iceberg 1.11.0 runtime, all on Java 17. Only the hardware differs between
 the two studies, so a difference in behaviour between this chapter and that one
 cannot be blamed on a version skew in the engines themselves. The runs were measured in
-June 2026 on the full SF=100 dataset, $959{,}046{,}402$ rows generated once as $32.2$\,GiB
-of Parquet and loaded into both engines from that one source.
+June 2026 on the full SF=100 dataset, $959{,}037{,}905$ rows in a pre-generated
+$32.2$\,GiB Parquet snapshot, loaded into both engines from that one source.
 
 \begin{table}[ht]
 \centering
@@ -163,7 +163,7 @@ all, so date\_dim holds the same 73{,}049 rows at every scale and
 customer grows only twentyfold between SF=1 and SF=100.
 \Cref{tab:olap:schema} lists all 24 tables with their generator row counts at
 SF=100. The seven fact tables carry $99.4$\% of the rows, and a single one of
-them, inventory, carries more than the other six combined.
+them, inventory, holds about 42\% of those, more than any other table.
 
 \begin{table}[ht]
 \centering

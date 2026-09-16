@@ -88,7 +88,7 @@ architecture, once chosen, can carry a full operational workload.
 
 The storage-architecture comparison runs on a three-node cluster (one coordinator, two
 workers) against one production dataset, 1.002 billion GPS events from 3{,}077 buses over
-12 March to 30 June 2025, and evaluates exactly two storage designs, Apache Doris and Apache
+12 March to 25 June 2025, and evaluates exactly two storage designs, Apache Doris and Apache
 Iceberg, with Apache Spark as the fixed streaming engine on both legs. Beyond that
 comparison, other lakehouse table formats, other streaming engines, and cluster sizes
 beyond three nodes are outside what is measured, and the concluding chapter states in
@@ -117,6 +117,5 @@ platform built on top of the chosen architecture, following the C4 model from th
 system down to the code level of its most involved components, and evaluates that platform
 in turn: the streaming storage benchmark that answers this thesis's first objective, and
 the pipeline, dashboard, alert, and AI-bot results that answer its second. It closes by
-stating this thesis's limitations, the future work that follows from them, and its overall
-findings.
+stating this thesis's limitations and the future work that follows from them.
 

@@ -299,7 +299,8 @@ differentiator at any point on the grid.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.66\linewidth]{graphics/Platform/eval_platform_grid_throughput.pdf}
+% trim crops the plot's internal "Axis 1" title band; the caption names the figure
+\includegraphics[width=0.66\linewidth,trim=0 0 0 20pt,clip]{graphics/Platform/eval_platform_grid_throughput.pdf}
 \caption{Sustained commit rate per grid dataset}
 \label{fig:eval:plat-grid-throughput}
 \end{figure}
@@ -346,7 +347,7 @@ gap holds across the 9$\times$ size step and both cadences.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.66\linewidth]{graphics/Platform/eval_platform_grid_freshness.pdf}
+\includegraphics[width=0.66\linewidth,trim=0 0 0 20pt,clip]{graphics/Platform/eval_platform_grid_freshness.pdf}
 \caption{Freshness at the 20\,K sustained rate}
 \label{fig:eval:plat-grid-freshness}
 \end{figure}
@@ -370,7 +371,7 @@ freshness is where the two stores separate most, and composition sets how far.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.66\linewidth]{graphics/Platform/eval_platform_grid_freshness_100k.pdf}
+\includegraphics[width=0.66\linewidth,trim=0 0 0 20pt,clip]{graphics/Platform/eval_platform_grid_freshness_100k.pdf}
 \caption{Freshness at the 100\,K ceiling}
 \label{fig:eval:plat-grid-freshness-100k}
 \end{figure}
@@ -703,7 +704,7 @@ orders of magnitude quicker.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.8\linewidth]{graphics/Platform/eval_platform_schema.pdf}
+\includegraphics[width=0.8\linewidth,trim=0 0 0 20pt,clip]{graphics/Platform/eval_platform_schema.pdf}
 \caption{Schema evolution}
 \label{fig:eval:plat-schema}
 \end{figure}
@@ -914,7 +915,7 @@ two-phase-commit path is the obvious remedy and is left as future work.}
 \label{sec:ir-result-summary}
 \label{sec:plat-summary}
 
-\Cref{tab:plat-headtohead} collects the six metrics into one scoreboard. Each cell reports the
+\Cref{tab:plat-headtohead} collects every metric into one scoreboard. Each cell reports the
 range observed across the four grid datasets, because the point of the grid is that a
 verdict must hold in every cell to count as a verdict.
 
@@ -1441,14 +1442,14 @@ The last piece of the consumption layer is the live density map from
 \Cref{sec:c4-component-h3}, and unlike the three services above it leaves nothing
 behind to show after the fact: there is no saved report and no logged exchange,
 because the map exists only while the stream is running. Reproducing it is a
-replay rather than a query, so the setup for this section is its own. The medium
-slice of \Cref{sec:domain-params} is replayed in event order at 3{,}000 events
+replay rather than a query, so the setup for this section is its own. The raw GPS
+data of \Cref{sec:domain-params} is replayed in event order at 3{,}000 events
 per second with the producer rewriting each event time to the instant it sends,
 so the platform sees a live stream rather than a historical table; the counting
 job of \Cref{sec:c4-code-h3} consumes it on a five second trigger; and the
 renderer serves the map from the same node as Metabase.\footnote{The capture in
 \Cref{fig:h3-density-map} was taken from a local replay on the author's workstation
-rather than from the bd deployment, which was unreachable at the time of writing. The
+rather than from the deployed cluster, which was unreachable at the time of writing. The
 dashboard, the H3 indexing and the source telemetry are the same; only the transport
 differs, the counting running in a single process instead of through Kafka and Spark.
 The throughput, vehicle and lag counters of that particular run therefore measure the
@@ -1471,7 +1472,7 @@ into a saturated core across the centre and out towards Thu Duc, with the quiete
 occupied cells sitting some three decades below the busiest on the same scale.
 Across the replay the count settled at a median of 203 occupied cells per five
 second batch, within three per cent of the 208 a full Kafka and Spark run over the
-same slice recorded. Two independent implementations of the same H3 aggregation
+same raw data recorded. Two independent implementations of the same H3 aggregation
 therefore agree on how much of the city the fleet occupies at any moment. A frozen
 map and a quiet city look identical, so it is the ingestion lag counter above the
 map, not the map itself, that tells a viewer whether the thing is live at all.

@@ -47,10 +47,10 @@ query engine over data bulk-loaded once and never written to again; it is silent
 write path and on the interaction between writing and reading, which is exactly where the
 two architectures diverge for a live stream. This thesis closes that gap: Stackie, a
 streaming data platform built on the HCMC bus stream, runs TPC-DS on neutral ground and, on
-the same infrastructure, a head-to-head streaming-ingest benchmark of the two architectures.
-Our findings indicate that the two-tier architecture performs better in most circumstances,
-especially in freshness under load, query latency, schema-evolution latency, and storage
-density, tying the lakehouse only on sustained ingest rate. The thesis then extends
+the platform's own cluster, a head-to-head streaming-ingest benchmark of the two
+architectures. Our findings indicate that the two-tier architecture performs better in most
+circumstances, especially in freshness under load, query latency, and storage density,
+tying the lakehouse on ingest rate and schema evolution. The thesis then extends
 Stackie into a full operational platform on the chosen architecture: pipelines that
 turn raw GPS telemetry into structured trip data and a dimensional schema for analytical
 queries, an operational dashboard, a push-based alert service, and a text-to-SQL assistant.

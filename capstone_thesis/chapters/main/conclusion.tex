@@ -79,8 +79,7 @@ The platform's streaming path also stops short of exactly-once delivery. Kafka a
 make every micro-batch repeatable, but neither store's sink, as deployed, absorbs a repeat:
 the Iceberg sink can append a replayed batch a second time, and the Doris sink, running
 without the connector's two-phase commit and with a fresh label for every load, guarantees
-neither side, so a failure can duplicate rows or, as the fault runs on the shared cluster
-showed, lose them. The corrected copy that the batch path writes is idempotent and repairs
+neither side, so a failure can duplicate rows or leave a batch partly committed. The corrected copy that the batch path writes is idempotent and repairs
 this, but the fast copy written by the speed path is not.
 
 The dashboard cannot show every insight the underlying data supports, because Metabase,
