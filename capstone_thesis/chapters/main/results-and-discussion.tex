@@ -287,15 +287,20 @@ the five that only a live system has.
 \subsection{Ingest Throughput}
 
 With one committed row per event, replayed per dataset across the size$\,\times\,$cadence
-2$\times$2 grid (\Cref{tab:scale-datasets}; \Cref{fig:eval:plat-grid-throughput}), the two
-sinks commit at the same rate in every cell. At the 20\,K sustained setting both hold
-$\sim$18.7--19.4\,K rows/s regardless of size or cadence, and at the 100\,K ceiling both
-saturate in the 24.7--28.7\,K band, a tie within noise, even though Iceberg pays its
-sort-order shuffle on every micro-batch. The one visible composition effect is at the
-ceiling: the dense-1M feed (only 9 vehicles, so at most 9 of the 12 Kafka partitions carry
-data) is where Iceberg dips lowest (24.7\,K versus 28.7\,K on sparse-1M), the key-skew tax on
-a saturated write path, but it never separates the two stores. Throughput is thus not a
-differentiator at any point on the grid.
+2$\times$2 grid (\Cref{tab:scale-datasets}; \Cref{fig:eval:plat-grid-throughput}), neither
+sink is consistently ahead of the other. At the 20\,K sustained setting both simply track the
+offered rate, holding $\sim$18.7--19.4\,K rows/s regardless of size or cadence, with Doris
+marginally above Iceberg in every cell, by at most $2.6$\,\% and within overlapping standard
+deviations in three of the four. At the 100\,K ceiling both saturate in the 24.7--28.7\,K
+band, and there the ordering flips with composition: Doris leads on dense-1M ($27.3$ against
+$24.7$\,K), Iceberg leads on sparse-1M ($28.7$ against $27.0$\,K) and on dense-10M ($28.5$
+against $26.2$\,K), and the two are level on sparse-10M ($26.9$ against $26.3$\,K, standard
+deviations overlapping). The spread across cells is wider than the gap between the stores
+within any one of them, which is the signature of a ceiling that belongs to neither sink.
+The composition effect behind the widest of those gaps is the dense-1M feed (only 9 vehicles,
+so at most 9 of the 12 Kafka partitions carry data), where Iceberg dips lowest at 24.7\,K
+against 28.7\,K on sparse-1M, the key-skew tax on a saturated write path. Because the ranking
+does not survive a change of cell, throughput returns no verdict on the two stores.
 
 \begin{figure}[H]
 \centering
@@ -314,7 +319,7 @@ differentiator at any point on the grid.
 \end{figure}
 \end{bdcluster}
 
-\paragraph{Why the stores tie.} The ceiling is set by the stage the two legs share, not by either sink. Both jobs run the
+\paragraph{Why neither sink sets the ceiling.} The ceiling is set by the stage the two legs share, not by either sink. Both jobs run the
 same PySpark micro-batch pipeline (Kafka read, JSON parse, bounding-box filter,
 foreachBatch hand-off), and at the 100\,K offered rate that shared stage saturates
 in the 25--29\,K rows/s band before either commit path does. The sinks then absorb whatever
@@ -441,7 +446,7 @@ queries (the raw Q1/Q2 carry a literal partition-column cutoff, so both optimize
 the relevant days); it does not close the gap, because the gap is session and planning
 overhead, not scan volume.
 
-The per-query breakdown (\Cref{fig:eval:plat-query-grid}, one panel per query) shows where
+The per-query breakdown (\Cref{fig:eval:plat-query-q1,fig:eval:plat-query-q2,fig:eval:plat-query-q3}, one figure per query on a shared axis) shows where
 table size bites and where it does not. Doris serves the point lookup (Q1) and range scan (Q2) in tens to a few
 hundred milliseconds at both sizes (Q1 38--65\,ms; Q2 60--70\,ms at 1\,M, growing to
 259--282\,ms at 10\,M); the windowed Q3 is the only heavy query and the one place table size
@@ -469,9 +474,23 @@ scale (mean gap $\sim$40$\times$ at 1\,M, $\sim$7$\times$ at 10\,M).
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\linewidth]{graphics/Platform/eval_platform_query_grid.pdf}
-\caption{Per-query cold latency versus table size}
-\label{fig:eval:plat-query-grid}
+\includegraphics[width=0.72\linewidth]{graphics/Platform/eval_platform_query_q1.pdf}
+\caption{Cold query latency versus table size, Q1 (point lookup)}
+\label{fig:eval:plat-query-q1}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{graphics/Platform/eval_platform_query_q2.pdf}
+\caption{Cold query latency versus table size, Q2 (range scan)}
+\label{fig:eval:plat-query-q2}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{graphics/Platform/eval_platform_query_q3.pdf}
+\caption{Cold query latency versus table size, Q3 (windowed LAG)}
+\label{fig:eval:plat-query-q3}
 \end{figure}
 
 \begin{bdcluster}
@@ -928,8 +947,8 @@ verdict must hold in every cell to count as a verdict.
 \toprule
 Metric & Doris & Iceberg & Winner \\
 \midrule
-Commit rate @20\,K (rows/s)  & 18.7--19.4\,K & 18.7--19.4\,K & tie \\
-Commit rate @100\,K (rows/s) & 24.7--28.7\,K & 24.7--28.7\,K & tie \\
+Commit rate @20\,K (rows/s)  & 19.1--19.4\,K & 18.8--19.2\,K & no verdict \\
+Commit rate @100\,K (rows/s) & 26.2--27.3\,K & 24.7--28.7\,K & no verdict \\
 Freshness p50 (s)            & 3.4--4.8      & 8.2--11.2     & Doris \\
 Query mean, 1\,M (ms)        & $\sim$155     & $\sim$6{,}400 & Doris (41$\times$) \\
 Query mean, 10\,M (ms)       & $\sim$895     & $\sim$6{,}300 & Doris (7$\times$) \\
@@ -941,9 +960,9 @@ Maintenance, 90 min          & built in      & scheduled job & Doris (operationa
 \end{tabular}
 \end{table}
 
-Read as a whole, the scoreboard has no cell in which the lakehouse wins and several in which
-it loses by an order of magnitude. Throughput ties, because the bottleneck is the Spark stage
-both legs share rather than either sink. Schema change ties, because both formats treat an
+Read as a whole, the scoreboard has no row in which the lakehouse wins and several in which
+it loses by an order of magnitude. Throughput returns no verdict, because the ordering flips
+between grid cells: the bottleneck is the Spark stage both legs share rather than either sink. Schema change ties, because both formats treat an
 added nullable column as metadata. On every measured metric that touches the store itself,
 freshness, query latency, read-under-write, and footprint, the two-tier warehouse is ahead,
 and the margins do not narrow across a $\sim$9$\times$ size step or a change of reporting
