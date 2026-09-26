@@ -251,8 +251,8 @@ whose results are comparable to anyone else's. What it cannot contribute is ever
 depends on the workload being live. This benchmark differs from it in six ways, and each
 one is a thing the TPC-DS result is structurally unable to say.
 
-It runs on real production telemetry, 1.002 billion events from 3{,}077 buses over
-six months, rather than on generated data whose value distributions are drawn from a
+It runs on real production telemetry, 1.002 billion events from 3{,}077 buses between
+12 March and 25 June 2025, rather than on generated data whose value distributions are drawn from a
 specification. The compression, the partition skew, and the value repetition that drive the
 footprint result are properties of how a real fleet reports, not of a data generator.
 
@@ -287,19 +287,25 @@ the five that only a live system has.
 \subsection{Ingest Throughput}
 
 With one committed row per event, replayed per dataset across the size$\,\times\,$cadence
-2$\times$2 grid (\Cref{tab:scale-datasets}; \Cref{fig:eval:plat-grid-throughput}), the two
-sinks commit at the same rate in every cell. At the 20\,K sustained setting both hold
-$\sim$18.7--19.4\,K rows/s regardless of size or cadence, and at the 100\,K ceiling both
-saturate in the 24.7--28.7\,K band, a tie within noise, even though Iceberg pays its
-sort-order shuffle on every micro-batch. The one visible composition effect is at the
-ceiling: the dense-1M feed (only 9 vehicles, so at most 9 of the 12 Kafka partitions carry
-data) is where Iceberg dips lowest (24.7\,K versus 28.7\,K on sparse-1M), the key-skew tax on
-a saturated write path, but it never separates the two stores. Throughput is thus not a
-differentiator at any point on the grid.
+2$\times$2 grid (\Cref{tab:scale-datasets}; \Cref{fig:eval:plat-grid-throughput}), neither
+sink is consistently ahead of the other. At the 20\,K sustained setting both simply track the
+offered rate, holding $\sim$18.7--19.4\,K rows/s regardless of size or cadence, with Doris
+marginally above Iceberg in every cell, by at most $2.6$\,\% and within overlapping standard
+deviations in three of the four. At the 100\,K ceiling both saturate in the 24.7--28.7\,K
+band, and there the ordering flips with composition: Doris leads on dense-1M ($27.3$ against
+$24.7$\,K), Iceberg leads on sparse-1M ($28.7$ against $27.0$\,K) and on dense-10M ($28.5$
+against $26.2$\,K), and the two are level on sparse-10M ($26.9$ against $26.3$\,K, standard
+deviations overlapping). The spread across cells is wider than the gap between the stores
+within any one of them, which is the signature of a ceiling that belongs to neither sink.
+The composition effect behind the widest of those gaps is the dense-1M feed (only 9 vehicles,
+so at most 9 of the 12 Kafka partitions carry data), where Iceberg dips lowest at 24.7\,K
+against 28.7\,K on sparse-1M, the key-skew tax on a saturated write path. Because the ranking
+does not survive a change of cell, throughput returns no verdict on the two stores.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.66\linewidth]{graphics/Platform/eval_platform_grid_throughput.pdf}
+% trim crops the plot's internal "Axis 1" title band; the caption names the figure
+\includegraphics[width=0.66\linewidth,trim=0 0 0 20pt,clip]{graphics/Platform/eval_platform_grid_throughput.pdf}
 \caption{Sustained commit rate per grid dataset}
 \label{fig:eval:plat-grid-throughput}
 \end{figure}
@@ -313,7 +319,7 @@ differentiator at any point on the grid.
 \end{figure}
 \end{bdcluster}
 
-\paragraph{Why the stores tie.} The ceiling is set by the stage the two legs share, not by either sink. Both jobs run the
+\paragraph{Why neither sink sets the ceiling.} The ceiling is set by the stage the two legs share, not by either sink. Both jobs run the
 same PySpark micro-batch pipeline (Kafka read, JSON parse, bounding-box filter,
 foreachBatch hand-off), and at the 100\,K offered rate that shared stage saturates
 in the 25--29\,K rows/s band before either commit path does. The sinks then absorb whatever
@@ -346,7 +352,7 @@ gap holds across the 9$\times$ size step and both cadences.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.66\linewidth]{graphics/Platform/eval_platform_grid_freshness.pdf}
+\includegraphics[width=0.66\linewidth,trim=0 0 0 20pt,clip]{graphics/Platform/eval_platform_grid_freshness.pdf}
 \caption{Freshness at the 20\,K sustained rate}
 \label{fig:eval:plat-grid-freshness}
 \end{figure}
@@ -370,7 +376,7 @@ freshness is where the two stores separate most, and composition sets how far.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.66\linewidth]{graphics/Platform/eval_platform_grid_freshness_100k.pdf}
+\includegraphics[width=0.66\linewidth,trim=0 0 0 20pt,clip]{graphics/Platform/eval_platform_grid_freshness_100k.pdf}
 \caption{Freshness at the 100\,K ceiling}
 \label{fig:eval:plat-grid-freshness-100k}
 \end{figure}
@@ -440,7 +446,7 @@ queries (the raw Q1/Q2 carry a literal partition-column cutoff, so both optimize
 the relevant days); it does not close the gap, because the gap is session and planning
 overhead, not scan volume.
 
-The per-query breakdown (\Cref{fig:eval:plat-query-grid}, one panel per query) shows where
+The per-query breakdown (\Cref{fig:eval:plat-query-q1,fig:eval:plat-query-q2,fig:eval:plat-query-q3}, one figure per query on a shared axis) shows where
 table size bites and where it does not. Doris serves the point lookup (Q1) and range scan (Q2) in tens to a few
 hundred milliseconds at both sizes (Q1 38--65\,ms; Q2 60--70\,ms at 1\,M, growing to
 259--282\,ms at 10\,M); the windowed Q3 is the only heavy query and the one place table size
@@ -468,9 +474,23 @@ scale (mean gap $\sim$40$\times$ at 1\,M, $\sim$7$\times$ at 10\,M).
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\linewidth]{graphics/Platform/eval_platform_query_grid.pdf}
-\caption{Per-query cold latency versus table size}
-\label{fig:eval:plat-query-grid}
+\includegraphics[width=0.72\linewidth]{graphics/Platform/eval_platform_query_q1.pdf}
+\caption{Cold query latency versus table size, Q1 (point lookup)}
+\label{fig:eval:plat-query-q1}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{graphics/Platform/eval_platform_query_q2.pdf}
+\caption{Cold query latency versus table size, Q2 (range scan)}
+\label{fig:eval:plat-query-q2}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{graphics/Platform/eval_platform_query_q3.pdf}
+\caption{Cold query latency versus table size, Q3 (windowed LAG)}
+\label{fig:eval:plat-query-q3}
 \end{figure}
 
 \begin{bdcluster}
@@ -703,7 +723,7 @@ orders of magnitude quicker.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.8\linewidth]{graphics/Platform/eval_platform_schema.pdf}
+\includegraphics[width=0.8\linewidth,trim=0 0 0 20pt,clip]{graphics/Platform/eval_platform_schema.pdf}
 \caption{Schema evolution}
 \label{fig:eval:plat-schema}
 \end{figure}
@@ -748,16 +768,27 @@ stays small (0.5\% of data bytes). Doris under the identical load accrues no suc
 internal compaction runs continuously (visibility age steady at $\sim$5\,s, no operator
 action, density $\sim$9.4\,B/row, no snapshots to expire).
 
-The debt is nonetheless real and must be repaid by an operator, and on this larger table that
-repayment is itself costly: the standard maintenance pass (rewrite\_data\_files,
-rewrite\_manifests, expire\_snapshots) did not complete, aborting on
-repeated RustFS read timeouts while rewriting the accumulated data files, so its repayment
-magnitude is not reported for this run. The finding is if anything sharper than a fixed
-compute cost: at a dense-10M data volume the lakehouse's accumulated debt can exceed a single
-rewrite job's object-store I/O budget, whereas Doris's built-in continuous compaction needs no
-such pass at all. The operational contrast, scheduled (and here unfinished) maintenance versus
-built-in continuous compaction, is thus the real cost of the lakehouse, rather than any
-measured freshness or metadata degradation at this timescale. (This run uses the sinks'
+The debt is nonetheless real, and the format leaves its repayment to an operator. On this run
+that repayment could not be measured. The standard maintenance pass did not complete; it
+consists of three procedures, rewrite\_data\_files, rewrite\_manifests, and
+expire\_snapshots, and the error it recorded was repeated RustFS read timeouts while it
+rewrote the accumulated data files. No repayment time,
+compute, or object-store I/O is therefore reported, and because the cause of the failure was
+not isolated, it is not taken as evidence that the lakehouse's debt cannot be repaid. Three
+candidate causes remain open. The first is the object store as deployed: a pre-release RustFS
+build, erasure-coded across the same three nodes that run Spark, which on this cluster was
+already known to struggle with prefixes holding thousands of small objects, to the point that
+listing one took over two minutes and the Iceberg measurements in this chapter were built to
+avoid prefix listing altogether. The maintenance procedures read their files by path from the
+table metadata rather than by listing, so that limit is context for the failure rather than a
+demonstrated cause of it. The second is timeout and network behaviour under many concurrent
+small reads. The third is the job's own configuration: it ran once, capped at eight cores,
+with no job-level retry and the object-store client's default timeouts. What the run does
+establish is the operational contrast. Iceberg needs a scheduled maintenance job, with its own
+compute and object-store I/O, before the accumulated debt is
+repaid~\cite{IcebergSparkStreaming}, whereas Doris's built-in continuous compaction needs no
+such job at all. That contrast, rather than any measured freshness or metadata degradation, is
+the lakehouse's cost at this timescale, and its size is left unmeasured. (This run uses the sinks'
 operational default codec and loops the dense-10M feed $\sim$5.3$\times$; the cross-store
 density comparison is drawn only from the codec-controlled lz4 datasets above.)
 
@@ -803,8 +834,7 @@ the table properties explain what does not degrade: per-commit manifest merging
 keeps planning cost bounded, which is why visibility age holds at $\sim$5\,s throughout,
 and metadata expiry keeps the metadata share at 0.5\% of data bytes. What the format
 cannot do for itself is rewrite the data files; that is a scheduled maintenance job with
-real compute and object-store I/O, and on this run the job itself failed against the
-accumulated debt. Doris faces the same physics, its 5\,s batches also land as small
+real compute and object-store I/O, whose cost this run could not measure. Doris faces the same physics, its 5\,s batches also land as small
 sorted rowsets, but its background cumulative and base compaction folds them continuously
 into larger segments with no operator action: the same debt
 exists only momentarily and is repaid as it accrues, which is precisely the operational
@@ -904,7 +934,7 @@ two-phase-commit path is the obvious remedy and is left as future work.}
 \label{sec:ir-result-summary}
 \label{sec:plat-summary}
 
-\Cref{tab:plat-headtohead} collects the six metrics into one scoreboard. Each cell reports the
+\Cref{tab:plat-headtohead} collects every metric into one scoreboard. Each cell reports the
 range observed across the four grid datasets, because the point of the grid is that a
 verdict must hold in every cell to count as a verdict.
 
@@ -917,26 +947,29 @@ verdict must hold in every cell to count as a verdict.
 \toprule
 Metric & Doris & Iceberg & Winner \\
 \midrule
-Commit rate @20\,K (rows/s)  & 18.7--19.4\,K & 18.7--19.4\,K & tie \\
-Commit rate @100\,K (rows/s) & 24.7--28.7\,K & 24.7--28.7\,K & tie \\
+Commit rate @20\,K (rows/s)  & 19.1--19.4\,K & 18.8--19.2\,K & no verdict \\
+Commit rate @100\,K (rows/s) & 26.2--27.3\,K & 24.7--28.7\,K & no verdict \\
 Freshness p50 (s)            & 3.4--4.8      & 8.2--11.2     & Doris \\
 Query mean, 1\,M (ms)        & $\sim$155     & $\sim$6{,}400 & Doris (41$\times$) \\
 Query mean, 10\,M (ms)       & $\sim$895     & $\sim$6{,}300 & Doris (7$\times$) \\
 Read-under-write (ms)        & $-$24 to $+$114 & $-$140 to $+$4{,}200 & Doris \\
 Footprint (B/row, lz4)       & 9.4--11.3     & 16.7--20.5    & Doris (1.6--1.8$\times$) \\
 Schema change                & 15--32\,ms    & 0.35--1.9\,s  & tie \\
-Maintenance, 90 min          & auto-compacted & 12{,}668 files / 1{,}064 snapshots & Doris \\
+Maintenance, 90 min          & built in      & scheduled job & Doris (operational) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Read as a whole, the scoreboard has no cell in which the lakehouse wins and several in which
-it loses by an order of magnitude. Throughput ties, because the bottleneck is the Spark stage
-both legs share rather than either sink. Schema change ties, because both formats treat an
-added nullable column as metadata. On every metric that touches the store itself, freshness,
-query latency, read-under-write, footprint, and maintenance, the two-tier warehouse is ahead,
+Read as a whole, the scoreboard has no row in which the lakehouse wins and several in which
+it loses by an order of magnitude. Throughput returns no verdict, because the ordering flips
+between grid cells: the bottleneck is the Spark stage both legs share rather than either sink. Schema change ties, because both formats treat an
+added nullable column as metadata. On every measured metric that touches the store itself,
+freshness, query latency, read-under-write, and footprint, the two-tier warehouse is ahead,
 and the margins do not narrow across a $\sim$9$\times$ size step or a change of reporting
-cadence, so none of them is an artefact of one grid cell.
+cadence, so none of them is an artefact of one grid cell. Maintenance is scored only as an
+operational difference: Doris compacts continuously with no operator job, while Iceberg needs
+a scheduled job whose cost was not measured, so the row records a requirement rather than a
+measured loss.
 
 This is the same verdict the serving-layer study reached from the read side
 (\Cref{sec:olap:summary}), reached on different hardware, a different dataset, and four metrics
@@ -1428,14 +1461,14 @@ The last piece of the consumption layer is the live density map from
 \Cref{sec:c4-component-h3}, and unlike the three services above it leaves nothing
 behind to show after the fact: there is no saved report and no logged exchange,
 because the map exists only while the stream is running. Reproducing it is a
-replay rather than a query, so the setup for this section is its own. The medium
-slice of \Cref{sec:domain-params} is replayed in event order at 3{,}000 events
+replay rather than a query, so the setup for this section is its own. The raw GPS
+data of \Cref{sec:domain-params} is replayed in event order at 3{,}000 events
 per second with the producer rewriting each event time to the instant it sends,
 so the platform sees a live stream rather than a historical table; the counting
 job of \Cref{sec:c4-code-h3} consumes it on a five second trigger; and the
 renderer serves the map from the same node as Metabase.\footnote{The capture in
 \Cref{fig:h3-density-map} was taken from a local replay on the author's workstation
-rather than from the bd deployment, which was unreachable at the time of writing. The
+rather than from the deployed cluster, which was unreachable at the time of writing. The
 dashboard, the H3 indexing and the source telemetry are the same; only the transport
 differs, the counting running in a single process instead of through Kafka and Spark.
 The throughput, vehicle and lag counters of that particular run therefore measure the
@@ -1458,7 +1491,7 @@ into a saturated core across the centre and out towards Thu Duc, with the quiete
 occupied cells sitting some three decades below the busiest on the same scale.
 Across the replay the count settled at a median of 203 occupied cells per five
 second batch, within three per cent of the 208 a full Kafka and Spark run over the
-same slice recorded. Two independent implementations of the same H3 aggregation
+same raw data recorded. Two independent implementations of the same H3 aggregation
 therefore agree on how much of the city the fleet occupies at any moment. A frozen
 map and a quiet city look identical, so it is the ingestion lag counter above the
 map, not the map itself, that tells a viewer whether the thing is live at all.

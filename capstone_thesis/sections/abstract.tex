@@ -27,8 +27,8 @@
 % "our findings indicate X performs better, especially at metric list"
 % sentence -- naming which metrics without explaining how much better or
 % why. Doris/Iceberg naming and the architectural-advantage nuance now live
-% only in the results chapters, not the abstract; Keywords line still names
-% both systems.
+% only in the results chapters, not the abstract. The Keywords line that
+% used to close this file was removed on request (2026-09-27).
 
 Ho Chi Minh City's public bus network reports GPS position from its fleet continuously
 through a telematics platform, generating a high-velocity event stream that a fleet
@@ -47,18 +47,13 @@ query engine over data bulk-loaded once and never written to again; it is silent
 write path and on the interaction between writing and reading, which is exactly where the
 two architectures diverge for a live stream. This thesis closes that gap: Stackie, a
 streaming data platform built on the HCMC bus stream, runs TPC-DS on neutral ground and, on
-the same infrastructure, a head-to-head streaming-ingest benchmark of the two architectures.
-Our findings indicate that the two-tier architecture performs better in most circumstances,
-especially in freshness under load, query latency, schema-evolution latency, and storage
-density, tying the lakehouse only on sustained ingest rate. The thesis then extends
+the platform's own cluster, a head-to-head streaming-ingest benchmark of the two
+architectures. Our findings indicate that the two-tier architecture performs better in most
+circumstances, especially in freshness under load, query latency, and storage density,
+tying the lakehouse on ingest rate and schema evolution. The thesis then extends
 Stackie into a full operational platform on the chosen architecture: pipelines that
 turn raw GPS telemetry into structured trip data and a dimensional schema for analytical
 queries, an operational dashboard, a push-based alert service, and a text-to-SQL assistant.
 Together, these results give streaming-platform designers concrete, evidence-based grounds
 for the storage-architecture decision, and show that the architecture chosen this way can
 carry a full operational workload, not only the benchmark it was selected on.
-
-\vspace{1em}
-\noindent\textbf{Keywords:} streaming data platform; two-tier OLAP warehouse; lakehouse;
-Apache Doris; Apache Iceberg; Apache Kafka; benchmark; bus GPS telemetry; operational
-dashboard; text-to-SQL.

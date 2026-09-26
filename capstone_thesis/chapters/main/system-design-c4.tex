@@ -4,9 +4,10 @@
 % Follows the C4 model. No source reference was cited for this chapter; the
 % diagrams below are original, redrawn from the platform's overall
 % architecture sketch to separate it into the C4 abstraction levels. The
-% Code level is added for the four components whose internal flow is
+% Code level is added for the five components whose internal flow is
 % involved enough to warrant it -- the two processing pipelines, the
-% alert service and the AI bot; every other component stops at Component.
+% alert service, the AI bot and the H3 density job; every other component
+% stops at Component.
 
 This chapter describes the platform this thesis builds and benchmarks, Stackie, at four
 levels of zoom. We follow the C4 model~\cite{BrownC4Model}, a way of documenting software
@@ -16,11 +17,15 @@ showed. Adopting it here is meant to give a clear picture of how Stackie serves 
 of user, and, underneath that, of what each of its components is and how it actually
 operates. The widest view comes first, the platform as one box and who sits on its
 boundary. That box then opens into the deployable services inside it, Kafka, Spark, Doris,
-and the rest. The next level zooms in again on two of those containers, the two
-data-processing pipelines and the consumption layer serving dashboards, alerts, and the AI
-bot, breaking each into its internal parts. The last goes one level further still, tracing
-the four components whose internal flow is involved enough to be worth following step by
-step: the two pipelines, the alert service, and the AI bot.
+and the rest. The next level zooms in again on three of those containers, the two
+data-processing pipelines, the consumption layer serving dashboards, alerts, and the AI
+bot, and the H3 density app, breaking each into its internal parts. The last goes one level
+further still, tracing the five components whose internal flow is involved enough to be
+worth following step by step: the two pipelines, the alert service, the AI bot, and the H3
+density job. A closing section then follows
+one record across all of those containers and asks what a failure along the way can do to
+it: which delivery guarantee each component gives as deployed, and which of them decide the
+guarantee of the whole.
 
 \section{Context}
 \label{sec:c4-context}
@@ -100,10 +105,11 @@ normal BI dashboard cannot easily show; \Cref{sec:c4-component-h3} takes that ap
 \section{Component}
 \label{sec:c4-component}
 
-The last level zooms into two exchanges this thesis actually puts under
+The third level zooms into three exchanges this thesis actually puts under
 test: how the compute layer and the storage layer talk to each other while
-running the platform's two data pipelines, and how the consumption layer
-turns what lands in storage into something an actor actually sees.
+running the platform's two data pipelines, how the consumption layer turns
+what lands in storage into something an actor actually sees, and how the H3
+density app reads the raw stream on its own.
 
 \subsection{Processing Pipelines}
 \label{sec:c4-component-pipelines}
@@ -484,5 +490,96 @@ every core in the cluster, and the warehouse connector then opens one load per
 partition at roughly a second each, so an uncollapsed write took longer than the
 trigger interval it was meant to fit inside, and the job fell further behind on
 every batch instead of keeping pace.
+
+\section{Delivery Guarantees}
+\label{sec:c4-delivery}
+
+The flows above describe what happens when every component works. This section asks what
+happens when one fails, in the terms of \Cref{def:delivery}: when a producer, a broker, or a
+Spark executor dies and work is retried or replayed, can a GPS record be lost, can it land
+twice, or does it take effect exactly once? The answer is set hop by hop along the record's
+path, from the producer through Kafka and Spark into the stores and out to the consumers,
+and the path as a whole is only as strong as its weakest hop. \Cref{tab:c4-delivery} lists
+each hop with the setting that decides its guarantee as this platform is deployed, which is
+not always the strongest setting the component supports.
+
+\begin{table}[!htbp]
+\centering
+\caption{Delivery guarantee per component, as deployed}
+\label{tab:c4-delivery}
+% single-spaced inside the table: the document's 1.5 line spread made it a full page
+\small\linespread{1}\selectfont
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.21\linewidth}
+  >{\raggedright\arraybackslash}X
+  >{\raggedright\arraybackslash}p{0.30\linewidth}@{}}
+\toprule
+\textbf{Component} & \textbf{Deciding setting, as deployed} & \textbf{Guarantee} \\
+\midrule
+Producer (librdkafka) & Idempotence off (client default); acks from all in-sync
+  replicas; retries until a 300\,s timeout
+  & At-least-once; lost if the timeout expires \\
+Kafka (3 brokers, 3 replicas) & Replicated log; minimum in-sync replicas 1; no
+  transactions
+  & Durable, replayable source \\
+Spark stream reader & Offsets in the job checkpoint; missing offsets skipped
+  & Replays the unfinished batch: at-least-once \\
+Doris speed sink & Connector in foreachBatch; two-phase commit off, retries 0
+  (defaults); a new label per load
+  & Not guaranteed: a replay can duplicate committed loads \\
+Iceberg sink & foreachBatch append, one atomic snapshot per batch; batch id unchecked
+  & At-least-once: never partial, but a replay appends again \\
+Raw landing on RustFS & Spark Parquet file sink with its own commit log
+  & Exactly-once \\
+Lambda batch recompute & Event-time keys into a Doris unique-key table
+  & Idempotent: a re-run overwrites the same rows \\
+GTFS and star-schema pipelines & Each run replaces the previous run's output
+  & Idempotent per run \\
+H3 density job & Fresh checkpoint per start, from the newest offset
+  & At-most-once across restarts, by design \\
+Metabase, alert service, AI bot & Read-only on Doris
+  & Inherit the guarantee of what they read \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Read down the table, the stores' commit protocols decide the guarantee, not the transport.
+Kafka and Spark between them only make work repeatable: the log keeps every record at a
+known offset, and the checkpoint records which offsets each micro-batch covered, so after a
+failure Spark re-runs exactly the batch that had not finished~\cite{SparkStreaming}. That is
+an at-least-once foundation, and whether it becomes exactly-once is up to the sink. The
+Iceberg sink never exposes half a batch, because a snapshot commit is atomic
+(\Cref{def:commit}), but nothing stops a replayed batch that had in fact already committed
+from being appended a second time. The Doris sink is weaker still as deployed. Doris refuses
+a Stream Load whose label it has already accepted~\cite{DorisStreamLoad}, which is exactly
+the protection a replay needs, but the connector draws a fresh label for every load and runs
+without its two-phase commit~\cite{DorisSparkConnector}, so a replayed batch looks new to the
+frontend. The producer's setting matters only when a broker fails: without
+idempotence~\cite{LibrdkafkaConfig}, a send whose acknowledgement was lost is retried and
+stored twice.
+
+The Lambda design of \Cref{sec:c4-container} is what the platform relies on to repair this.
+The raw landing path writes through Spark's file sink, which records each batch's files in
+its own commit log and so lands every record exactly once~\cite{SparkStreaming}. The
+scheduled recompute then derives its keys from event time and writes into a unique-key
+table, so running it again replaces the same rows rather than adding to them, and the two
+batch pipelines behave the same way, each run replacing what the previous one wrote. The
+corrected copy in Doris is therefore exactly-once in effect even though the fast copy is
+not, which is what the Container view meant by a fast but not-quite-final copy. The H3
+density job sits at the other end on purpose: it starts from a fresh checkpoint at the
+newest offset, so a restart skips whatever arrived while it was down, the at-most-once
+choice that suits a map of what is happening now (\Cref{sec:c4-code-h3}).
+
+Closing the gap needs no new component, only settings each component already offers. The
+producer can enable idempotence~\cite{LibrdkafkaConfig}, and the topic can require two
+in-sync replicas, so that an acknowledgement means the record is on more than one broker.
+The stream reader can fail on missing offsets instead of skipping them. The Doris sink can
+turn on the connector's two-phase commit~\cite{DorisSparkConnector}, or derive each load's
+label from the query and batch identifiers so that Doris refuses a
+replay~\cite{DorisStreamLoad}. The Iceberg sink can switch from an append inside foreachBatch
+to Iceberg's own streaming writer~\cite{IcebergSparkStreaming}, which records the query and
+batch identifiers in each snapshot and skips a batch it has already
+committed~\cite{IcebergSparkWrite}. None of these changes is applied in the deployment
+measured here, and \Cref{sec:limitations} records that gap.
 
 \clearpage

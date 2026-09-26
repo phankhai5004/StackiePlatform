@@ -18,21 +18,53 @@
 % from this chapter per user request; only this chapter's own \label
 % anchors remain, since other chapters still point back to them.
 
-Beyond the storage question, this thesis set out to build and evaluate a working
-platform end to end, and five things came out of that work. It showed the chosen
-two-tier infrastructure fits the problem by benchmarking it directly against an
-alternative architecture rather than by assertion. It designed an infrastructure that
-takes the GPS stream in, processes it, and puts it in front of the people who need it,
-through the two pipelines and the dashboard. It designed the pipeline schemas
-specifically for storage and query efficiency, GTFS for the transactional shape the first
-pipeline writes and a star schema for the aggregate shape the dashboard reads. It designed
-the alert service and the AI bot to close two gaps a plain dashboard leaves open, an
-administrator who is not looking at it and a question no saved chart already answers. And
-it optimized the Spark pipelines to hold a steady per-record cost as the daily data volume
-grows, rather than slowing down as the fleet's history accumulates.
+This chapter first answers the two objectives this thesis set out with, then states the
+bounds on those answers and the work that would lift each one.
 
-That work is bounded in ways worth stating plainly rather than leaving implicit. The rest
-of this chapter states those bounds first, then the extension that would lift each one.
+% Conclusion section added 2026-09-16: the chapter had lost its answer to the
+% storage question when "Findings and Outlook" was removed. Same rules as the
+% rest of the chapter: no numbers, no cross-references.
+\section{Conclusion}
+\label{sec:conclusion}
+
+The first objective asked how a two-tier OLAP warehouse and an open-table-format lakehouse
+compare when a live telemetry stream is written into them. On the platform's own cluster,
+with the same stream, the same Spark pipeline, and the same physical layout on both sides,
+the two-tier warehouse is ahead on every measured property of the store itself. Rows become
+queryable sooner, because a warehouse load is visible as soon as its transaction commits,
+while a lakehouse row waits for a whole snapshot to commit, and that gap widens once the
+write path is saturated. Queries return faster, on an idle table and while ingest continues,
+since a resident backend answers from sorted, indexed segments where the lakehouse path pays
+for a session, planning, and metadata reads on every query. The same rows also take less
+disk at a fixed codec. Neither design is consistently ahead where the store is not the
+constraint: ingest rate is capped by the Spark stage both legs share, and adding a nullable column is an
+online, metadata-only change on both. Over a sustained run neither store loses freshness,
+but the lakehouse accumulates small files and snapshots that an operator must repay with a
+scheduled maintenance job, whose cost this thesis identifies without measuring, while the
+warehouse compacts continuously on its own. The TPC-DS study, run separately on a single
+large host, reaches the same ranking from the read side, so the verdict does not rest on
+one workload. What the lakehouse offers in return, open files that any engine can read in
+place, is an architectural argument, not a measured one, and the benchmark's contribution
+is to put a price on it.
+
+The second objective asked whether the chosen architecture can carry a full operational
+workload, and the platform built on it shows that it can. Two pipelines turn the raw GPS
+stream into GTFS trip data and then into a star schema, each designed for the queries that
+read it: GTFS for per-trip records, the star schema for the aggregates a dashboard issues.
+On top of that schema, the operational dashboard puts the network's punctuality in front of
+the people who run it, and the alert service and the AI bot close the two gaps a dashboard
+leaves open, an administrator who is not looking at it and a question no saved chart already
+answers. The Spark pipelines were optimised to hold a steady per-record cost as the daily
+volume grows, and the H3 density app shows where the fleet is at any moment, a view the
+dashboard cannot draw. Doris serves all of it, as the landing zone of one pipeline, the
+source of the next, and the store every consumer reads, which is the practical case for the
+two-tier choice the first objective made on measurement.
+
+Taken together, this thesis answers its opening question with evidence: for a streaming
+telemetry platform of this kind, the two-tier warehouse is the better store, and a platform
+built on it can carry the operational workload a fleet operator needs. Those answers are
+bounded in ways worth stating plainly, and the rest of this chapter states those bounds
+first, then the extension that would lift each one.
 
 \section{Limitations}
 \label{sec:limitations}
@@ -44,15 +76,16 @@ Hudi did not commit reliably against the object-storage endpoint used here, so r
 them would have measured the endpoint rather than the format; the underlying mechanisms are
 shared across all three table formats, so the direction of the result should transfer even
 though the exact margins might not. Spark is likewise the only streaming engine used, and
-the tie between the two stores on ingest rate comes from that shared stage saturating before
-either sink, which is a property of this engine rather than necessarily of the stores
+the absence of a consistent ingest-rate winner comes from that shared stage saturating
+before either sink, which is a property of this engine rather than necessarily of the stores
 themselves. Only the raw, unaggregated table shape is reported, since the aggregated shape
 predates the layout used for the rest of the comparison.
 
 Others bound its resolution rather than its scope. Where exactly either store's ingest
 saturates is bracketed rather than pinpointed, and the maintenance cost a lakehouse accrues
 over sustained ingest is identified rather than measured, since the maintenance pass itself
-did not run to completion; that is the weakest claim this thesis makes on the storage
+did not run to completion and the cause of its object-store read timeouts was not isolated;
+that is the weakest claim this thesis makes on the storage
 question. The separate query-latency study also ran under a thinner protocol, on smaller
 infrastructure, than the streaming comparison, so its ranking is corroborated rather than
 reproduced at the same scale. The cluster's own size and network capacity cap the throughput
@@ -74,6 +107,13 @@ control and what a given workload needs from component tuning both vary by deplo
 settling either one here would fix a value that the next deployment would just have to
 change again.
 
+The platform's streaming path also stops short of exactly-once delivery. Kafka and Spark
+make every micro-batch repeatable, but neither store's sink, as deployed, absorbs a repeat:
+the Iceberg sink can append a replayed batch a second time, and the Doris sink, running
+without the connector's two-phase commit and with a fresh label for every load, guarantees
+neither side, so a failure can duplicate rows or leave a batch partly committed. The corrected copy that the batch path writes is idempotent and repairs
+this, but the fast copy written by the speed path is not.
+
 The dashboard cannot show every insight the underlying data supports, because Metabase,
 the visualization layer chosen for this platform, only ships a fixed set of chart types. Some relationships in this workload, a geographic heat map
 alongside a delay trend, or a chart shape simply not in Metabase's library, have no
@@ -93,10 +133,11 @@ Apache Hudi on a better-supported object-storage implementation would settle whe
 different commit mechanisms change the measured margins rather than just confirm the shared
 direction, and repeating the ingest comparison with a streaming engine other than Spark
 could move the ingest bottleneck from the shared ingest stage onto the sinks themselves,
-separating the two stores on the one metric where they currently tie.
+separating the two stores on the one metric that currently returns no verdict.
 
 A finer sweep of the ingest rate, and a maintenance window extended toward longer horizons
-and run to completion, would turn the bracketed saturation point and the identified but
+and run to completion on an object store configured for it, once the cause of the timeouts
+has been diagnosed, would turn the bracketed saturation point and the identified but
 unmeasured repayment cost into measured ones.
 
 Scaling the cluster past its current size and network ceiling would extend the throughput
@@ -116,6 +157,15 @@ up front the way this thesis's own benchmark protocol does. On the visualization
 charting layer with a wider vocabulary than Metabase's, or a custom-built one for the
 specific chart shapes this workload calls for, is the natural next step, weighed against
 what it would cost in operational simplicity against the packaged BI tool used today.
+
+Closing the delivery gap is a configuration change rather than a redesign: an idempotent
+producer, a second required in-sync replica, a stream reader that fails on missing offsets
+instead of skipping them, the Doris connector's two-phase commit or load labels derived from
+the batch identifier, and Iceberg's own streaming writer in place of the append inside
+foreachBatch. Each of these adds work to the write path, so the change belongs with a
+fault-injection study that checks the reconciled row counts come out exact under the same
+worker and broker failures, and measures what the stronger guarantee costs in throughput and
+freshness.
 
 Beyond the storage benchmark, a natural next step is to fold the pipeline, dashboard, alert
 service, and AI bot results into the same kind of head-to-head comparison this chapter draws

@@ -450,7 +450,10 @@ def fig_query_grid(df):
         m = sub.groupby("sink")["query_mean_ms"].mean()
         return float(m[sink]) if sink in m.index else np.nan
     recs = []
-    fig, axes = plt.subplots(1, 3, figsize=(11, 3.6), sharey=True)
+    # Sized close to the thesis \linewidth (7.2in vs ~6.3in) so LaTeX barely downscales
+    # it: a wider figure shrinks the fonts and flattens the panels on the page.
+    QTITLE = {"Q1": "Q1: point lookup", "Q2": "Q2: range scan", "Q3": "Q3: windowed LAG"}
+    fig, axes = plt.subplots(1, 3, figsize=(7.2, 4.2), sharey=True)
     any_data = False
     for ax, qid in zip(axes, qids):
         for sink in ("doris", "iceberg"):
@@ -464,18 +467,48 @@ def fig_query_grid(df):
                 recs.append({"query": qid, "sink": sink, "rows": int(xv),
                              "query_mean_ms": round(yv, 1)})
             if len(xs) >= 2:
-                ax.plot(xs, ys, "o-", color=SINK_COLORS[sink], label=LABEL[sink]); any_data = True
+                ax.plot(xs, ys, "o-", color=SINK_COLORS[sink], label=LABEL[sink],
+                        linewidth=2.0, markersize=7); any_data = True
         ax.set_xscale("log"); ax.set_yscale("log")
-        ax.set_title(qid); ax.set_xlabel("Table size (rows)")
+        ax.set_title(QTITLE.get(qid, qid), fontsize=12)
+        ax.set_xlabel("Table size (rows)", fontsize=11)
+        ax.tick_params(labelsize=10)
         ax.grid(alpha=0.3, which="both")
     if not any_data:
         plt.close(fig); print("[viz] no grid per-query rows; skip fig_query_grid"); return
     pd.DataFrame(recs).to_csv(CSV_DIR / "platform_query_grid.csv", index=False)
-    axes[0].set_ylabel("Cold query latency (ms, log)")
-    axes[0].legend(fontsize=8)
-    fig.suptitle("Per-query cold latency vs table size (Q1 point lookup, Q2 range scan, "
-                 "Q3 windowed LAG)", fontsize=10)
+    axes[0].set_ylabel("Cold query latency (ms, log)", fontsize=11)
+    # Headroom so the legend cannot sit on top of the cheapest series (Doris Q1).
+    axes[0].set_ylim(top=axes[0].get_ylim()[1] * 3)
+    axes[0].legend(fontsize=9, loc="upper left", framealpha=0.9)
+    # The query descriptions now live in the panel titles; the caption carries the rest,
+    # so a suptitle would only duplicate it and steal vertical space.
     _save(fig, "eval_platform_query_grid")
+
+    # The thesis prints these one query per figure rather than as a three-panel strip: at
+    # \linewidth the strip's panels come out ~1.3in tall and unreadable. Each single is
+    # sized to the width it is included at (0.72\linewidth), so LaTeX barely rescales it.
+    # A common y-range is forced across the three so they stay comparable to each other.
+    qdf = pd.DataFrame(recs)
+    ylim = (0.6 * qdf["query_mean_ms"].min(), 2.0 * qdf["query_mean_ms"].max())
+    for qid in qids:
+        sub = qdf[qdf["query"] == qid]
+        if sub.empty:
+            continue
+        f1, a1 = plt.subplots(figsize=(4.6, 3.2))
+        for sink in ("doris", "iceberg"):
+            ser = sub[sub["sink"] == sink].sort_values("rows")
+            if len(ser) < 2:
+                continue
+            a1.plot(ser["rows"], ser["query_mean_ms"], "o-", color=SINK_COLORS[sink],
+                    label=LABEL[sink], linewidth=2.0, markersize=7)
+        a1.set_xscale("log"); a1.set_yscale("log"); a1.set_ylim(*ylim)
+        a1.set_xlabel("Table size (rows)", fontsize=10)
+        a1.set_ylabel("Cold query latency (ms, log)", fontsize=10)
+        a1.tick_params(labelsize=9)
+        a1.grid(alpha=0.3, which="both")
+        a1.legend(fontsize=8.5, loc="upper left", framealpha=0.9)
+        _save(f1, f"eval_platform_query_{qid.lower()}")
 
 
 # ── footprint scalability: total on-disk size vs table size across the grid ───────
