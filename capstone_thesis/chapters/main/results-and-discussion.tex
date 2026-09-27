@@ -155,8 +155,8 @@ per row compounds into the hardware bill, which is why a fixed-codec comparison 
 storage engines is worth more than a headline compression ratio.
 
 The last two ask what it costs to keep running. Schema evolution measures
-operational agility, what it costs when the telemetry gains a field, which on a six-month-old
-production feed is a matter of when rather than whether. Longevity asks whether the
+operational agility, what it costs when the telemetry gains a field, which on a
+several-months-old production feed is a matter of when rather than whether. Longevity asks whether the
 lakehouse's accumulating files and snapshots are a degradation, which would show up as falling
 freshness or throughput, or an operational cost that someone has to schedule and pay.
 
@@ -252,7 +252,7 @@ depends on the workload being live. This benchmark differs from it in six ways, 
 one is a thing the TPC-DS result is structurally unable to say.
 
 It runs on real production telemetry, 1.002 billion events from 3{,}077 buses between
-12 March and 25 June 2025, rather than on generated data whose value distributions are drawn from a
+12 March and 30 June 2025, rather than on generated data whose value distributions are drawn from a
 specification. The compression, the partition skew, and the value repetition that drive the
 footprint result are properties of how a real fleet reports, not of a data generator.
 
@@ -1178,9 +1178,15 @@ because of the schema design itself.
 \label{sec:dashboard-aibot-results}
 
 This section reports what the consumption layer described in
-\Cref{sec:c4-component-consumption} actually produces: the Bus Ops
-dashboard itself, the automated reports the alert service posts, and a
-sample exchange with the AI bot.
+\Cref{sec:c4-component-consumption} actually produces, grouped by how
+fresh what each one shows actually is. The Bus Ops dashboard, the alert
+service's automated reports, and the AI bot's answers all read the same
+daily batch output, the star schema \Cref{sec:pipeline-gtfs-star}
+benchmarks, rebuilt once a day by the cron-scheduled pipelines of
+\Cref{sec:c4-component-pipelines}, so none of the three can show anything
+fresher than that day's run. The H3 density map that closes this section is
+the one exception: it reads the raw stream directly rather than that batch
+output, making it the only (near) real-time consumption path covered here.
 
 \subsection{Operational Dashboard}
 \label{sec:dashboard-busops}
@@ -1458,8 +1464,9 @@ chat.
 \label{sec:results-h3}
 
 The last piece of the consumption layer is the live density map from
-\Cref{sec:c4-component-h3}, and unlike the three services above it leaves nothing
-behind to show after the fact: there is no saved report and no logged exchange,
+\Cref{sec:c4-component-h3}: unlike the three daily batch views above, it is
+the (near) real-time one, and unlike them it leaves nothing behind to show
+after the fact either: there is no saved report and no logged exchange,
 because the map exists only while the stream is running. Reproducing it is a
 replay rather than a query, so the setup for this section is its own. The raw GPS
 data of \Cref{sec:domain-params} is replayed in event order at 3{,}000 events
