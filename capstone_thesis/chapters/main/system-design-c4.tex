@@ -454,6 +454,94 @@ identifier together with a stop's position in it, so one trip or one stop
 visit can always be found again as exactly one row, not reconstructed from
 a combination of other columns.
 
+\paragraph{From implementation to test.} To keep the data quality the
+downstream queries depend on, this pipeline is tested with a unit test at
+each specific phase rather than with one end-to-end check at the end.
+\Cref{fig:c4-code-pipeline-star-tests} shows where each of those tests
+sits against the same eight-step build \Cref{fig:c4-code-pipeline-star}
+already walked through.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=1.6cm and 2.0cm,
+  box/.style={rectangle, rounded corners, draw=blue!40!black, fill=blue!5,
+    text width=3.2cm, minimum height=0.9cm, align=center,
+    font=\small\bfseries, inner sep=4pt},
+  testbox/.style={rectangle, rounded corners, draw=orange!60!black,
+    fill=orange!5, text width=7.4cm, minimum height=0.9cm, align=center,
+    font=\small, inner sep=4pt},
+  arr/.style={->, thick},
+  tarr/.style={->, dashed, orange!70!black}
+]
+
+\node[font=\bfseries] (implhead) {Implementation};
+\node[font=\bfseries, right=7.6cm of implhead] (testhead) {Unit test};
+
+\node[box, below=0.6cm of implhead] (spark) {Load Spark};
+\node[box, below=of spark] (data) {Load Data};
+\node[box, below=of data] (dims) {Build Dimensions};
+\node[box, below=of dims] (tdims) {Build Tracked Dimensions};
+\node[box, below=of tdims] (sched) {Match Schedule};
+\node[box, below=of sched] (facttrip) {Build Fact: Trips};
+\node[box, below=of facttrip] (factstop) {Build Fact: Stop Events};
+\node[box, below=of factstop] (write) {Write Out};
+
+\draw[arr] (spark) -- (data);
+\draw[arr] (data) -- (dims);
+\draw[arr] (dims) -- (tdims);
+\draw[arr] (tdims) -- (sched);
+\draw[arr] (sched) -- (facttrip);
+\draw[arr] (facttrip) -- (factstop);
+\draw[arr] (factstop) -- (write);
+
+\node[testbox, right=of data] (t_data)
+  {Schema test: source columns and types match what is expected};
+\node[testbox, right=of dims] (t_dims)
+  {Cardinality test: dim\_time has 24 rows, dim\_direction has 2, no null
+   keys};
+\node[testbox, right=of tdims] (t_tdims)
+  {SCD2 test: new, changed, and unchanged keys classified correctly; no
+   overlapping valid periods per key};
+\node[testbox, right=of sched] (t_sched)
+  {Tolerance test: each trip matches its closest departure within the
+   window, else left unmatched};
+\node[testbox, right=of facttrip] (t_facttrip)
+  {Grain test: one row per trip ID; every dimension key resolves};
+\node[testbox, right=of factstop] (t_factstop)
+  {Grain test: one row per trip ID and stop order; count matches
+   stop\_times};
+\node[testbox, right=of write] (t_write)
+  {Idempotency test: rebuilding a day replaces its rows, not duplicates
+   them};
+
+\draw[tarr] (data) -- (t_data);
+\draw[tarr] (dims) -- (t_dims);
+\draw[tarr] (tdims) -- (t_tdims);
+\draw[tarr] (sched) -- (t_sched);
+\draw[tarr] (facttrip) -- (t_facttrip);
+\draw[tarr] (factstop) -- (t_factstop);
+\draw[tarr] (write) -- (t_write);
+
+\end{tikzpicture}
+\caption{Implementation flow of the GTFS-to-dimensional-schema pipeline,
+  paired with the unit test written against each step}
+\label{fig:c4-code-pipeline-star-tests}
+\end{figure}
+
+From the figure, \textit{Load Spark} has no test of its own, since there
+is nothing to check beyond the session starting, but every step from
+\textit{Load Data}
+onward has one, because a mistake in a single phase, a bad SCD2 diff, a
+fact row built at the wrong grain, can otherwise still produce a table
+that runs without error and merely holds the wrong rows. The riskiest two
+steps get the tests that would catch the most damage if they were wrong:
+the SCD2 test on \textit{Build Tracked Dimensions}, since a misclassified
+row there would silently misattribute a trip's history, and the two grain
+tests on \textit{Build Fact: Trips} and \textit{Build Fact: Stop Events},
+since a grain mistake, a duplicate row or a missing one, would not raise
+an error but would quietly change every aggregate built on top of it.
+
 \clearpage
 
 \subsection{Alert Service}
