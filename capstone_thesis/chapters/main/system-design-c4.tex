@@ -384,6 +384,76 @@ GTFS tables on the left fan out into the conformed dimensions in the
 middle and the two fact tables on the right, one at trip grain and one at
 stop-visit grain.
 
+\paragraph{From operational questions to this schema.} The shape in
+\Cref{fig:pipeline2-schema}, eight dimensions, four of them historized and
+four not, two fact tables at two different grains, is an answer to a fixed
+set of questions a fleet administrator asks about the bus network, not a
+template applied up front. Those questions, roughly in the order they come
+up once something looks wrong, are:
+
+\begin{enumerate}
+\item Is a given trip running on time against its own schedule?
+\item Is lateness spread evenly across the network, or concentrated on a
+  handful of routes, and does it differ by direction?
+\item Who or what is behind a late route: the driver, the vehicle, or the
+  company operating it?
+\item For one late trip, did it leave late, or leave on time and lose the
+  time on the road?
+\item Is a specific stop costing a route time that a trip-level number
+  cannot show?
+\item Does the network behave differently at peak hours than off-peak, or
+  on a weekend against a weekday?
+\item Can a trip actually be matched to the schedule it should be compared
+  against, given that the schedule table itself turns out to be
+  unreliable?
+\item Once a trip is flagged, can it be looked back up exactly, without
+  being confused with another?
+\end{enumerate}
+
+The first question fixes the grain everything else builds on: judging
+lateness needs a single record per trip that already carries both the
+scheduled and the actual timing, which is what fact\_trip is built to be,
+rather than a pair of numbers recomputed from raw GPS on every query. The
+second question is what pulls route and direction out as their own
+dimensions instead of leaving them as attributes glued onto the trip
+record: a route run in each direction behaves as two different services,
+so grouping lateness by route only makes sense once direction is kept
+separate from it. The third question is where the design stops being
+straightforward. Attributing a late route to a driver, a vehicle, or a
+company means a trip has to carry all three, but a driver can change
+company and a vehicle can be reassigned between routes over the months the
+data spans; crediting last month's lateness to a company a driver has
+since left would make every historical report wrong the moment a
+reassignment happens. That is the reason dim\_driver, dim\_vehicle, and
+dim\_route are kept as slowly changing dimensions with their own surrogate
+keys and a valid-from/valid-to range, so a trip always joins to the
+version of a driver, a vehicle, or a route that was actually true on the
+day it ran, not whichever version happens to be current when the report is
+built. The fourth question needs more than one delay number: separating
+how late a trip left from how much more time it lost on the road is why
+fact\_trip keeps a start delay and an end delay as two separate columns
+rather than one combined figure. The fifth question changes the grain
+entirely, from one row per trip to one row per stop visited, since a
+single trip passes through many stops and a dwell-time problem at one of
+them is invisible at the trip level; that is what fact\_stop\_event exists
+to hold, joined to its own dim\_station. The sixth question is answered by
+two dimensions that need none of the history the third question required:
+an hour of the day or a day of the week never changes identity, so
+dim\_time and dim\_date are rebuilt in full on every run rather than
+tracked for change, unlike the dimensions behind the third question. The
+seventh question is the awkward one: the schedule table meant to supply
+the planned departure and arrival for every trip turns out to carry
+duplicate rows for the same route and direction, so a trip cannot simply
+be joined to it by a plain key match; \textit{Match
+Schedule} in \Cref{sec:c4-code-pipeline-star} matches each trip instead to
+whichever scheduled departure is closest to it in time, within a tolerance
+window, and leaves the trip unmatched if nothing is close enough to trust.
+The eighth and last question is why both fact tables carry their own
+surrogate key, a hash of the trip identifier alone or of the trip
+identifier together with a stop's position in it, so one trip or one stop
+visit can always be found again as exactly one row, not reconstructed from
+a combination of other columns.
+
 \clearpage
 
 \subsection{Alert Service}

@@ -1191,6 +1191,18 @@ output, making it the only (near) real-time consumption path covered here.
 \subsection{Operational Dashboard}
 \label{sec:dashboard-busops}
 
+The dashboard's three tabs mirror the same progression of questions
+\Cref{sec:c4-code-pipeline-star} lays out as the reason the schema
+underneath it is shaped the way it is: whether the network is on time,
+which route or direction is behind a number that looks wrong, and which
+driver, vehicle, or stop is behind that route. A single page answering all
+three at once would give an administrator every chart at once and no path
+from noticing a problem to explaining it, so the dashboard instead narrows
+in three steps, each one filtered down further than the last, and exposes
+only the filters its own step actually needs rather than the full filter
+set on every tab. That narrowing is also what the five benchmarked queries
+below are examples of, not five unrelated charts.
+
 The dashboard is organized into the same three tabs \Cref{sec:sysexp-pipeline-star}
 described, Overview, Breakdown, and Deep Dive, and it is the five queries behind
 those tabs that \Cref{sec:pipeline-gtfs-star} benchmarked; this section
@@ -1340,6 +1352,51 @@ isolation. Where queries~1 through~4 each touch a growing number of rows,
 network-wide down to one route, query~5 touches exactly one, which is why it
 is the cheapest of the five regardless of table size and the natural
 control point for the benchmark's scan-cost comparison.
+
+\paragraph{Which chart answers which question.} The eight questions
+\Cref{sec:c4-code-pipeline-star} lists as the reason this schema is shaped
+the way it is are not all answered by a chart the same way, and it is
+worth tracing each one to what is actually on screen.
+
+\textbf{The first question}, whether a given trip ran on time, is answered
+twice at two different scales: network-wide by the On-Time~\% card in
+\Cref{fig:dashboard-overview}, and for one specific trip by the delay\_min
+and otp\_status columns query~5 returns in
+\Cref{fig:dashboard-deepdive-lookup}. \textbf{The second question}, whether
+lateness concentrates on a handful of routes, is what the stacked split and
+the ranking in \Cref{fig:dashboard-breakdown,fig:dashboard-breakdown-ranking}
+are for; direction is not aggregated into a chart of its own, it is carried
+on every row-level listing instead, so a drill-down can be checked against
+it after the fact without needing a dedicated panel. \textbf{The third
+question}, who is behind a late route, is split three ways across the same
+Breakdown and Deep Dive tabs: an on-time-by-operator panel on the Breakdown
+tab answers it for the company, the driver-ranking panel in
+\Cref{fig:dashboard-deepdive} answers it for the driver, and the vehicle
+column already present on the row-level listing in
+\Cref{fig:dashboard-breakdown-late-detail} answers it for the vehicle,
+without any of the three needing a chart of its own. \textbf{The fourth
+question}, departure delay against delay picked up on the road, is exactly
+the pairing queries~3 and~4 give, one on delay\_min and one on travel\_min
+and speed\_kmh, which is why the two were kept as separate queries rather
+than merged into one.
+
+\textbf{The fifth question}, whether one stop is costing a route time a
+trip-level number hides, is answered by a station map on the Deep Dive tab
+that sizes each stop by how many trips pass it and colors it by the average
+delay accumulated there. \textbf{The sixth and seventh questions} are the
+two that do not resolve to a chart on this dashboard. \textbf{The sixth},
+whether the network behaves differently by time of day or day of week,
+already has the dimension it would need built and waiting, dim\_time's peak
+flag and dim\_date's weekend flag, but none of the five benchmarked queries
+groups by either one; a chart answering it could be built on top of the
+existing schema without changing it, only adding to what is asked of it.
+\textbf{The seventh}, whether a trip can be trusted to match its scheduled
+departure, is resolved before the dashboard ever runs, inside the
+\textit{Match Schedule} step of \Cref{sec:c4-code-pipeline-star}: it is a
+precondition every chart here depends on, not something any of them
+display. \textbf{The eighth question}, looking a flagged trip back up
+exactly, is query~5 again, the same figure that answers the first question
+at trip scale.
 
 \subsection{Alert Service}
 \label{sec:results-alert}
