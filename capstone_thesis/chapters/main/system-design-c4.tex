@@ -128,11 +128,20 @@ the other. The first, the raw-GPS-to-GTFS pipeline, triggers on Spark (1)
 and writes its output, GTFS-formatted trip records, into Doris (2). The
 second pipeline only starts once that GTFS data exists: it triggers on
 Spark in turn (3), reads the GTFS tables back out of Doris (4), and writes
-the star schema it builds from them back into Doris (5). Nothing
-in this diagram enforces that ordering by itself; the second pipeline reads
-exactly what the first one writes, so whatever schedules the two has to
-guarantee step (2) commits before step (4) runs, not merely that both
-happen to fire at some point the same day.
+the star schema it builds from them back into Doris (5). What actually
+schedules the two, as deployed, is a pair of cron jobs rather than
+anything event-driven: the first fires at 02:00 every day and processes
+the previous day's, day $T-1$'s, traffic, placed overnight on purpose so
+that a heavy batch job is not competing for cluster resources with
+anything ad hoc running during the day, the same reason this kind of
+processing is scheduled overnight in practice more generally. The second
+pipeline's cron entry runs later that same morning, timed to follow the
+first. That timing is doing real work rather than merely being tidy: cron
+enforces nothing about order on its own, only that each entry fires at its
+own fixed clock time, so the second pipeline ends up reading exactly what
+the first one wrote only because the gap between the two entries is set
+wide enough in practice, not because anything checks that step (2) has
+actually committed before step (4) runs.
 
 Doris plays both roles in this exchange on purpose, the landing zone for one
 pipeline's output and the source for the next pipeline's input, and that is
@@ -149,16 +158,17 @@ through Doris between them instead of passing data directly in memory.
 How each one performs is reported with the rest of the platform results.
 
 The two pipelines exist rather than one job going straight from raw GPS to
-star schema for two reasons. GTFS is OLTP-shaped (\Cref{def:oltp-olap}),
-organized around individual trip records, which is exactly what makes it a
-poor fit for the aggregate, whole-network queries a dashboard runs; the
-star schema exists because that second shape answers those queries far
-more efficiently. GTFS is also kept as its own standard intermediate
-rather than folded into the star-schema job so that other teams building
-something other than this dashboard, a different aggregation or a
-different downstream system entirely, have a stable schema to build
-against, rather than every future use of this data having to start over
-from the raw pings.
+star schema, for three reasons: GTFS makes the pipeline's output legible to
+any transit tool that already reads the format, not only this platform's
+dashboard (\Cref{sec:rw-transit} covers that interoperability argument in
+full); it gives other teams building something else, a different
+aggregation or a different downstream system, a stable schema to build
+against instead of starting over from the raw pings; and, specific to this
+thesis, it is what makes the GTFS-versus-star-schema comparison in
+\Cref{sec:pipeline-gtfs-star} possible at all, since querying the
+dashboard's five charts directly against GTFS-shaped tables is only a fair
+baseline because GTFS already exists as a queryable table on its own, not
+as an intermediate value discarded inside the star-schema job.
 
 \subsection{Consumption Layer}
 \label{sec:c4-component-consumption}
@@ -291,24 +301,35 @@ matching each one to its nearest point on the path independently misplaces stops
 scoring a whole sequence against the route recovers the order the vehicle actually
 travelled in.
 \textit{Write Out} closes the pipeline by writing the resulting trips and
-stop-times tables, along with two data-quality scorecards, back to the
-warehouse.
+stop-times tables, along with two data-quality scorecards, ccdr and cts,
+back to the warehouse.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{graphics/OverallArchitecture/fig_pipeline1_schema.pdf}
-\caption{Schema reshaped by the pipeline, raw GPS to GTFS}
+\caption{Schema reshaped by the pipeline: raw GPS into the GTFS trip and
+  stop-time tables, plus two data-quality scorecards outside that GTFS
+  output}
 \label{fig:pipeline1-schema}
 \end{figure}
 
 \Cref{fig:pipeline1-schema} shows the shape of that reshaping: the raw GPS
 columns on the left collapse into the GTFS trip and stop-time tables on the
-right, keyed against the static route reference data seeded separately. Those output
-tables follow the GTFS Schedule specification~\cite{GTFSReference}, so the pipeline's
-result is readable by any tool that already consumes transit feeds rather than only by
-this platform. The raw schema itself is the flat gps\_raw telemetry table, one row per
-position report, carrying the vehicle and driver identifiers, the event timestamp, the
-coordinate pair, speed and heading, and a set of status flags; this figure only tracks
+right, keyed against the static route reference data seeded separately.
+Those two tables, trips and stop\_times, are the pipeline's actual GTFS
+output and follow the GTFS Schedule specification~\cite{GTFSReference}, so
+they are readable by any tool that already consumes transit feeds rather
+than only by this platform. The two tables drawn alongside them in the same
+figure, ccdr and cts, are not part of that GTFS output, even though the
+pipeline writes them at the same step: they are internal data-quality
+scorecards, a cleaning-and-coverage tally and a trip-segmentation success
+tally, following the metrics defined by the same prior study the baseline
+in \Cref{sec:sysexp-pipeline-gps} is taken from~\cite{DuyThoai2027}, and
+they exist to report how much of a route's raw data survived cleaning and
+segmentation, not to describe a GTFS trip. The raw schema itself is the
+flat gps\_raw telemetry table, one row per position report, carrying the
+vehicle and driver identifiers, the event timestamp, the coordinate pair,
+speed and heading, and a set of status flags; this figure only tracks
 where those columns end up.
 
 \subsection{GTFS to Dimensional Schema Pipeline}
@@ -363,6 +384,164 @@ GTFS tables on the left fan out into the conformed dimensions in the
 middle and the two fact tables on the right, one at trip grain and one at
 stop-visit grain.
 
+\paragraph{From operational questions to this schema.} The shape in
+\Cref{fig:pipeline2-schema}, eight dimensions, four of them historized and
+four not, two fact tables at two different grains, is an answer to a fixed
+set of questions a fleet administrator asks about the bus network, not a
+template applied up front. Those questions, roughly in the order they come
+up once something looks wrong, are:
+
+\begin{enumerate}
+\item Is a given trip running on time against its own schedule?
+\item Is lateness spread evenly across the network, or concentrated on a
+  handful of routes, and does it differ by direction?
+\item Who or what is behind a late route: the driver, the vehicle, or the
+  company operating it?
+\item For one late trip, did it leave late, or leave on time and lose the
+  time on the road?
+\item Is a specific stop costing a route time that a trip-level number
+  cannot show?
+\item Does the network behave differently at peak hours than off-peak, or
+  on a weekend against a weekday?
+\item Can a trip actually be matched to the schedule it should be compared
+  against, given that the schedule table itself turns out to be
+  unreliable?
+\item Once a trip is flagged, can it be looked back up exactly, without
+  being confused with another?
+\end{enumerate}
+
+The first question fixes the grain everything else builds on: judging
+lateness needs a single record per trip that already carries both the
+scheduled and the actual timing, which is what fact\_trip is built to be,
+rather than a pair of numbers recomputed from raw GPS on every query. The
+second question is what pulls route and direction out as their own
+dimensions instead of leaving them as attributes glued onto the trip
+record: a route run in each direction behaves as two different services,
+so grouping lateness by route only makes sense once direction is kept
+separate from it. The third question is where the design stops being
+straightforward. Attributing a late route to a driver, a vehicle, or a
+company means a trip has to carry all three, but a driver can change
+company and a vehicle can be reassigned between routes over the months the
+data spans; crediting last month's lateness to a company a driver has
+since left would make every historical report wrong the moment a
+reassignment happens. That is the reason dim\_driver, dim\_vehicle, and
+dim\_route are kept as slowly changing dimensions with their own surrogate
+keys and a valid-from/valid-to range, so a trip always joins to the
+version of a driver, a vehicle, or a route that was actually true on the
+day it ran, not whichever version happens to be current when the report is
+built. The fourth question needs more than one delay number: separating
+how late a trip left from how much more time it lost on the road is why
+fact\_trip keeps a start delay and an end delay as two separate columns
+rather than one combined figure. The fifth question changes the grain
+entirely, from one row per trip to one row per stop visited, since a
+single trip passes through many stops and a dwell-time problem at one of
+them is invisible at the trip level; that is what fact\_stop\_event exists
+to hold, joined to its own dim\_station. The sixth question is answered by
+two dimensions that need none of the history the third question required:
+an hour of the day or a day of the week never changes identity, so
+dim\_time and dim\_date are rebuilt in full on every run rather than
+tracked for change, unlike the dimensions behind the third question. The
+seventh question is the awkward one: the schedule table meant to supply
+the planned departure and arrival for every trip turns out to carry
+duplicate rows for the same route and direction, so a trip cannot simply
+be joined to it by a plain key match; \textit{Match
+Schedule} in \Cref{sec:c4-code-pipeline-star} matches each trip instead to
+whichever scheduled departure is closest to it in time, within a tolerance
+window, and leaves the trip unmatched if nothing is close enough to trust.
+The eighth and last question is why both fact tables carry their own
+surrogate key, a hash of the trip identifier alone or of the trip
+identifier together with a stop's position in it, so one trip or one stop
+visit can always be found again as exactly one row, not reconstructed from
+a combination of other columns.
+
+\paragraph{From implementation to test.} To keep the data quality the
+downstream queries depend on, this pipeline is tested with a unit test at
+each specific phase rather than with one end-to-end check at the end.
+\Cref{fig:c4-code-pipeline-star-tests} shows where each of those tests
+sits against the same eight-step build \Cref{fig:c4-code-pipeline-star}
+already walked through.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=1.6cm and 2.0cm,
+  box/.style={rectangle, rounded corners, draw=blue!40!black, fill=blue!5,
+    text width=3.2cm, minimum height=0.9cm, align=center,
+    font=\small\bfseries, inner sep=4pt},
+  testbox/.style={rectangle, rounded corners, draw=orange!60!black,
+    fill=orange!5, text width=7.4cm, minimum height=0.9cm, align=center,
+    font=\small, inner sep=4pt},
+  arr/.style={->, thick},
+  tarr/.style={->, dashed, orange!70!black}
+]
+
+\node[font=\bfseries] (implhead) {Implementation};
+\node[font=\bfseries, right=7.6cm of implhead] (testhead) {Unit test};
+
+\node[box, below=0.6cm of implhead] (spark) {Load Spark};
+\node[box, below=of spark] (data) {Load Data};
+\node[box, below=of data] (dims) {Build Dimensions};
+\node[box, below=of dims] (tdims) {Build Tracked Dimensions};
+\node[box, below=of tdims] (sched) {Match Schedule};
+\node[box, below=of sched] (facttrip) {Build Fact: Trips};
+\node[box, below=of facttrip] (factstop) {Build Fact: Stop Events};
+\node[box, below=of factstop] (write) {Write Out};
+
+\draw[arr] (spark) -- (data);
+\draw[arr] (data) -- (dims);
+\draw[arr] (dims) -- (tdims);
+\draw[arr] (tdims) -- (sched);
+\draw[arr] (sched) -- (facttrip);
+\draw[arr] (facttrip) -- (factstop);
+\draw[arr] (factstop) -- (write);
+
+\node[testbox, right=of data] (t_data)
+  {Schema test: source columns and types match what is expected};
+\node[testbox, right=of dims] (t_dims)
+  {Cardinality test: dim\_time has 24 rows, dim\_direction has 2, no null
+   keys};
+\node[testbox, right=of tdims] (t_tdims)
+  {SCD2 test: new, changed, and unchanged keys classified correctly; no
+   overlapping valid periods per key};
+\node[testbox, right=of sched] (t_sched)
+  {Tolerance test: each trip matches its closest departure within the
+   window, else left unmatched};
+\node[testbox, right=of facttrip] (t_facttrip)
+  {Grain test: one row per trip ID; every dimension key resolves};
+\node[testbox, right=of factstop] (t_factstop)
+  {Grain test: one row per trip ID and stop order; count matches
+   stop\_times};
+\node[testbox, right=of write] (t_write)
+  {Idempotency test: rebuilding a day replaces its rows, not duplicates
+   them};
+
+\draw[tarr] (data) -- (t_data);
+\draw[tarr] (dims) -- (t_dims);
+\draw[tarr] (tdims) -- (t_tdims);
+\draw[tarr] (sched) -- (t_sched);
+\draw[tarr] (facttrip) -- (t_facttrip);
+\draw[tarr] (factstop) -- (t_factstop);
+\draw[tarr] (write) -- (t_write);
+
+\end{tikzpicture}
+\caption{Implementation flow of the GTFS-to-dimensional-schema pipeline,
+  paired with the unit test written against each step}
+\label{fig:c4-code-pipeline-star-tests}
+\end{figure}
+
+From the figure, \textit{Load Spark} has no test of its own, since there
+is nothing to check beyond the session starting, but every step from
+\textit{Load Data}
+onward has one, because a mistake in a single phase, a bad SCD2 diff, a
+fact row built at the wrong grain, can otherwise still produce a table
+that runs without error and merely holds the wrong rows. The riskiest two
+steps get the tests that would catch the most damage if they were wrong:
+the SCD2 test on \textit{Build Tracked Dimensions}, since a misclassified
+row there would silently misattribute a trip's history, and the two grain
+tests on \textit{Build Fact: Trips} and \textit{Build Fact: Stop Events},
+since a grain mistake, a duplicate row or a missing one, would not raise
+an error but would quietly change every aggregate built on top of it.
+
 \clearpage
 
 \subsection{Alert Service}
@@ -380,9 +559,10 @@ run of it end to end.
 \label{fig:c4-code-alert}
 \end{figure}
 
-A scheduler starts everything, unattended, firing on a fixed timetable
-rather than in response to anything happening on the platform: daily every
-morning, and weekly for a Monday recap. Each firing triggers the same
+A cron job starts everything, unattended, firing on a fixed timetable
+rather than in response to anything happening on the platform: one entry
+fires daily at 08:00 for the daily report, and a second fires only on
+Monday mornings for the weekly recap. Each firing triggers the same
 Python script, which asks Metabase for the pre-built operational metrics,
 on-time performance, delays, speed, fleet size, drivers, the same ones
 behind the operational dashboard, and Metabase in turn

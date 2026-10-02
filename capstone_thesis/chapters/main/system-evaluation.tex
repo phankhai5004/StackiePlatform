@@ -34,11 +34,34 @@ over the candidate segments near that point. Stage 1 is the same regardless
 of resources or implementation; stage 2 is where an optimized, vectorized
 implementation (a single broadcast operation over the whole batch of points
 at once) is compared against a naive baseline (a Python loop that processes
-one point at a time). Both are run on the same input, 772{,}443 raw GPS
-records over 9 routes from a single day (2025-04-01), under three resource
-profiles: a single node at 8 cores, three nodes with their combined core
-count constrained down to 8 (so the core budget matches the single-node
-run), and the full three-node cluster at 21 cores.
+one point at a time). That baseline is not a strawman invented for this
+comparison: it follows the point-by-point extraction method a prior study
+applied to this same city's bus GPS data~\cite{DuyThoai2027}, and this
+thesis takes it as the baseline precisely because it is the published
+starting point. The case for improving it is the one that
+method's own per-point Python loop runs into once applied at the scale
+\Cref{sec:domain-params} describes, close to a billion GPS rows rather than
+the smaller sample it was first validated on. Both versions are run on the
+same input, 772{,}443 raw GPS records over 9 routes from a single day
+(2025-04-01), under three resource profiles: a single node at 8 cores,
+three nodes with their combined core count constrained down to 8 (so the
+core budget matches the single-node run), and the full three-node cluster
+at 21 cores.
+
+\paragraph{Output equivalence.} The optimized implementation changes how
+stage~2 computes, not what it computes, so the two versions are expected to
+produce identical trips and stop-times tables. That equivalence is verified
+on one route rather than across all nine in the benchmark input: on that
+route, both versions are compared on three grounds: the row count of each output table, the distinct-value count of
+every string column (route, stop, and trip identifiers), and, for every
+numeric column (arrival and departure times, distances), the Population
+Stability Index (PSI) between the two versions' output distributions. All
+three checks come back identical, confirming output quality is preserved
+for that route; the same check has not been run against the full,
+all-routes data the throughput and duration numbers below are measured on,
+so those numbers compare two implementations shown to compute the same
+thing on a representative route, not yet confirmed identical across every
+route in the benchmark.
 
 \subsection{GTFS to Dimensional Schema Pipeline}
 \label{sec:sysexp-pipeline-star}
@@ -94,12 +117,18 @@ it does.
 \label{sec:domain-params}
 
 
+This dataset was made available to us through HPC Lab, under a research
+cooperation agreement between the lab and the Public Transport Management
+Center (GTCC), the agency operating HCMC's bus GPS telemetry; the data this
+chapter measures would not have been accessible outside GTCC's own systems
+without that agreement.
+
 Every vehicle in the HCMC bus fleet carries an on-board telematics unit,
 and while a bus is in service that unit sends a
 telemetry report roughly every $10$ to $30$\,s. Each report arrives as a
 protobuf WayPoint or BusWayPoint message, and once we decode and stage those
 messages we get the source-of-truth table gps\_raw, which by
-now holds close to a billion rows spanning 12 March to 25 June 2025.
+now holds close to a billion rows spanning 12 March to 30 June 2025.
 Table~\ref{tab:domain-params} lists the columns each record carries. Four of
 them are identifiers: vehicle is the fleet key, driver is the assigned
 driver's code, datetime is the event time in epoch seconds, and
